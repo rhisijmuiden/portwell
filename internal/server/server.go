@@ -114,6 +114,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/me/shares", user(s.handleMyShares))
 	mux.HandleFunc("GET /api/v1/me/connection", user(s.handleConnectionInfo))
 	mux.HandleFunc("GET /api/v1/me/activity", user(s.handleMyActivity))
+	mux.HandleFunc("GET /api/v1/me/drive-script", user(s.handleDriveScript))
+	mux.HandleFunc("GET /api/v1/me/links", user(s.handleMyLinks))
+	mux.HandleFunc("POST /api/v1/me/links", user(s.handleCreateLink))
+	mux.HandleFunc("PUT /api/v1/me/links/{id}", user(s.handleUpdateLink))
+	mux.HandleFunc("DELETE /api/v1/me/links/{id}", user(s.handleDeleteLink))
+	mux.HandleFunc("GET /api/v1/links/settings", user(s.handleGetLinkSettings))
 
 	// Web file manager (phase 3 UI) and live presence.
 	mux.HandleFunc("GET /api/v1/files", user(s.handleFilesList))
@@ -124,6 +130,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/files/move", user(s.handleFilesMove))
 	mux.HandleFunc("POST /api/v1/files/copy", user(s.handleFilesCopy))
 	mux.HandleFunc("POST /api/v1/files/delete", user(s.handleFilesDelete))
+	mux.HandleFunc("GET /api/v1/files/zip", user(s.handleFilesZip))
+	mux.HandleFunc("GET /api/v1/files/search", user(s.handleFilesSearch))
+	mux.HandleFunc("GET /api/v1/files/stat", user(s.handleFilesStat))
 	mux.HandleFunc("GET /api/v1/presence", user(s.handlePresence))
 	mux.HandleFunc("POST /api/v1/presence/heartbeat", user(s.handlePresenceHeartbeat))
 	mux.HandleFunc("GET /api/v1/presence/stream", user(s.handlePresenceStream))
@@ -174,6 +183,19 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/settings/entra/groups", admin(s.handleSearchEntraGroups))
 	mux.HandleFunc("GET /api/v1/settings/auth", admin(s.handleGetAuthSettings))
 	mux.HandleFunc("PUT /api/v1/settings/auth", admin(s.handlePutAuthSettings))
+
+	mux.HandleFunc("GET /api/v1/settings/links", admin(s.handleGetLinkSettings))
+	mux.HandleFunc("PUT /api/v1/settings/links", admin(s.handlePutLinkSettings))
+	mux.HandleFunc("GET /api/v1/links", admin(s.handleAllLinks))
+	mux.HandleFunc("DELETE /api/v1/links/{id}", admin(s.handleDeleteLink))
+
+	// Public sharing links (no sign-in).
+	mux.HandleFunc("GET /api/v1/public/links/{token}", s.handlePublicLink)
+	mux.HandleFunc("POST /api/v1/public/links/{token}/unlock", s.handlePublicUnlock)
+	mux.HandleFunc("GET /api/v1/public/links/{token}/list", s.handlePublicList)
+	mux.HandleFunc("GET /api/v1/public/links/{token}/download", s.handlePublicDownload)
+	mux.HandleFunc("GET /api/v1/public/links/{token}/zip", s.handlePublicZip)
+	mux.HandleFunc("PUT /api/v1/public/links/{token}/upload", s.handlePublicUpload)
 
 	mux.HandleFunc("GET /api/v1/connections", admin(s.handleConnections))
 	mux.HandleFunc("DELETE /api/v1/connections/{id}", admin(s.handleKick))
@@ -348,6 +370,16 @@ type statusWriter struct {
 }
 
 func (s *statusWriter) WriteHeader(c int) { s.code = c; s.ResponseWriter.WriteHeader(c) }
+
+// Flush keeps Server-Sent Events (live presence) working through the logger.
+func (s *statusWriter) Flush() {
+	if f, ok := s.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+// Unwrap lets http.ResponseController reach the real writer.
+func (s *statusWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

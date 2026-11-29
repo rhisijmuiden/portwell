@@ -17,9 +17,10 @@ tiers, no user limits, no license keys. It runs as a Windows service, a Linux
 service or a Docker container, and sits comfortably behind a reverse proxy
 such as [Zoraxy](https://zoraxy.aroz.org/).
 
-> **Status:** phase 2 of 4. FTP, FTPS, SFTP, SCP and WebDAV, users and
-> groups, Microsoft 365 sign-in and SMB/NFS/FTP storage work. The drag & drop
-> file browser for users arrives in phase 3. See the [roadmap](#roadmap).
+> **Status:** phase 3 of 4. FTP, FTPS, SFTP, SCP and WebDAV, users and
+> groups, Microsoft 365 sign-in, SMB/NFS/FTP storage and the web file manager
+> (drag & drop, previews, sharing links, live presence, drive mapping) work.
+> Mail and backups arrive in phase 4. See the [roadmap](#roadmap).
 
 ## Install
 
@@ -86,14 +87,15 @@ web/              React + TypeScript + Tailwind admin UI (English + Dutch)
 packaging/        Windows installer (Inno Setup), Linux deb/rpm + install.sh
 ```
 
-See [docs/architecture.md](docs/architecture.md) and
-[docs/configuration.md](docs/configuration.md).
+See [docs/architecture.md](docs/architecture.md),
+[docs/configuration.md](docs/configuration.md) and
+[docs/web-file-manager.md](docs/web-file-manager.md).
 
 ## Roadmap
 
 1. **Foundation** ✅ house style, server and web UI skeleton, installers, built-in updates
 2. **File server** ✅ FTP, FTPS, SFTP, SCP, WebDAV; users and groups; Microsoft 365 / Entra ID sign-in with app passwords and SSH keys; SMB, NFS and FTP storage backends
-3. **Web interfaces**: full admin panel, drag & drop file browser, live presence in folders
+3. **Web interfaces** ✅ admin panel, drag & drop file manager with previews, sharing links and live presence, Windows drive mapping
 4. **Mail, backups & release**: SMTP server with invite templates, full and incremental backups to FTP/FTPS/SCP with restore
 
 ## License

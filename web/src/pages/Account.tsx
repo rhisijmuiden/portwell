@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Folder, KeyRound, Laptop, Lock, Plus, Terminal, TriangleAlert } from 'lucide-react'
+import { Folder, HardDriveDownload, KeyRound, Laptop, Lock, Plus, Terminal, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Avatar, Checkbox, ConfirmButton, CopyField, ErrorNote, Field, Input, Modal, PermBadges, Select, Textarea } from '../components/form'
@@ -7,6 +7,7 @@ import { Badge, Button, Card, CardHeader, Mono, PageHeader } from '../components
 import { api } from '../lib/api'
 import { formatDate, relativeTime } from '../lib/format'
 import { MicrosoftLogo } from './Login'
+import { DriveDialog } from '../files/DriveDialog'
 
 export function Account() {
   const { t } = useTranslation()
@@ -69,6 +70,7 @@ export function Account() {
 
 function ConnectCard() {
   const { t } = useTranslation()
+  const [drive, setDrive] = useState(false)
   const c = useQuery({ queryKey: ['connection-info'], queryFn: api.connectionInfo })
   const d = c.data
   if (!d) return null
@@ -79,7 +81,13 @@ function ConnectCard() {
   if (d.webdav.enabled) rows.push({ label: 'WebDAV', value: d.webdav.url })
   return (
     <Card>
-      <CardHeader icon={<Laptop className="size-4" />} title={t('account.connect')} description={t('account.connectDesc', { username: d.username })} />
+      <CardHeader
+        icon={<Laptop className="size-4" />}
+        title={t('account.connect')}
+        description={t('account.connectDesc', { username: d.username })}
+        action={d.webdav.enabled ? <Button size="sm" icon={<HardDriveDownload className="size-4" />} onClick={() => setDrive(true)}>{t('files.mapDrive')}</Button> : undefined}
+      />
+      <DriveDialog open={drive} onClose={() => setDrive(false)} />
       <div className="space-y-3 p-5">
         {rows.map((r) => (
           <div key={r.label} className="grid items-center gap-1.5 sm:grid-cols-[140px_1fr]">

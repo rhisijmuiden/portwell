@@ -27,7 +27,7 @@ export function Layout() {
   })
 
   const items = nav.flatMap((g) => g.items)
-  const current = items.find((i) => (i.path === '/' ? pathname === '/' : pathname.startsWith(i.path))) ?? (pathname === '/' && !admin ? items.find((i) => i.key === 'account') : undefined)
+  const current = items.find((i) => (i.path === '/' ? pathname === '/' : pathname.startsWith(i.path))) ?? (pathname === '/' && !admin ? items.find((i) => i.key === 'files') : undefined)
 
   return (
     <div className="min-h-full">
@@ -47,7 +47,7 @@ export function Layout() {
             qc.invalidateQueries({ queryKey: ['session'] })
           }}
         />
-        <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8">
+        <main id="main" className={pathname.startsWith('/files') || (!admin && pathname === '/') ? 'mx-auto max-w-[1400px] px-4 py-6 sm:px-8 sm:py-8' : 'mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8'}>
           <Outlet />
         </main>
       </div>
