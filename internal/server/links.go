@@ -283,7 +283,9 @@ type openLink struct {
 }
 
 func (s *Server) openLink(w http.ResponseWriter, r *http.Request, needUnlock bool) *openLink {
-	gone := func() { writeError(w, http.StatusNotFound, "link_not_found", "This link does not exist or has expired.") }
+	gone := func() {
+		writeError(w, http.StatusNotFound, "link_not_found", "This link does not exist or has expired.")
+	}
 	if !s.linkSettings(r.Context()).Enabled {
 		gone()
 		return nil
