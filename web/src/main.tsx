@@ -21,7 +21,7 @@ const queryClient = new QueryClient({
 // A 401 anywhere means the session expired: go back to the sign-in screen.
 queryClient.getQueryCache().subscribe((e) => {
   const err = e.query.state.error
-  if (e.type === 'updated' && err instanceof ApiError && err.status === 401 && e.query.queryKey[0] !== 'session') {
+  if (e.type === 'updated' && err instanceof ApiError && err.status === 401 && e.query.queryKey[0] !== 'session' && e.query.queryKey[0] !== 'public') {
     queryClient.setQueryData(['session'], { authenticated: false })
   }
 })

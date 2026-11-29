@@ -348,6 +348,65 @@ export interface Overview {
 
 export interface Me { user: User | null; admin: boolean; method: string; groups?: GroupRef[]; hasPassword?: boolean }
 
+
+// ---------------------------------------------------------------- phase 3
+
+export interface FileEntry { name: string; path: string; isDir: boolean; size: number; modTime: string; type?: string }
+
+export interface PresenceConn { id: string; userId: string; username: string; displayName: string; protocol: Protocol; path: string; lastActive: string }
+
+export interface Listing { path: string; permissions: Perm[]; entries: FileEntry[]; presence: PresenceConn[] }
+
+export interface SearchResult { path: string; query: string; entries: FileEntry[]; truncated: boolean }
+
+export interface ShareLink {
+  id: string
+  userId: string
+  username: string
+  path: string
+  name: string
+  isDir: boolean
+  allowUpload: boolean
+  hasPassword: boolean
+  expiresAt?: string
+  maxDownloads: number
+  downloads: number
+  createdAt: string
+  lastUsedAt?: string
+  expired: boolean
+  token?: string
+  url?: string
+}
+
+export interface LinkInput { path: string; password?: string | null; expiresAt: string | null; maxDownloads: number; allowUpload: boolean }
+
+export interface LinkSettings { enabled: boolean; allowUpload: boolean; requirePassword: boolean; maxDays: number; defaultDays: number }
+
+export interface PublicLink {
+  name: string
+  isDir: boolean
+  owner: string
+  hasPassword: boolean
+  unlocked: boolean
+  allowUpload: boolean
+  expiresAt?: string
+  size?: number
+  modTime?: string
+}
+
+/** URL helpers for things the browser fetches directly (downloads, previews). */
+export const fileUrl = {
+  download: (p: string, inline = false) => `/api/v1/files/download?path=${encodeURIComponent(p)}${inline ? '&inline=1' : ''}`,
+  zip: (paths: string[]) => `/api/v1/files/zip?${paths.map((p) => `path=${encodeURIComponent(p)}`).join('&')}`,
+  upload: (p: string, mode: 'fail' | 'overwrite' | 'rename' = 'fail') =>
+    `/api/v1/files/upload?path=${encodeURIComponent(p)}${mode === 'overwrite' ? '&overwrite=1' : mode === 'rename' ? '&rename=1' : ''}`,
+  driveScript: (letter: string, label: string) => `/api/v1/me/drive-script?letter=${encodeURIComponent(letter)}&label=${encodeURIComponent(label)}`,
+  publicDownload: (token: string, p = '/', inline = false) =>
+    `/api/v1/public/links/${encodeURIComponent(token)}/download?path=${encodeURIComponent(p)}${inline ? '&inline=1' : ''}`,
+  publicZip: (token: string, p = '/') => `/api/v1/public/links/${encodeURIComponent(token)}/zip?path=${encodeURIComponent(p)}`,
+  publicUpload: (token: string, p: string) => `/api/v1/public/links/${encodeURIComponent(token)}/upload?path=${encodeURIComponent(p)}`,
+}
+
 const enc = encodeURIComponent
 
 export const api = {
@@ -425,4 +484,27 @@ export const api = {
   kick: (id: string) => request<{ ok: boolean }>('DELETE', `/connections/${enc(id)}`),
   activity: (limit = 100, before?: string, user?: string) =>
     request<AuditEntry[]>('GET', `/activity?limit=${limit}${before ? `&before=${enc(before)}` : ''}${user ? `&user=${enc(user)}` : ''}`),
+
+  files: (path: string) => request<Listing>('GET', `/files?path=${enc(path)}`),
+  stat: (path: string) => request<{ entry: FileEntry; permissions: Perm[] }>('GET', `/files/stat?path=${enc(path)}`),
+  search: (path: string, q: string) => request<SearchResult>('GET', `/files/search?path=${enc(path)}&q=${enc(q)}`),
+  mkdir: (path: string) => request<{ path: string }>('POST', '/files/mkdir', { path }),
+  move: (from: string[], to: string) => request<{ ok: boolean }>('POST', '/files/move', { from, to }),
+  copy: (from: string[], to: string) => request<{ ok: boolean }>('POST', '/files/copy', { from, to }),
+  remove: (paths: string[]) => request<{ ok: boolean }>('POST', '/files/delete', { paths }),
+  heartbeat: (path: string) => request<{ ok: boolean; id?: string; timeoutSeconds?: number }>('POST', '/presence/heartbeat', { path }),
+
+  myLinks: (path?: string) => request<ShareLink[]>('GET', `/me/links${path ? `?path=${enc(path)}` : ''}`),
+  createLink: (l: LinkInput) => request<ShareLink>('POST', '/me/links', l),
+  updateLink: (id: string, l: LinkInput) => request<ShareLink>('PUT', `/me/links/${enc(id)}`, l),
+  deleteLink: (id: string) => request<{ ok: boolean }>('DELETE', `/me/links/${enc(id)}`),
+  linkPolicy: () => request<LinkSettings>('GET', '/links/settings'),
+  allLinks: () => request<ShareLink[]>('GET', '/links'),
+  revokeLink: (id: string) => request<{ ok: boolean }>('DELETE', `/links/${enc(id)}`),
+  linkSettings: () => request<LinkSettings>('GET', '/settings/links'),
+  saveLinkSettings: (s: LinkSettings) => request<LinkSettings>('PUT', '/settings/links', s),
+
+  publicLink: (token: string) => request<PublicLink>('GET', `/public/links/${enc(token)}`),
+  unlockLink: (token: string, password: string) => request<{ ok: boolean }>('POST', `/public/links/${enc(token)}/unlock`, { password }),
+  publicList: (token: string, path: string) => request<{ path: string; entries: FileEntry[] }>('GET', `/public/links/${enc(token)}/list?path=${enc(path)}`),
 }

@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
-  Activity, CircleUser, DatabaseBackup, FolderTree, HardDrive, Info, KeyRound, LayoutDashboard, Mail, Network, ScrollText, Settings, Users, UsersRound,
+  Activity, CircleUser, DatabaseBackup, FolderOpen, FolderTree, Link2, HardDrive, Info, KeyRound, LayoutDashboard, Mail, Network, ScrollText, Settings, Users, UsersRound,
 } from 'lucide-react'
 
 export interface NavItem {
@@ -34,8 +34,10 @@ export const navigation: NavGroup[] = [
   {
     key: 'files',
     items: [
+      { key: 'files', path: '/files', icon: FolderOpen },
       { key: 'storage', path: '/storage', icon: HardDrive },
       { key: 'shares', path: '/shares', icon: FolderTree },
+      { key: 'links', path: '/links', icon: Link2 },
     ],
   },
   { key: 'services', items: [{ key: 'protocols', path: '/protocols', icon: Network }] },
@@ -54,10 +56,17 @@ export const navigation: NavGroup[] = [
 
 /** Menu for users without admin rights. */
 export const userNavigation: NavGroup[] = [
+  {
+    key: 'files',
+    items: [
+      { key: 'files', path: '/files', icon: FolderOpen },
+      { key: 'myLinks', path: '/links', icon: Link2 },
+    ],
+  },
   { key: 'personal', items: [{ key: 'account', path: '/account', icon: CircleUser }] },
   { key: 'system', items: [{ key: 'info', path: '/info', icon: Info }] },
 ]
 
 /** Pages that later phases fill in. */
-const later = new Set(['mail', 'backups', 'settings'])
+const later = new Set(['mail', 'backups'])
 export const placeholderPages = navigation.flatMap((g) => g.items).filter((i) => later.has(i.key))

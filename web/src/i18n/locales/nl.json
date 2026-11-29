@@ -28,7 +28,10 @@
     "openMenu": "Menu openen",
     "closeMenu": "Menu sluiten",
     "connections": "Live verbindingen",
-    "account": "Mijn account"
+    "account": "Mijn account",
+    "files": "Bestanden",
+    "links": "Deellinks",
+    "myLinks": "Mijn links"
   },
   "topbar": {
     "info": "Info",
@@ -144,16 +147,6 @@
         "Volledige en incrementele back-ups",
         "Externe locaties via FTP, FTPS en SCP",
         "Herstellen vanaf een externe locatie"
-      ]
-    },
-    "settings": {
-      "title": "Instellingen",
-      "desc": "Algemene serverinstellingen.",
-      "phase": 3,
-      "items": [
-        "Publieke URL en reverse proxy (Zoraxy)",
-        "Naam en logo van de organisatie",
-        "TLS-certificaten"
       ]
     }
   },
@@ -664,5 +657,237 @@
       "publicKey": "Publieke sleutel",
       "publicKeyHint": "Begint met ssh-ed25519, ecdsa-sha2 of ssh-rsa."
     }
+  },
+  "presence": {
+    "here_one": "{{count}} persoon in deze map",
+    "here_other": "{{count}} personen in deze map",
+    "oneHere": "{{name}} is ook in deze map ({{via}})",
+    "manyHere_one": "{{name}} en nog 1 persoon zijn ook in deze map",
+    "manyHere_other": "{{name}} en {{count}} anderen zijn ook in deze map"
+  },
+  "uploads": {
+    "running_one": "{{count}} bestand uploaden",
+    "running_other": "{{count}} bestanden uploaden",
+    "done_one": "{{count}} bestand geüpload",
+    "done_other": "{{count}} bestanden geüpload",
+    "conflicts_one": "{{count}} bestand bestaat al",
+    "conflicts_other": "{{count}} bestanden bestaan al",
+    "replace": "Vervangen",
+    "keep": "Beide houden",
+    "replaceAll": "Alles vervangen",
+    "keepAll": "Overal beide houden",
+    "skipAll": "Overslaan",
+    "cancelAll": "Alle uploads annuleren",
+    "toggle": "Lijst tonen of verbergen",
+    "status": {
+      "queued": "Wachten",
+      "uploading": "Bezig",
+      "done": "Geüpload",
+      "error": "Mislukt",
+      "conflict": "Bestaat al",
+      "cancelled": "Geannuleerd"
+    },
+    "waiting_one": "Eén bestand wacht op je keuze",
+    "waiting_other": "{{count}} bestanden wachten op je keuze"
+  },
+  "preview": {
+    "none": "Voor dit bestandstype is geen voorbeeld beschikbaar.",
+    "failed": "Het voorbeeld kon niet worden geladen.",
+    "truncated": "Alleen de eerste 512 KB wordt getoond. Download het bestand om alles te zien.",
+    "previous": "Vorig bestand",
+    "next": "Volgend bestand"
+  },
+  "files": {
+    "root": "Alle shares",
+    "breadcrumbs": "Mappad",
+    "share": "Share",
+    "folder": "Map",
+    "upload": "Uploaden",
+    "uploadOptions": "Meer uploadopties",
+    "uploadFiles": "Bestanden uploaden",
+    "uploadFolder": "Een map uploaden",
+    "newFolder": "Nieuwe map",
+    "newFolderName": "Nieuwe map",
+    "create": "Aanmaken",
+    "name": "Naam",
+    "invalidName": "Een naam mag niet leeg zijn en geen / of \\ bevatten.",
+    "readOnly": "Alleen lezen",
+    "search": "Bestanden zoeken",
+    "searchHere": "Zoeken in deze map",
+    "searchAll": "Zoeken in alle shares",
+    "results_one": "{{count}} resultaat voor “{{q}}”",
+    "results_other": "{{count}} resultaten voor “{{q}}”",
+    "truncated": "Er zijn meer resultaten, verfijn je zoekopdracht",
+    "view": "Weergave",
+    "views": {
+      "list": "Lijst",
+      "grid": "Tegels"
+    },
+    "col": {
+      "name": "Naam",
+      "size": "Grootte",
+      "modified": "Gewijzigd"
+    },
+    "selectAll": "Alles selecteren",
+    "select": "{{name}} selecteren",
+    "clearSelection": "Selectie wissen",
+    "selected_one": "{{count}} geselecteerd",
+    "selected_other": "{{count}} geselecteerd",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "actions": "Acties",
+    "open": "Openen",
+    "preview": "Voorbeeld",
+    "download": "Downloaden",
+    "downloadZip": "Downloaden als zip",
+    "shareLink": "Link delen",
+    "rename": "Naam wijzigen",
+    "moveTo": "Verplaatsen naar…",
+    "copyTo": "Kopiëren naar…",
+    "moveHere": "Hierheen verplaatsen",
+    "copyHere": "Hierheen kopiëren",
+    "delete": "Verwijderen",
+    "deleteTitle_one": "{{count}} item verwijderen?",
+    "deleteTitle_other": "{{count}} items verwijderen?",
+    "deleteDesc": "Mappen worden met alle inhoud verwijderd. Dit kan niet ongedaan worden gemaakt.",
+    "empty": "Deze map is leeg",
+    "emptyDesc": "Sleep bestanden of mappen vanaf je computer hierheen, of gebruik Uploaden.",
+    "emptyReadOnly": "Je kunt in deze map alleen lezen.",
+    "noShares": "Nog geen shares",
+    "noSharesDesc": "Een beheerder heeft je nog geen toegang tot een share gegeven.",
+    "noSubfolders": "Hier zijn geen mappen.",
+    "noWriteHere": "Je kunt in deze map geen bestanden toevoegen.",
+    "pickShare": "Open een share om een map te kiezen.",
+    "summary": "{{folders}} mappen, {{files}} bestanden, {{size}}",
+    "dropHint": "Tip: sleep items op een map om ze te verplaatsen, houd Ctrl ingedrukt om te kopiëren.",
+    "dropHere": "Loslaten om te uploaden naar {{folder}}",
+    "dropFolders": "Mappen behouden hun structuur.",
+    "dropDenied": "Je kunt hier niet uploaden",
+    "dropDeniedDesc": "Open een map waarin je schrijfrechten hebt.",
+    "mapDrive": "Koppelen als schijf"
+  },
+  "share": {
+    "title": "“{{name}}” delen",
+    "descFile": "Iedereen met de link kan dit bestand downloaden.",
+    "descFolder": "Iedereen met de link kan deze map bekijken en downloaden.",
+    "disabled": "Deellinks zijn uitgezet door de beheerder.",
+    "new": "Nieuwe link",
+    "password": "Beveiligen met een wachtwoord",
+    "passwordHint": "Minimaal 4 tekens",
+    "expires": "Verloopt op",
+    "limit": "Maximum aantal downloads",
+    "limitHint": "0 betekent onbeperkt.",
+    "allowUpload": "Uploaden toestaan (file drop)",
+    "allowUploadHint": "Ontvangers kunnen bestanden aan deze map toevoegen, maar nooit overschrijven of verwijderen.",
+    "create": "Link maken",
+    "existing": "Links voor dit item",
+    "none": "Nog geen links.",
+    "active": "Actief",
+    "expired": "Verlopen",
+    "protected": "Wachtwoord",
+    "fileDrop": "File drop",
+    "until": "tot {{date}}",
+    "noExpiry": "Verloopt nooit",
+    "downloads_one": "{{count}} download",
+    "downloads_other": "{{count}} downloads",
+    "downloadsOf": "{{n}} van {{max}} downloads",
+    "revoke": "Intrekken",
+    "revokeConfirm": "Klik nogmaals om in te trekken"
+  },
+  "drive": {
+    "title": "Portwell koppelen als schijf",
+    "desc": "Werk met je bestanden rechtstreeks vanuit Verkenner of Finder, via WebDAV.",
+    "webdavOff": "WebDAV staat uit op deze server. Vraag een beheerder om het aan te zetten onder Protocollen.",
+    "credentials": "Aanmelden als {{username}}",
+    "passwordOrApp": "Gebruik je wachtwoord of een app-wachtwoord.",
+    "appOnly": "Gebruik een app-wachtwoord, je Microsoft 365-wachtwoord werkt hier niet.",
+    "makeAppPassword": "Een app-wachtwoord maken",
+    "letter": "Stationsletter",
+    "label": "Naam in Verkenner",
+    "scriptTitle": "Met één klik koppelen als {{letter}}:",
+    "scriptDesc": "Download het script en dubbelklik erop op je Windows-pc.",
+    "download": "Script downloaden",
+    "scriptSteps": [
+      "Open het gedownloade bestand. Vraagt Windows SmartScreen iets, kies dan Meer informatie en daarna Toch uitvoeren.",
+      "Sta de toestemmingsvraag één keer toe, zodat Windows de WebDAV-service kan starten.",
+      "Vul je app-wachtwoord in. Schijf {{letter}}: opent in Verkenner en komt na een herstart terug."
+    ],
+    "manual": "Liever zelf doen?",
+    "manualCmd": "Voer dit uit in een opdrachtprompt:",
+    "manualExplorer": "Of in Verkenner: Deze pc, Netwerkverbinding maken, met deze map:",
+    "httpNote": "Over gewoon HTTP weigert Windows wachtwoorden, tenzij BasicAuthLevel op 2 staat. Het script regelt dat voor je. Gebruik waar mogelijk HTTPS via je reverse proxy.",
+    "macSteps": [
+      "Kies in Finder Ga, Verbind met server (⌘K).",
+      "Plak het adres hieronder en klik op Verbind.",
+      "Meld je aan met je gebruikersnaam en een app-wachtwoord."
+    ],
+    "linuxFiles": "Open in GNOME Bestanden of Dolphin Andere locaties en verbind met:",
+    "linuxCli": "Of koppel het met davfs2:",
+    "linuxSftp": "Of gebruik SFTP:"
+  },
+  "links": {
+    "title": "Mijn links",
+    "desc": "Links die je hebt gedeeld met mensen buiten Portwell.",
+    "adminTitle": "Deellinks",
+    "adminDesc": "Alle openbare links op deze server. Trek een link in om hem direct te laten stoppen.",
+    "activeCount_one": "{{count}} actief",
+    "activeCount_other": "{{count}} actief",
+    "search": "Zoeken op bestand of gebruiker",
+    "filter": {
+      "all": "Alle",
+      "active": "Actief",
+      "expired": "Verlopen"
+    },
+    "empty": "Geen links",
+    "emptyDesc": "Deel een bestand of map vanuit Bestanden om een link te maken.",
+    "emptyAdmin": "Er heeft nog niemand een link gedeeld.",
+    "toFiles": "Naar Bestanden",
+    "col": {
+      "item": "Bestand of map",
+      "owner": "Gedeeld door",
+      "link": "Link",
+      "expires": "Verloopt",
+      "downloads": "Downloads"
+    }
+  },
+  "settings": {
+    "title": "Instellingen",
+    "desc": "Beleid voor de hele server.",
+    "saved": "Opgeslagen.",
+    "links": {
+      "title": "Deellinks",
+      "desc": "Bepaal welke openbare links gebruikers in de bestandsbeheerder mogen maken.",
+      "manage": "Alle links bekijken",
+      "enabled": "Deellinks toestaan",
+      "enabledDesc": "Staat dit uit, dan werken bestaande links niet meer tot je het weer aanzet.",
+      "upload": "File drop-links toestaan",
+      "uploadDesc": "Gebruikers mogen ontvangers laten uploaden in een gedeelde map.",
+      "password": "Wachtwoord verplicht",
+      "passwordDesc": "Elke nieuwe link moet met een wachtwoord beveiligd zijn.",
+      "maxDays": "Maximale geldigheid (dagen)",
+      "maxDaysHint": "0 betekent dat links nooit hoeven te verlopen.",
+      "defaultDays": "Voorgestelde geldigheid (dagen)",
+      "defaultDaysHint": "Vooraf ingevuld als een gebruiker een link maakt."
+    },
+    "later": {
+      "mail": "SMTP-server en uitnodigingssjablonen in je eigen huisstijl.",
+      "backups": "Volledige en incrementele back-ups naar FTP, FTPS en SCP, met herstel."
+    }
+  },
+  "public": {
+    "sharedBy": "{{name}} heeft dit met je gedeeld",
+    "folder": "Gedeelde map",
+    "expires": "beschikbaar tot {{date}}",
+    "download": "Downloaden ({{size}})",
+    "downloadAll": "Alles downloaden",
+    "locked": "Deze link is beveiligd",
+    "lockedDesc": "Vul het wachtwoord in dat je bij de link hebt gekregen.",
+    "unlock": "Openen",
+    "goneTitle": "Link niet beschikbaar",
+    "gone": "Deze link bestaat niet, is verlopen of is door de eigenaar ingetrokken.",
+    "dropTitle": "Sleep bestanden hierheen om ze te versturen",
+    "dropDesc": "of klik om bestanden te kiezen.",
+    "emptyFolder": "Deze map is leeg.",
+    "footer": "Veilig gedeeld met Portwell, de open-source bestandsserver."
   }
 }

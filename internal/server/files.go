@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/spf13/afero"
+
 	"github.com/rhisijmuiden/portwell/internal/presence"
 	"github.com/rhisijmuiden/portwell/internal/store"
 	"github.com/rhisijmuiden/portwell/internal/vfs"
@@ -128,7 +130,7 @@ func (s *Server) handleFilesList(w http.ResponseWriter, r *http.Request) {
 	})
 	writeJSON(w, http.StatusOK, map[string]any{
 		"path": p, "permissions": view.PermAt(p).Strings(), "entries": entries,
-		"presence": s.presence.InFolder(p, false),
+		"presence": s.presenceScope(r).filter(s.presence.InFolder(p, false)),
 	})
 }
 
@@ -137,29 +139,62 @@ func (s *Server) handleFilesDownload(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	p := vfs.Clean(r.URL.Query().Get("path"))
+	serveFile(w, r, view, vfs.Clean(r.URL.Query().Get("path")), r.URL.Query().Get("inline") == "1")
+}
+
+// serveFile sends one file, as a download or inline for previews.
+func serveFile(w http.ResponseWriter, r *http.Request, view afero.Fs, p string, inline bool) bool {
 	f, err := view.Open(p)
 	if err != nil {
 		fileError(w, err)
-		return
+		return false
 	}
 	defer f.Close()
 	fi, err := f.Stat()
 	if err != nil {
 		fileError(w, err)
-		return
+		return false
 	}
 	if fi.IsDir() {
 		writeError(w, http.StatusBadRequest, "is_dir", "Folders cannot be downloaded directly.")
-		return
+		return false
 	}
 	disp := "attachment"
-	if r.URL.Query().Get("inline") == "1" {
+	h := w.Header()
+	if inline {
 		disp = "inline"
+		ct := mime.TypeByExtension(path.Ext(p))
+		if strings.HasPrefix(ct, "application/pdf") {
+			// The browser's PDF viewer does not run in a sandbox; PDF
+			// scripts stay inside the viewer. Allow framing by the UI.
+			h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'self'; object-src 'self'")
+			h.Set("X-Frame-Options", "SAMEORIGIN")
+		} else {
+			h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox; frame-ancestors 'self'")
+			h.Set("X-Frame-Options", "SAMEORIGIN")
+		}
+		if ct == "" || isActiveType(ct) {
+			// Never let an uploaded HTML or SVG file run as a page.
+			h.Set("Content-Type", "text/plain; charset=utf-8")
+		}
+	} else {
+		h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	}
-	w.Header().Set("Content-Disposition", mime.FormatMediaType(disp, map[string]string{"filename": path.Base(p)}))
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	h.Set("Content-Disposition", mime.FormatMediaType(disp, map[string]string{"filename": path.Base(p)}))
+	h.Set("Cache-Control", "private, no-cache")
 	http.ServeContent(w, r, path.Base(p), fi.ModTime(), f)
+	return true
+}
+
+// isActiveType reports content types a browser would execute.
+func isActiveType(ct string) bool {
+	ct = strings.ToLower(ct)
+	for _, t := range []string{"text/html", "application/xhtml", "image/svg", "text/xml", "application/xml", "text/javascript", "application/javascript"} {
+		if strings.HasPrefix(ct, t) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Server) writeUpload(view *vfs.UserFs, p string, overwrite bool, body io.Reader) (int64, error) {
@@ -192,12 +227,21 @@ func (s *Server) handleFilesUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := vfs.Clean(r.URL.Query().Get("path"))
+	// Folder drops send "a/b/c.txt": create the folders on the way.
+	if d := path.Dir(p); strings.Count(d, "/") > 1 {
+		if _, err := view.Stat(d); err != nil {
+			_ = view.MkdirAll(d, 0o755)
+		}
+	}
+	if r.URL.Query().Get("rename") == "1" {
+		p = uniqueName(view, p) // "keep both"
+	}
 	n, err := s.writeUpload(view, p, r.URL.Query().Get("overwrite") == "1", r.Body)
 	if err != nil {
 		fileError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"path": p, "size": n})
+	writeJSON(w, http.StatusCreated, map[string]any{"path": p, "name": path.Base(p), "size": n})
 }
 
 // handleFilesUploadMultipart stores every "file" part in the folder ?path=.

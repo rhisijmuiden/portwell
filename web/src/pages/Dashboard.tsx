@@ -30,9 +30,9 @@ export function Dashboard() {
   const phases = [
     { key: 'p1', status: 'done' },
     { key: 'p2', status: 'done' },
-    { key: 'p3', status: 'next' },
-    { key: 'p4', status: 'planned' },
-  ] as const
+    { key: 'p3', status: 'done' },
+    { key: 'p4', status: 'next' },
+  ] as { key: string; status: 'done' | 'next' | 'planned' }[]
   return (
     <>
       <PageHeader title={t('dashboard.title')} description={t('dashboard.subtitle')} />

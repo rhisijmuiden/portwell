@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { Check, Copy, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Perm } from '../lib/api'
 import { Button } from './ui'
@@ -8,7 +8,7 @@ import { Button } from './ui'
 const control =
   'w-full rounded-md border border-border bg-surface px-3 text-[13.5px] text-fg outline-none transition-colors placeholder:text-[var(--pw-ink-400)] hover:border-border-strong focus:border-primary focus:ring-4 focus:ring-[var(--pw-ring)] disabled:cursor-not-allowed disabled:opacity-60'
 
-export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   return <input {...rest} className={clsx(control, 'h-9', className)} />
 }
 
@@ -121,7 +121,10 @@ export function Modal({ open, onClose, title, description, children, footer, wid
   useEffect(() => {
     const d = ref.current
     if (!d) return
-    if (open && !d.open) d.showModal()
+    if (open && !d.open) {
+      d.showModal()
+      d.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    }
     if (!open && d.open) d.close()
   }, [open])
   return (

@@ -28,7 +28,10 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "connections": "Live connections",
-    "account": "My account"
+    "account": "My account",
+    "files": "Files",
+    "links": "Sharing links",
+    "myLinks": "My links"
   },
   "topbar": {
     "info": "Info",
@@ -144,16 +147,6 @@
         "Full and incremental backups",
         "Remote locations over FTP, FTPS and SCP",
         "Restore from a remote location"
-      ]
-    },
-    "settings": {
-      "title": "Settings",
-      "desc": "General server settings.",
-      "phase": 3,
-      "items": [
-        "Public URL and reverse proxy (Zoraxy) settings",
-        "Organisation name and logo",
-        "TLS certificates"
       ]
     }
   },
@@ -664,5 +657,237 @@
       "publicKey": "Public key",
       "publicKeyHint": "Starts with ssh-ed25519, ecdsa-sha2 or ssh-rsa."
     }
+  },
+  "presence": {
+    "here_one": "{{count}} person in this folder",
+    "here_other": "{{count}} people in this folder",
+    "oneHere": "{{name}} is also in this folder ({{via}})",
+    "manyHere_one": "{{name}} and 1 other person are also in this folder",
+    "manyHere_other": "{{name}} and {{count}} others are also in this folder"
+  },
+  "uploads": {
+    "running_one": "Uploading {{count}} file",
+    "running_other": "Uploading {{count}} files",
+    "done_one": "{{count}} file uploaded",
+    "done_other": "{{count}} files uploaded",
+    "conflicts_one": "{{count}} file already exists",
+    "conflicts_other": "{{count}} files already exist",
+    "replace": "Replace",
+    "keep": "Keep both",
+    "replaceAll": "Replace all",
+    "keepAll": "Keep both for all",
+    "skipAll": "Skip",
+    "cancelAll": "Cancel all uploads",
+    "toggle": "Show or hide the list",
+    "status": {
+      "queued": "Waiting",
+      "uploading": "Uploading",
+      "done": "Uploaded",
+      "error": "Failed",
+      "conflict": "Already exists",
+      "cancelled": "Cancelled"
+    },
+    "waiting_one": "A file needs your choice",
+    "waiting_other": "{{count}} files need your choice"
+  },
+  "preview": {
+    "none": "There is no preview for this file type.",
+    "failed": "The preview could not be loaded.",
+    "truncated": "Only the first 512 KB is shown. Download the file to see all of it.",
+    "previous": "Previous file",
+    "next": "Next file"
+  },
+  "files": {
+    "root": "All shares",
+    "breadcrumbs": "Folder path",
+    "share": "Share",
+    "folder": "Folder",
+    "upload": "Upload",
+    "uploadOptions": "More upload options",
+    "uploadFiles": "Upload files",
+    "uploadFolder": "Upload a folder",
+    "newFolder": "New folder",
+    "newFolderName": "New folder",
+    "create": "Create",
+    "name": "Name",
+    "invalidName": "A name cannot be empty or contain / or \\.",
+    "readOnly": "Read only",
+    "search": "Search files",
+    "searchHere": "Search in this folder",
+    "searchAll": "Search all shares",
+    "results_one": "{{count}} result for “{{q}}”",
+    "results_other": "{{count}} results for “{{q}}”",
+    "truncated": "More results exist, refine your search",
+    "view": "View",
+    "views": {
+      "list": "List",
+      "grid": "Tiles"
+    },
+    "col": {
+      "name": "Name",
+      "size": "Size",
+      "modified": "Modified"
+    },
+    "selectAll": "Select all",
+    "select": "Select {{name}}",
+    "clearSelection": "Clear selection",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "actions": "Actions",
+    "open": "Open",
+    "preview": "Preview",
+    "download": "Download",
+    "downloadZip": "Download as zip",
+    "shareLink": "Share link",
+    "rename": "Rename",
+    "moveTo": "Move to…",
+    "copyTo": "Copy to…",
+    "moveHere": "Move here",
+    "copyHere": "Copy here",
+    "delete": "Delete",
+    "deleteTitle_one": "Delete {{count}} item?",
+    "deleteTitle_other": "Delete {{count}} items?",
+    "deleteDesc": "Folders are deleted with everything in them. This cannot be undone.",
+    "empty": "This folder is empty",
+    "emptyDesc": "Drag files or folders here from your computer, or use Upload.",
+    "emptyReadOnly": "You can only read in this folder.",
+    "noShares": "No shares yet",
+    "noSharesDesc": "An administrator has not given you access to a share yet.",
+    "noSubfolders": "No folders here.",
+    "noWriteHere": "You cannot add files in this folder.",
+    "pickShare": "Open a share to choose a folder.",
+    "summary": "{{folders}} folders, {{files}} files, {{size}}",
+    "dropHint": "Tip: drag items onto a folder to move them, hold Ctrl to copy.",
+    "dropHere": "Drop to upload to {{folder}}",
+    "dropFolders": "Folders keep their structure.",
+    "dropDenied": "You cannot upload here",
+    "dropDeniedDesc": "Open a folder where you have write permission.",
+    "mapDrive": "Map as drive"
+  },
+  "share": {
+    "title": "Share “{{name}}”",
+    "descFile": "Anyone with the link can download this file.",
+    "descFolder": "Anyone with the link can browse and download this folder.",
+    "disabled": "Sharing links are turned off by the administrator.",
+    "new": "New link",
+    "password": "Protect with a password",
+    "passwordHint": "At least 4 characters",
+    "expires": "Expires on",
+    "limit": "Download limit",
+    "limitHint": "0 means no limit.",
+    "allowUpload": "Allow uploads (file drop)",
+    "allowUploadHint": "Recipients can add files to this folder, but never overwrite or delete.",
+    "create": "Create link",
+    "existing": "Links for this item",
+    "none": "No links yet.",
+    "active": "Active",
+    "expired": "Expired",
+    "protected": "Password",
+    "fileDrop": "File drop",
+    "until": "until {{date}}",
+    "noExpiry": "Never expires",
+    "downloads_one": "{{count}} download",
+    "downloads_other": "{{count}} downloads",
+    "downloadsOf": "{{n}} of {{max}} downloads",
+    "revoke": "Revoke",
+    "revokeConfirm": "Click again to revoke"
+  },
+  "drive": {
+    "title": "Map Portwell as a drive",
+    "desc": "Work with your files straight from Explorer or Finder, over WebDAV.",
+    "webdavOff": "WebDAV is turned off on this server. Ask an administrator to turn it on under Protocols.",
+    "credentials": "Sign in as {{username}}",
+    "passwordOrApp": "Use your password or an app password.",
+    "appOnly": "Use an app password, your Microsoft 365 password does not work here.",
+    "makeAppPassword": "Create an app password",
+    "letter": "Drive letter",
+    "label": "Name in Explorer",
+    "scriptTitle": "Map as drive {{letter}}: with one click",
+    "scriptDesc": "Download the script and double-click it on your Windows PC.",
+    "download": "Download script",
+    "scriptSteps": [
+      "Open the downloaded file. If Windows SmartScreen asks, choose More info, then Run anyway.",
+      "Allow the permission prompt once, so Windows can start its WebDAV service.",
+      "Enter your app password. Drive {{letter}}: opens in Explorer and comes back after a restart."
+    ],
+    "manual": "Prefer to do it yourself?",
+    "manualCmd": "Run this in a Command Prompt:",
+    "manualExplorer": "Or in Explorer: This PC, Map network drive, and use this folder:",
+    "httpNote": "Over plain HTTP Windows refuses passwords unless BasicAuthLevel is set to 2. The script does that for you. Use HTTPS through your reverse proxy when you can.",
+    "macSteps": [
+      "In Finder, choose Go, Connect to Server (⌘K).",
+      "Paste the address below and click Connect.",
+      "Sign in with your user name and an app password."
+    ],
+    "linuxFiles": "In GNOME Files or Dolphin, open Other Locations and connect to:",
+    "linuxCli": "Or mount it with davfs2:",
+    "linuxSftp": "Or use SFTP:"
+  },
+  "links": {
+    "title": "My links",
+    "desc": "Links you shared with people outside Portwell.",
+    "adminTitle": "Sharing links",
+    "adminDesc": "Every public link on this server. Revoke a link to stop it working right away.",
+    "activeCount_one": "{{count}} active",
+    "activeCount_other": "{{count}} active",
+    "search": "Search by file or user",
+    "filter": {
+      "all": "All",
+      "active": "Active",
+      "expired": "Expired"
+    },
+    "empty": "No links",
+    "emptyDesc": "Share a file or folder from Files to create a link.",
+    "emptyAdmin": "Nobody has shared a link yet.",
+    "toFiles": "Go to Files",
+    "col": {
+      "item": "File or folder",
+      "owner": "Shared by",
+      "link": "Link",
+      "expires": "Expires",
+      "downloads": "Downloads"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "desc": "Server-wide policies.",
+    "saved": "Saved.",
+    "links": {
+      "title": "Sharing links",
+      "desc": "Control the public links users create in the file manager.",
+      "manage": "View all links",
+      "enabled": "Allow sharing links",
+      "enabledDesc": "When off, existing links stop working until you turn this on again.",
+      "upload": "Allow file drop links",
+      "uploadDesc": "Users may let recipients upload into a shared folder.",
+      "password": "Require a password",
+      "passwordDesc": "Every new link must be protected with a password.",
+      "maxDays": "Maximum lifetime (days)",
+      "maxDaysHint": "0 means links may never expire.",
+      "defaultDays": "Suggested lifetime (days)",
+      "defaultDaysHint": "Pre-filled when a user creates a link."
+    },
+    "later": {
+      "mail": "SMTP server and branded invite templates.",
+      "backups": "Full and incremental backups to FTP, FTPS and SCP, with restore."
+    }
+  },
+  "public": {
+    "sharedBy": "{{name}} shared this with you",
+    "folder": "Shared folder",
+    "expires": "available until {{date}}",
+    "download": "Download ({{size}})",
+    "downloadAll": "Download all",
+    "locked": "This link is protected",
+    "lockedDesc": "Enter the password you received with the link.",
+    "unlock": "Open",
+    "goneTitle": "Link not available",
+    "gone": "This link does not exist, has expired or was revoked by its owner.",
+    "dropTitle": "Drop files here to send them",
+    "dropDesc": "or click to choose files.",
+    "emptyFolder": "This folder is empty.",
+    "footer": "Shared securely with Portwell, the open-source file server."
   }
 }
