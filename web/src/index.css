@@ -1,0 +1,72 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@import '../../brand/tokens.css';
+@import 'tailwindcss';
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/* Map house-style tokens to Tailwind utilities (bg-surface, text-muted, …). */
+@theme inline {
+  --font-sans: var(--pw-font-sans);
+  --font-mono: var(--pw-font-mono);
+  --color-bg: var(--pw-bg);
+  --color-surface: var(--pw-surface);
+  --color-surface-2: var(--pw-surface-2);
+  --color-sidebar: var(--pw-sidebar);
+  --color-sidebar-fg: var(--pw-sidebar-fg);
+  --color-sidebar-strong: var(--pw-sidebar-fg-strong);
+  --color-sidebar-active: var(--pw-sidebar-active);
+  --color-border: var(--pw-border);
+  --color-border-strong: var(--pw-border-strong);
+  --color-fg: var(--pw-fg);
+  --color-muted: var(--pw-fg-muted);
+  --color-primary: var(--pw-primary);
+  --color-primary-hover: var(--pw-primary-hover);
+  --color-primary-fg: var(--pw-primary-fg);
+  --color-primary-soft: var(--pw-primary-soft);
+  --color-primary-soft-fg: var(--pw-primary-soft-fg);
+  --color-accent: var(--pw-accent);
+  --color-success: var(--pw-success);
+  --color-success-soft: var(--pw-success-soft);
+  --color-warning: var(--pw-warning);
+  --color-warning-soft: var(--pw-warning-soft);
+  --color-danger: var(--pw-danger);
+  --color-danger-soft: var(--pw-danger-soft);
+  --color-info: var(--pw-info);
+  --color-info-soft: var(--pw-info-soft);
+  --color-harbor-300: var(--pw-harbor-300);
+  --color-harbor-400: var(--pw-harbor-400);
+  --color-harbor-500: var(--pw-harbor-500);
+  --color-harbor-600: var(--pw-harbor-600);
+  --color-harbor-900: var(--pw-harbor-900);
+  --color-harbor-950: var(--pw-harbor-950);
+  --radius-sm: var(--pw-radius-sm);
+  --radius-md: var(--pw-radius-md);
+  --radius-lg: var(--pw-radius-lg);
+  --radius-xl: var(--pw-radius-xl);
+  --shadow-sm: var(--pw-shadow-sm);
+  --shadow-md: var(--pw-shadow-md);
+  --shadow-lg: var(--pw-shadow-lg);
+  --ease-pw: var(--pw-ease);
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--pw-bg);
+  color: var(--pw-fg);
+  font-family: var(--pw-font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'cv11', 'ss01';
+}
+:focus-visible { outline: 2px solid var(--pw-primary); outline-offset: 2px; }
+::selection { background: var(--pw-harbor-200); color: var(--pw-harbor-950); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+@keyframes pw-fade-in { from { opacity: 0; transform: translateY(4px) scale(0.99); } to { opacity: 1; transform: none; } }
+.pw-animate-in { animation: pw-fade-in 180ms var(--pw-ease) both; }

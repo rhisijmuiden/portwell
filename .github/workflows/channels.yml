@@ -1,0 +1,63 @@
+# Release channels:
+#   - Every push to the test branch publishes a pre-release vX.Y.Z-test.N
+#     (X.Y = next minor after the latest production release).
+#   - "Run workflow" → Promote to production tags main as a production release.
+name: Channels
+
+on:
+  push:
+    branches: [test]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Production version to release from main (e.g. 1.2.0)"
+        required: true
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: channels
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.t.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || 'test' }}
+          fetch-depth: 0
+      - id: t
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            v="${{ inputs.version }}"; v="${v#v}"
+            [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version must look like 1.2.0"; exit 1; }
+            tag="v$v"
+          else
+            last=$(git tag -l 'v*' | grep -Ev -- '-' | sort -V | tail -n1)
+            last="${last:-v0.0.0}"
+            IFS=. read -r major minor _ <<< "${last#v}"
+            base="$major.$((minor + 1)).0"
+            n=$(git tag -l "v$base-test.*" | sed 's/.*-test\.//' | sort -n | tail -n1)
+            tag="v$base-test.$(( ${n:-0} + 1 ))"
+          fi
+          if git rev-parse "$tag" >/dev/null 2>&1; then echo "Tag $tag already exists"; exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "Portwell $tag"
+          git push origin "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "### Tagged $tag" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: tag
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+    secrets: inherit

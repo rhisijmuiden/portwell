@@ -1,0 +1,129 @@
+{
+  "app": { "name": "Portwell", "tagline": "Open-source bestandsserver", "skipToContent": "Naar inhoud" },
+  "nav": {
+    "sections": { "overview": "Overzicht", "access": "Toegang", "files": "Bestanden", "services": "Diensten", "system": "Systeem" },
+    "dashboard": "Dashboard",
+    "users": "Gebruikers",
+    "groups": "Groepen",
+    "signIn": "Aanmelden & SSO",
+    "storage": "Opslag",
+    "shares": "Shares",
+    "protocols": "Protocollen",
+    "mail": "Mailserver",
+    "backups": "Back-ups",
+    "activity": "Activiteitenlog",
+    "settings": "Instellingen",
+    "info": "Info & updates",
+    "openMenu": "Menu openen",
+    "closeMenu": "Menu sluiten"
+  },
+  "topbar": {
+    "info": "Info",
+    "language": "Taal",
+    "theme": { "label": "Thema", "light": "Licht", "dark": "Donker", "system": "Systeem" },
+    "signOut": "Afmelden"
+  },
+  "common": {
+    "loading": "Laden…",
+    "close": "Sluiten",
+    "retry": "Opnieuw proberen",
+    "comingInPhase": "Komt in fase {{phase}}",
+    "planned": "Wat er komt",
+    "unknownError": "Er ging iets mis."
+  },
+  "login": {
+    "title": "Aanmelden bij Portwell",
+    "subtitle": "Voer het beheerderstoken in om deze server te beheren.",
+    "tokenLabel": "Beheerderstoken",
+    "tokenHint": "Bij de eerste start schrijft Portwell het token naar initial-admin-token.txt in de datamap. Voer \"portwell reset-token\" uit voor een nieuw token.",
+    "submit": "Aanmelden",
+    "invalid": "Dit token is niet geldig.",
+    "m365Soon": "Aanmelden met Microsoft 365 komt in fase 2."
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "subtitle": "De status van je Portwell-server in één oogopslag.",
+    "cards": {
+      "version": "Versie",
+      "channel": "Updatekanaal",
+      "uptime": "Uptime",
+      "database": "Database"
+    },
+    "roadmap": {
+      "title": "Roadmap",
+      "subtitle": "Portwell wordt in vier fases gebouwd.",
+      "p1": { "title": "Fundament", "desc": "Huisstijl, server- en webinterface-basis, installers voor Windows, Linux en Docker, ingebouwde updates." },
+      "p2": { "title": "Bestandsserver", "desc": "FTP, FTPS, SFTP, SCP en WebDAV, gebruikers en groepen, aanmelden met Microsoft 365, SMB-, NFS- en FTP-opslag." },
+      "p3": { "title": "Webinterfaces", "desc": "Volledig beheerpaneel, bestandsbrowser met slepen en neerzetten, live zien wie er in een map werkt." },
+      "p4": { "title": "Mail, back-ups & release", "desc": "SMTP-server en uitnodigingssjablonen, volledige en incrementele back-ups naar FTP, FTPS en SCP met herstel." }
+    },
+    "status": { "done": "Klaar", "next": "Volgende", "planned": "Gepland" }
+  },
+  "pages": {
+    "users": { "title": "Gebruikers", "desc": "Beheer lokale accounts en mensen die met Microsoft 365 aanmelden.", "phase": 2, "items": ["Gebruikers per e-mail uitnodigen met een eenmalige link", "App-wachtwoorden en SSH-sleutels voor FTP, SFTP en WebDAV", "Quota en thuismappen per gebruiker"] },
+    "groups": { "title": "Groepen", "desc": "Groepen geven hun leden standaardrechten.", "phase": 2, "items": ["Standaard lees-, schrijf- en verwijderrechten per share", "Groepen synchroniseren vanuit Microsoft Entra ID", "Geneste groepen"] },
+    "signIn": { "title": "Aanmelden & SSO", "desc": "Stel in hoe mensen aanmelden.", "phase": 2, "items": ["Microsoft 365 / Entra ID met MFA", "Lokale accounts voor externe gebruikers", "Sessie- en wachtwoordbeleid"] },
+    "storage": { "title": "Opslag", "desc": "Koppel de opslag die Portwell aan gebruikers aanbiedt.", "phase": 2, "items": ["Lokale schijven en mappen", "SMB-shares en NFS-exports", "Andere FTP- en SFTP-servers"] },
+    "shares": { "title": "Shares", "desc": "Publiceer mappen uit je opslag voor gebruikers en groepen.", "phase": 2, "items": ["Opslagmappen koppelen aan shares", "Rechten per gebruiker en groep", "Netwerkschijf koppelen in Windows Verkenner via WebDAV"] },
+    "protocols": { "title": "Protocollen", "desc": "Zet protocollen voor bestandsoverdracht aan of uit en stel hun poorten in.", "phase": 2, "items": ["FTP en FTPS (expliciete en impliciete TLS)", "SFTP en SCP via SSH", "WebDAV voor gekoppelde netwerkschijven"] },
+    "mail": { "title": "Mailserver", "desc": "Verstuur uitnodigingen en meldingen via je eigen SMTP-server.", "phase": 4, "items": ["Eigen SMTP-server met STARTTLS, TLS en OAuth2 (Microsoft 365)", "Mailsjablonen in je eigen huisstijl voor uitnodigingen", "Testmail versturen"] },
+    "backups": { "title": "Back-ups", "desc": "Maak een back-up van de configuratie en data van Portwell naar een externe locatie.", "phase": 4, "items": ["Volledige en incrementele back-ups", "Externe locaties via FTP, FTPS en SCP", "Herstellen vanaf een externe locatie"] },
+    "activity": { "title": "Activiteitenlog", "desc": "Zie wie wat deed, en wanneer.", "phase": 3, "items": ["Aanmeldingen en overdrachten per protocol", "Wijzigingen door beheerders", "Exporteren naar CSV"] },
+    "settings": { "title": "Instellingen", "desc": "Algemene serverinstellingen.", "phase": 3, "items": ["Publieke URL en reverse proxy (Zoraxy)", "Naam en logo van de organisatie", "TLS-certificaten"] }
+  },
+  "info": {
+    "title": "Info & updates",
+    "subtitle": "Versie, updatekanaal en software-updates.",
+    "version": "Versie",
+    "commit": "Commit",
+    "buildDate": "Builddatum",
+    "platform": "Platform",
+    "installMode": "Installatie",
+    "database": "Database",
+    "uptime": "Uptime",
+    "license": "Licentie",
+    "repository": "Broncode",
+    "installModes": { "windows-service": "Windows-service", "systemd": "Linux-service (systemd)", "docker": "Docker-container", "manual": "Handmatig" },
+    "channel": {
+      "title": "Updatekanaal",
+      "desc": "Productie krijgt stabiele releases uit de main-branch. Test krijgt eerst de pre-releases uit de test-branch.",
+      "production": "Productie",
+      "productionHint": "Stabiel, aanbevolen",
+      "test": "Test",
+      "testHint": "Nieuwste functies, kan fouten bevatten",
+      "saved": "Updatekanaal ingesteld op {{channel}}."
+    },
+    "updates": {
+      "title": "Software-updates",
+      "check": "Controleren op updates",
+      "checking": "Controleren…",
+      "lastChecked": "Laatst gecontroleerd {{time}}",
+      "upToDate": "Je bent up-to-date",
+      "upToDateDesc": "Portwell {{version}} is de nieuwste versie op het kanaal {{channel}}.",
+      "available": "Update beschikbaar",
+      "availableDesc": "Portwell {{version}} is beschikbaar.",
+      "downgradeDesc": "Je draait een testbuild. Overstappen naar productie installeert de nieuwste stabiele versie, {{version}}.",
+      "noReleases": "Er zijn nog geen releases gepubliceerd op dit kanaal.",
+      "install": "Nu updaten",
+      "installDowngrade": "Overstappen naar {{version}}",
+      "releaseNotes": "Release notes",
+      "viewOnGitHub": "Bekijken op GitHub",
+      "dockerTitle": "Container bijwerken",
+      "dockerDesc": "Portwell draait in Docker. Haal de nieuwe image op en maak de container opnieuw aan:",
+      "notSupported": "Zelf updaten staat uit voor deze installatie.",
+      "failed": "Controleren op updates mislukt",
+      "confirm": "Portwell downloadt {{version}}, controleert de checksum, installeert de update en herstart. Verbonden gebruikers worden kort losgekoppeld.",
+      "confirmTitle": "Update installeren?",
+      "cancel": "Annuleren",
+      "states": {
+        "downloading": "Downloaden…",
+        "verifying": "Checksum controleren…",
+        "installing": "Installeren…",
+        "restarting": "Portwell herstart…",
+        "failed": "Update mislukt",
+        "done": "Update geïnstalleerd. Pagina wordt herladen…"
+      }
+    }
+  },
+  "time": { "days": "{{count}}d", "hours": "{{count}}u", "minutes": "{{count}}m", "justNow": "zojuist" }
+}

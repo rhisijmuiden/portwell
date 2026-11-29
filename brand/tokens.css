@@ -1,0 +1,104 @@
+/*
+ * Portwell house style: design tokens.
+ * Single source of truth for colours, type, radius and shadows. The web UI
+ * imports this file; keep brand/tokens.json in sync when changing values.
+ */
+:root {
+  /* Harbor: primary teal */
+  --pw-harbor-50: #eefbfa; --pw-harbor-100: #d4f4f2; --pw-harbor-200: #aae8e5;
+  --pw-harbor-300: #72d6d3; --pw-harbor-400: #3cbdbc; --pw-harbor-500: #1c9fa1;
+  --pw-harbor-600: #0f7f84; --pw-harbor-700: #10666b; --pw-harbor-800: #125257;
+  --pw-harbor-900: #134449; --pw-harbor-950: #06292d;
+
+  /* Beacon: warm accent, used sparingly (highlights, the wave in the logo) */
+  --pw-beacon-50: #fff8eb; --pw-beacon-100: #feebc7; --pw-beacon-300: #fbbe4d;
+  --pw-beacon-400: #f7b23b; --pw-beacon-500: #ee9612; --pw-beacon-600: #d2730b;
+
+  /* Ink: neutrals */
+  --pw-ink-0: #ffffff; --pw-ink-25: #fafbfc; --pw-ink-50: #f4f7f9; --pw-ink-100: #ebf0f3;
+  --pw-ink-200: #dae2e8; --pw-ink-300: #bfcbd4; --pw-ink-400: #8b9aa7; --pw-ink-500: #647481;
+  --pw-ink-600: #4a5965; --pw-ink-700: #36434d; --pw-ink-800: #212c35; --pw-ink-850: #18222a;
+  --pw-ink-900: #121a21; --pw-ink-950: #0b1117;
+
+  --pw-font-sans: 'Inter Variable', Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --pw-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  --pw-radius-sm: 6px; --pw-radius-md: 10px; --pw-radius-lg: 14px; --pw-radius-xl: 20px;
+  --pw-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Semantic roles: light theme */
+  --pw-bg: var(--pw-ink-50);
+  --pw-surface: var(--pw-ink-0);
+  --pw-surface-2: var(--pw-ink-25);
+  --pw-sidebar: var(--pw-ink-950);
+  --pw-sidebar-fg: var(--pw-ink-300);
+  --pw-sidebar-fg-strong: var(--pw-ink-0);
+  --pw-sidebar-active: rgb(60 189 188 / 0.14);
+  --pw-border: var(--pw-ink-200);
+  --pw-border-strong: var(--pw-ink-300);
+  --pw-fg: var(--pw-ink-900);
+  --pw-fg-muted: var(--pw-ink-500);
+  --pw-primary: var(--pw-harbor-600);
+  --pw-primary-hover: var(--pw-harbor-700);
+  --pw-primary-fg: #ffffff;
+  --pw-primary-soft: var(--pw-harbor-50);
+  --pw-primary-soft-fg: var(--pw-harbor-700);
+  --pw-accent: var(--pw-beacon-400);
+  --pw-success: #17a35b; --pw-success-soft: #e7f7ee;
+  --pw-warning: #d2730b; --pw-warning-soft: #fff4e0;
+  --pw-danger: #e5484d;  --pw-danger-soft: #fdecec;
+  --pw-info: #2f80ed;    --pw-info-soft: #e9f2fe;
+  --pw-ring: rgb(28 159 161 / 0.35);
+  --pw-shadow-sm: 0 1px 2px rgb(11 17 23 / 0.06);
+  --pw-shadow-md: 0 4px 12px -2px rgb(11 17 23 / 0.08), 0 2px 4px -2px rgb(11 17 23 / 0.06);
+  --pw-shadow-lg: 0 18px 40px -12px rgb(11 17 23 / 0.22);
+  color-scheme: light;
+}
+
+/* Dark theme: follows the OS unless the user picked a theme in the UI. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --pw-bg: var(--pw-ink-950);
+    --pw-surface: var(--pw-ink-900);
+    --pw-surface-2: var(--pw-ink-850);
+    --pw-sidebar: #070c10;
+    --pw-border: var(--pw-ink-800);
+    --pw-border-strong: var(--pw-ink-700);
+    --pw-fg: var(--pw-ink-100);
+    --pw-fg-muted: var(--pw-ink-400);
+    --pw-primary: var(--pw-harbor-400);
+    --pw-primary-hover: var(--pw-harbor-300);
+    --pw-primary-fg: var(--pw-harbor-950);
+    --pw-primary-soft: rgb(60 189 188 / 0.12);
+    --pw-primary-soft-fg: var(--pw-harbor-300);
+    --pw-success-soft: rgb(23 163 91 / 0.15);
+    --pw-warning: #f7b23b; --pw-warning-soft: rgb(238 150 18 / 0.15);
+    --pw-danger-soft: rgb(229 72 77 / 0.15);
+    --pw-info-soft: rgb(47 128 237 / 0.15);
+    --pw-shadow-md: 0 4px 14px -2px rgb(0 0 0 / 0.5);
+    --pw-shadow-lg: 0 18px 40px -12px rgb(0 0 0 / 0.7);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --pw-bg: var(--pw-ink-950);
+  --pw-surface: var(--pw-ink-900);
+  --pw-surface-2: var(--pw-ink-850);
+  --pw-sidebar: #070c10;
+  --pw-border: var(--pw-ink-800);
+  --pw-border-strong: var(--pw-ink-700);
+  --pw-fg: var(--pw-ink-100);
+  --pw-fg-muted: var(--pw-ink-400);
+  --pw-primary: var(--pw-harbor-400);
+  --pw-primary-hover: var(--pw-harbor-300);
+  --pw-primary-fg: var(--pw-harbor-950);
+  --pw-primary-soft: rgb(60 189 188 / 0.12);
+  --pw-primary-soft-fg: var(--pw-harbor-300);
+  --pw-success-soft: rgb(23 163 91 / 0.15);
+  --pw-warning: #f7b23b; --pw-warning-soft: rgb(238 150 18 / 0.15);
+  --pw-danger-soft: rgb(229 72 77 / 0.15);
+  --pw-info-soft: rgb(47 128 237 / 0.15);
+  --pw-shadow-md: 0 4px 14px -2px rgb(0 0 0 / 0.5);
+  --pw-shadow-lg: 0 18px 40px -12px rgb(0 0 0 / 0.7);
+  color-scheme: dark;
+}
