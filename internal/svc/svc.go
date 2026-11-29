@@ -16,11 +16,18 @@ import (
 
 	"github.com/kardianos/service"
 
+	"github.com/rhisijmuiden/portwell/internal/audit"
+	"github.com/rhisijmuiden/portwell/internal/auth"
 	"github.com/rhisijmuiden/portwell/internal/config"
+	"github.com/rhisijmuiden/portwell/internal/entra"
+	"github.com/rhisijmuiden/portwell/internal/presence"
+	"github.com/rhisijmuiden/portwell/internal/protocols"
+	"github.com/rhisijmuiden/portwell/internal/secret"
 	"github.com/rhisijmuiden/portwell/internal/server"
 	"github.com/rhisijmuiden/portwell/internal/store"
 	"github.com/rhisijmuiden/portwell/internal/updater"
 	"github.com/rhisijmuiden/portwell/internal/version"
+	"github.com/rhisijmuiden/portwell/internal/vfs"
 	"github.com/rhisijmuiden/portwell/internal/webui"
 )
 
@@ -161,7 +168,44 @@ func run(ctx context.Context, cfgPath string, underService bool, ready chan<- er
 		Log:         log,
 	}
 
-	srv := server.New(cfg, st, upd, webui.FS(), log)
+	box, err := secret.Load(cfg.DataDir)
+	if err != nil {
+		return fmt.Errorf("secret key: %w", err)
+	}
+	docker := upd.InstallMode == updater.ModeDocker
+	vfsMgr := vfs.NewManager(st, box, log)
+	defer vfsMgr.Close()
+	reg := presence.New()
+	defer reg.Close()
+	activity := audit.New(st, log)
+	defer activity.Close()
+	entraSvc := entra.New(st, box, log)
+	entraSvc.OnUserDisabled = reg.KickUser
+	go entraSvc.Run(ctx)
+
+	var protoMgr *protocols.Manager
+	authn := &auth.Authenticator{
+		Store: st, Limiter: auth.NewLimiter(), Log: log,
+		AllowAccountPassword: func() bool { return protoMgr.Settings().AllowAccountPassword },
+		OnFailure: func(proto, user, ip, reason string) {
+			activity.Add(store.AuditEvent{Username: user, Protocol: proto, Action: "login", RemoteAddr: ip, OK: false, Detail: reason})
+		},
+	}
+	trusted := server.ParseCIDRs(cfg.HTTP.TrustedProxies)
+	deps := &protocols.Deps{Auth: authn, VFS: vfsMgr, Presence: reg, Audit: activity, Store: st, Log: log, DataDir: cfg.DataDir, TrustedProxies: trusted}
+	var srv *server.Server
+	protoMgr = protocols.NewManager(deps, func(r *http.Request) string { return srv.ClientIP(r) })
+	srv = server.New(server.Options{
+		Config: cfg, Store: st, Updates: upd, UI: webui.FS(), Log: log, Box: box, VFS: vfsMgr,
+		Presence: reg, Audit: activity, Auth: authn, Entra: entraSvc, Protocols: protoMgr, Docker: docker,
+	})
+	protoSet, err := protocols.Load(ctx, st, docker)
+	if err != nil {
+		log.Error("protocol settings are invalid, using defaults", "err", err)
+	}
+	protoMgr.Apply(protoSet)
+	defer protoMgr.Stop()
+
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTP.Listen,
 		Handler:           srv.Handler(),

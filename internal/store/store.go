@@ -158,19 +158,40 @@ func (s *Store) SetSetting(ctx context.Context, key, value string) error {
 	return err
 }
 
+// Session is a signed-in web UI session.
+type Session struct {
+	UserID    string // empty for the bootstrap admin token
+	Method    string // token | password | entra
+	ExpiresAt time.Time
+}
+
 // CreateSession stores a session by the hash of its id.
-func (s *Store) CreateSession(ctx context.Context, idHash string, expires time.Time) error {
-	_, err := s.db.ExecContext(ctx, s.q(`INSERT INTO sessions (id_hash, expires_at) VALUES (?, ?)`), idHash, expires.UTC())
+func (s *Store) CreateSession(ctx context.Context, idHash string, sess Session) error {
+	var uid any
+	if sess.UserID != "" {
+		uid = sess.UserID
+	}
+	_, err := s.db.ExecContext(ctx, s.q(`INSERT INTO sessions (id_hash, expires_at, user_id, method) VALUES (?, ?, ?, ?)`),
+		idHash, sess.ExpiresAt.UTC(), uid, sess.Method)
 	return err
 }
 
-// SessionValid reports whether a session exists and has not expired.
-func (s *Store) SessionValid(ctx context.Context, idHash string) bool {
-	var exp time.Time
-	if err := s.db.QueryRowContext(ctx, s.q(`SELECT expires_at FROM sessions WHERE id_hash = ?`), idHash).Scan(&exp); err != nil {
-		return false
+// GetSession returns a session that exists and has not expired.
+func (s *Store) GetSession(ctx context.Context, idHash string) (Session, bool) {
+	var sess Session
+	var uid sql.NullString
+	if err := s.db.QueryRowContext(ctx, s.q(`SELECT expires_at, user_id, method FROM sessions WHERE id_hash = ?`), idHash).
+		Scan(&sess.ExpiresAt, &uid, &sess.Method); err != nil {
+		return sess, false
 	}
-	return time.Now().Before(exp)
+	sess.UserID = uid.String
+	return sess, time.Now().Before(sess.ExpiresAt)
+}
+
+// DeleteUserSessions signs a user out everywhere.
+func (s *Store) DeleteUserSessions(ctx context.Context, userID string) error {
+	_, err := s.db.ExecContext(ctx, s.q(`DELETE FROM sessions WHERE user_id = ?`), userID)
+	return err
 }
 
 // DeleteSession removes a session, and prunes expired ones.

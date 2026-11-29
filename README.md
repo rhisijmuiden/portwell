@@ -17,9 +17,9 @@ tiers, no user limits, no license keys. It runs as a Windows service, a Linux
 service or a Docker container, and sits comfortably behind a reverse proxy
 such as [Zoraxy](https://zoraxy.aroz.org/).
 
-> **Status:** phase 1 of 4 (foundation). The web UI, installers and the
-> built-in updater work; file transfer protocols arrive in phase 2. See the
-> [roadmap](#roadmap).
+> **Status:** phase 2 of 4. FTP, FTPS, SFTP, SCP and WebDAV, users and
+> groups, Microsoft 365 sign-in and SMB/NFS/FTP storage work. The drag & drop
+> file browser for users arrives in phase 3. See the [roadmap](#roadmap).
 
 ## Install
 
@@ -29,12 +29,22 @@ such as [Zoraxy](https://zoraxy.aroz.org/).
 | **Debian / Ubuntu** | `sudo apt install ./portwell_<version>_linux_amd64.deb` |
 | **RHEL / Rocky / Fedora** | `sudo dnf install ./portwell_<version>_linux_amd64.rpm` |
 | **Other Linux** | `curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/portwell/main/packaging/linux/install.sh \| sudo sh` |
-| **Docker** | `docker run -d -p 8080:8080 -v portwell-data:/data ghcr.io/rhisijmuiden/portwell:latest` (or use [`docker-compose.yml`](docker-compose.yml)) |
+| **Docker** | Use [`docker-compose.yml`](docker-compose.yml), which publishes the web, FTP, SFTP and passive ports. |
 
 Then open `http://<server>:8080` and sign in with the admin token. It is
 printed in the log on first start and saved to `initial-admin-token.txt` in
 the data folder (`C:\ProgramData\Portwell\data`, `/var/lib/portwell` or
 `/data` in Docker). Lost it? Run `portwell reset-token`.
+
+### First steps
+
+1. **Storage:** connect a local folder, SMB share, NFS export or FTP server.
+2. **Shares:** publish folders from it and grant users or groups access.
+3. **Sign-in & SSO:** connect Microsoft 365 ([guide](docs/microsoft-365.md)),
+   or add local users and send them an invitation link.
+4. Users find their connection details, app passwords and SSH keys under
+   **My account**. Running behind Zoraxy? See
+   [configuration.md](docs/configuration.md#behind-zoraxy).
 
 ## Updates and channels
 
@@ -82,7 +92,7 @@ See [docs/architecture.md](docs/architecture.md) and
 ## Roadmap
 
 1. **Foundation** ✅ house style, server and web UI skeleton, installers, built-in updates
-2. **File server**: FTP, FTPS, SFTP, SCP, WebDAV; users and groups; Microsoft 365 / Entra ID sign-in with app passwords and SSH keys; SMB, NFS and FTP storage backends
+2. **File server** ✅ FTP, FTPS, SFTP, SCP, WebDAV; users and groups; Microsoft 365 / Entra ID sign-in with app passwords and SSH keys; SMB, NFS and FTP storage backends
 3. **Web interfaces**: full admin panel, drag & drop file browser, live presence in folders
 4. **Mail, backups & release**: SMTP server with invite templates, full and incremental backups to FTP/FTPS/SCP with restore
 

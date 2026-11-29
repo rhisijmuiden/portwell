@@ -35,7 +35,8 @@ ENV PORTWELL_INSTALL_MODE=docker \
     PORTWELL_DATA_DIR=/data \
     PORTWELL_CONFIG=/data/portwell.yaml
 VOLUME ["/data"]
-EXPOSE 8080
+# Web UI + WebDAV, FTP, implicit FTPS, SFTP/SCP, FTP passive range.
+EXPOSE 8080 2121 9990 2222 50000-50100
 USER nonroot:nonroot
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD ["/usr/local/bin/portwell", "healthcheck"]
 ENTRYPOINT ["/usr/local/bin/portwell"]

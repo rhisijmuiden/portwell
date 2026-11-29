@@ -4,11 +4,18 @@ services:
     image: ghcr.io/rhisijmuiden/portwell:latest   # use :test for the test channel
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "8080:8080"               # web UI, API and WebDAV (put Zoraxy in front)
+      - "21:2121"                 # FTP / explicit FTPS (FTPES)
+      - "2222:2222"               # SFTP and SCP
+      - "50000-50100:50000-50100" # FTP passive ports (same numbers inside and out)
+      # - "990:9990"              # implicit FTPS, if you turn it on
     volumes:
       - portwell-data:/data
     environment:
       PORTWELL_HTTP_PUBLIC_URL: ""   # e.g. https://files.example.com behind Zoraxy
+      # PORTWELL_HTTP_TRUSTED_PROXIES: "172.16.0.0/12"   # Zoraxy's address
+    # FTP passive mode tells clients an IP address: set "Passive IP address"
+    # under Protocols to the host's public or LAN IPv4 address.
 
 volumes:
   portwell-data:

@@ -41,8 +41,8 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "nl"; MessagesFile: "compiler:Languages\Dutch.isl"
 
 [CustomMessages]
-en.FirewallTask=Allow the web interface (TCP 8080) through Windows Firewall
-nl.FirewallTask=Webinterface (TCP 8080) toestaan in Windows Firewall
+en.FirewallTask=Allow Portwell through Windows Firewall (web 8080, FTP 21, FTPS 990, SFTP 2222, passive 50000-50100)
+nl.FirewallTask=Portwell toestaan in Windows Firewall (web 8080, FTP 21, FTPS 990, SFTP 2222, passief 50000-50100)
 en.OpenUI=Open Portwell in the browser
 nl.OpenUI=Portwell openen in de browser
 en.TokenTitle=Your Portwell admin token:
@@ -72,12 +72,14 @@ Filename: "{sys}\icacls.exe"; Parameters: """{commonappdata}\Portwell"" /inherit
 Filename: "{app}\portwell.exe"; Parameters: "service install --config ""{commonappdata}\Portwell\portwell.yaml"""; Flags: runhidden waituntilterminated; Check: not ServiceExists
 Filename: "{app}\portwell.exe"; Parameters: "service start --config ""{commonappdata}\Portwell\portwell.yaml"""; Flags: runhidden waituntilterminated
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Portwell Web UI"" dir=in action=allow protocol=TCP localport=8080"; Flags: runhidden waituntilterminated; Tasks: firewall
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Portwell File Transfer"" dir=in action=allow protocol=TCP localport=21,990,2222,50000-50100"; Flags: runhidden waituntilterminated; Tasks: firewall
 Filename: "http://localhost:8080/"; Description: "{cm:OpenUI}"; Flags: postinstall shellexec nowait skipifsilent
 
 [UninstallRun]
 Filename: "{app}\portwell.exe"; Parameters: "service stop"; Flags: runhidden waituntilterminated; RunOnceId: "StopSvc"
 Filename: "{app}\portwell.exe"; Parameters: "service uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "DelSvc"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Portwell Web UI"""; Flags: runhidden waituntilterminated; RunOnceId: "DelFw"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Portwell File Transfer"""; Flags: runhidden waituntilterminated; RunOnceId: "DelFwFiles"
 
 [Code]
 function ServiceExists(): Boolean;
