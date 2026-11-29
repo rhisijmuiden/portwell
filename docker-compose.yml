@@ -1,0 +1,14 @@
+# Example: docker compose up -d   (then read the token: docker compose logs portwell | grep token)
+services:
+  portwell:
+    image: ghcr.io/rhisijmuiden/portwell:latest   # use :test for the test channel
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - portwell-data:/data
+    environment:
+      PORTWELL_HTTP_PUBLIC_URL: ""   # e.g. https://files.example.com behind Zoraxy
+
+volumes:
+  portwell-data:

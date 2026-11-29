@@ -1,0 +1,85 @@
+package server
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/rhisijmuiden/portwell/internal/config"
+	"github.com/rhisijmuiden/portwell/internal/store"
+	"github.com/rhisijmuiden/portwell/internal/updater"
+)
+
+type noReleases struct{}
+
+func (noReleases) Releases(context.Context) ([]updater.Release, error) { return nil, nil }
+
+func setup(t *testing.T) (*httptest.Server, string) {
+	dir := t.TempDir()
+	st, err := store.Open(context.Background(), "sqlite", "", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	token, _, err := EnsureBootstrapToken(context.Background(), st, dir)
+	if err != nil || token == "" {
+		t.Fatalf("token: %q %v", token, err)
+	}
+	cfg := config.Default()
+	cfg.DataDir = dir
+	ui := fstest.MapFS{"index.html": {Data: []byte("<html>portwell</html>")}, "assets/app.js": {Data: []byte("x")}}
+	srv := New(cfg, st, &updater.Manager{Source: noReleases{}, InstallMode: updater.ModeManual}, ui, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	return ts, token
+}
+
+func TestAuthFlowAndChannel(t *testing.T) {
+	ts, token := setup(t)
+	jar, _ := cookiejar.New(nil)
+	c := &http.Client{Jar: jar}
+
+	if resp, _ := c.Get(ts.URL + "/api/v1/system/info"); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("info without session: %d", resp.StatusCode)
+	}
+	if resp, _ := c.Post(ts.URL+"/api/v1/auth/login", "application/json", strings.NewReader(`{"token":"wrong"}`)); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("bad token: %d", resp.StatusCode)
+	}
+	if resp, _ := c.Post(ts.URL+"/api/v1/auth/login", "application/json", strings.NewReader(`{"token":"`+token+`"}`)); resp.StatusCode != http.StatusOK {
+		t.Fatalf("login: %d", resp.StatusCode)
+	}
+	if resp, _ := c.Get(ts.URL + "/api/v1/system/info"); resp.StatusCode != http.StatusOK {
+		t.Fatalf("info: %d", resp.StatusCode)
+	}
+	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/api/v1/system/update/channel", strings.NewReader(`{"channel":"test"}`))
+	req.Header.Set("Content-Type", "application/json")
+	if resp, _ := c.Do(req); resp.StatusCode != http.StatusOK {
+		t.Fatalf("set channel: %d", resp.StatusCode)
+	}
+	resp, _ := c.Get(ts.URL + "/api/v1/system/update")
+	b, _ := io.ReadAll(resp.Body)
+	if !strings.Contains(string(b), `"channel":"test"`) {
+		t.Fatalf("check update: %s", b)
+	}
+}
+
+func TestSPAFallback(t *testing.T) {
+	ts, _ := setup(t)
+	for _, p := range []string{"/", "/admin/users", "/info"} {
+		resp, _ := http.Get(ts.URL + p)
+		b, _ := io.ReadAll(resp.Body)
+		if !strings.Contains(string(b), "portwell") {
+			t.Fatalf("%s: %s", p, b)
+		}
+	}
+	resp, _ := http.Get(ts.URL + "/api/nope")
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("unknown api: %d", resp.StatusCode)
+	}
+}
