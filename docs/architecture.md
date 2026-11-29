@@ -8,11 +8,15 @@ binary runs on Windows (as a service), Linux (systemd) and in Docker.
                         │
         ┌───────────────┴────────────────┐
         │        portwell (Go)           │
-        │  HTTP :8080  web UI + /api/v1  │   phase 2: FTP/FTPS :21/:990,
-        │  ├─ server   (REST, sessions)  │            SFTP/SCP :22, WebDAV
-        │  ├─ updater  (GitHub releases) │
-        │  ├─ store    (SQLite/Postgres) │   phase 2: storage backends
-        │  └─ svc      (service/systemd) │            (local, SMB, NFS, FTP)
+        │  HTTP :8080  web UI, /api/v1,  │   FTP/FTPES :21, FTPS :990
+        │              WebDAV /dav       │   SFTP/SCP :2222
+        │  ├─ server     (REST, sessions)│
+        │  ├─ protocols  (FTP/SFTP/DAV)  │
+        │  ├─ vfs        (user view)     │──▶ local disk, SMB, NFS, FTP
+        │  ├─ auth/entra (sign-in, MFA)  │──▶ Microsoft Entra ID / Graph
+        │  ├─ presence   (who is where)  │
+        │  ├─ updater    (GitHub)        │
+        │  └─ store      (SQLite/PG)     │
         └────────────────────────────────┘
 ```
 
@@ -24,6 +28,13 @@ binary runs on Windows (as a service), Linux (systemd) and in Docker.
 | `internal/config` | Loads `portwell.yaml`, applies `PORTWELL_*` environment variables, validates |
 | `internal/store` | `database/sql` on SQLite (pure Go, no CGO) or PostgreSQL (pgx); embedded SQL migrations |
 | `internal/server` | REST API under `/api/v1`, session cookie auth, security headers, SPA serving |
+| `internal/protocols` | FTP/FTPS ([ftpserverlib](https://github.com/fclairamb/ftpserverlib)), SFTP and SCP (x/crypto/ssh, pkg/sftp), WebDAV (x/net/webdav); PROXY protocol support; settings applied live |
+| `internal/vfs` | Storage backends (local, SMB, NFS, FTP) as `afero.Fs`, and each user's virtual root: one folder per share, permissions enforced on every call |
+| `internal/auth` | Argon2id passwords, app passwords, SSH keys, brute-force limiter |
+| `internal/entra` | Microsoft 365 / Entra ID sign-in (OIDC + PKCE, MFA check) and Graph group sync |
+| `internal/presence` | Live connections and the folder each one is in (feeds the UI and phase 3's live presence) |
+| `internal/audit` | Batched activity log, 180 days retention |
+| `internal/secret` | AES-GCM sealing of stored secrets with `<dataDir>/secret.key` |
 | `internal/updater` | Picks the newest release per channel, downloads it, verifies `checksums.txt`, swaps the binary (with rollback) |
 | `internal/svc` | Wraps [kardianos/service](https://github.com/kardianos/service) for Windows SCM and systemd; restarts after an update |
 | `internal/webui` | `embed.FS` with the built UI |
@@ -31,12 +42,26 @@ binary runs on Windows (as a service), Linux (systemd) and in Docker.
 
 ## Authentication
 
-Phase 1 protects the admin UI with a bootstrap **admin token** generated on
-first start. Sessions are random 256-bit ids in an `HttpOnly`,
-`SameSite=Strict` cookie, stored hashed in the database so they survive
-restarts. Phase 2 adds Microsoft 365 / Entra ID sign-in (OIDC) and local
-accounts on top of the same session layer; app passwords and SSH keys cover
-FTP, SFTP and WebDAV.
+- **Web UI:** Microsoft 365 (OIDC, see [microsoft-365.md](microsoft-365.md)),
+  local user name and password, or the bootstrap admin token. Sessions are
+  random 256-bit ids in an `HttpOnly`, `SameSite=Strict` cookie, stored
+  hashed in the database.
+- **FTP, SFTP, WebDAV:** app passwords (any user) or SSH keys (SFTP/SCP).
+  Local users may also use their account password when the admin allows it.
+  Failed attempts are limited per IP and user (8 per user, 24 per IP, then
+  15 minutes blocked).
+- **Permissions:** a share grants users or groups `read`, `write` and/or
+  `delete`. A group grant without its own permissions uses the group's
+  default permissions. A user's rights on a share are the union of all
+  grants that apply to them.
+
+## Users' view of storage
+
+Each user sees one top-level folder per share they can access. A share is a
+folder on a storage backend; `{username}` in its path gives each user their
+own home folder. Missing share folders are created on first use. The same
+view is served over FTP, SFTP, SCP, WebDAV and the web API, so permissions
+and the activity log are identical for every protocol.
 
 ## Update flow
 

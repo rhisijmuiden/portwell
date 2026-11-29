@@ -7,7 +7,7 @@ import { LogoMark, Wordmark } from './Logo'
 import { ChannelSwitch, UpdateBox, VersionFacts } from './UpdatePanel'
 
 /** The Info button's dialog: version, update check/install and channel switch. */
-export function InfoDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function InfoDialog({ open, onClose, admin = true }: { open: boolean; onClose: () => void; admin?: boolean }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)
   const info = useQuery({ queryKey: ['info'], queryFn: api.info, enabled: open })
@@ -49,8 +49,12 @@ export function InfoDialog({ open, onClose }: { open: boolean; onClose: () => vo
             {info.data && (
               <>
                 <VersionFacts info={info.data} />
-                <div className="border-t border-border pt-5"><UpdateBox info={info.data} /></div>
-                <div className="border-t border-border pt-5"><ChannelSwitch info={info.data} /></div>
+                {admin && (
+                  <>
+                    <div className="border-t border-border pt-5"><UpdateBox info={info.data} /></div>
+                    <div className="border-t border-border pt-5"><ChannelSwitch info={info.data} /></div>
+                  </>
+                )}
               </>
             )}
           </div>

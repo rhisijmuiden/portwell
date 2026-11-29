@@ -3,9 +3,11 @@ import { Info, Languages, LogOut, Menu, Monitor, Moon, Sun } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { languages } from '../i18n'
 import { useTheme, type ThemeChoice } from '../lib/theme'
+import { Link } from 'react-router'
+import { Avatar } from './form'
 import { Badge } from './ui'
 
-export function Topbar({ title, onMenu, onInfo, onLogout, updateAvailable }: { title: string; onMenu: () => void; onInfo: () => void; onLogout: () => void; updateAvailable?: boolean }) {
+export function Topbar({ title, onMenu, onInfo, onLogout, updateAvailable, userName }: { title: string; onMenu: () => void; onInfo: () => void; onLogout: () => void; updateAvailable?: boolean; userName?: string }) {
   const { t, i18n } = useTranslation()
   const { theme, setTheme } = useTheme()
   const themes: { key: ThemeChoice; icon: typeof Sun }[] = [
@@ -60,6 +62,12 @@ export function Topbar({ title, onMenu, onInfo, onLogout, updateAvailable }: { t
           <Badge tone="accent" className="absolute -top-2 -right-2 px-1.5 py-0 text-[10px]">1</Badge>
         )}
       </button>
+      {userName && (
+        <Link to="/account" className="hidden items-center gap-2 rounded-md py-1 pr-2 pl-1 text-[13px] font-medium hover:bg-surface-2 md:flex" title={t('nav.account')}>
+          <Avatar name={userName} />
+          <span className="max-w-40 truncate">{userName}</span>
+        </Link>
+      )}
       <button onClick={onLogout} className="rounded-md p-2 text-muted hover:bg-surface-2 hover:text-fg" title={t('topbar.signOut')} aria-label={t('topbar.signOut')}>
         <LogOut className="size-[18px]" />
       </button>

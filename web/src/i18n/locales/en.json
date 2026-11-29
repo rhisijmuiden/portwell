@@ -1,7 +1,18 @@
 {
-  "app": { "name": "Portwell", "tagline": "Open-source file server", "skipToContent": "Skip to content" },
+  "app": {
+    "name": "Portwell",
+    "tagline": "Open-source file server",
+    "skipToContent": "Skip to content"
+  },
   "nav": {
-    "sections": { "overview": "Overview", "access": "Access", "files": "Files", "services": "Services", "system": "System" },
+    "sections": {
+      "overview": "Overview",
+      "access": "Access",
+      "files": "Files",
+      "services": "Services",
+      "system": "System",
+      "personal": "You"
+    },
     "dashboard": "Dashboard",
     "users": "Users",
     "groups": "Groups",
@@ -15,13 +26,21 @@
     "settings": "Settings",
     "info": "Info & updates",
     "openMenu": "Open menu",
-    "closeMenu": "Close menu"
+    "closeMenu": "Close menu",
+    "connections": "Live connections",
+    "account": "My account"
   },
   "topbar": {
     "info": "Info",
     "language": "Language",
-    "theme": { "label": "Theme", "light": "Light", "dark": "Dark", "system": "System" },
-    "signOut": "Sign out"
+    "theme": {
+      "label": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "signOut": "Sign out",
+    "tokenSession": "Admin token"
   },
   "common": {
     "loading": "Loading…",
@@ -29,16 +48,38 @@
     "retry": "Try again",
     "comingInPhase": "Coming in phase {{phase}}",
     "planned": "What's coming",
-    "unknownError": "Something went wrong."
+    "unknownError": "Something went wrong.",
+    "cancel": "Cancel",
+    "save": "Save",
+    "edit": "Edit",
+    "delete": "Delete",
+    "remove": "Remove",
+    "copy": "Copy",
+    "confirmDelete": "Click again to delete"
   },
   "login": {
     "title": "Sign in to Portwell",
-    "subtitle": "Enter the admin token to manage this server.",
+    "subtitle": "Sign in with your work account or your Portwell account.",
     "tokenLabel": "Admin token",
     "tokenHint": "On first start Portwell writes the token to initial-admin-token.txt in its data folder. Run \"portwell reset-token\" to create a new one.",
     "submit": "Sign in",
     "invalid": "This token is not valid.",
-    "m365Soon": "Microsoft 365 sign-in arrives in phase 2."
+    "microsoft": "Sign in with Microsoft",
+    "or": "or",
+    "username": "User name or e-mail",
+    "password": "Password",
+    "invalidPassword": "The user name or password is not correct.",
+    "locked": "Too many failed attempts. Try again in 15 minutes.",
+    "useToken": "Sign in with the admin token",
+    "submitToken": "Sign in with token",
+    "errors": {
+      "mfa_required": "Your sign-in needs multi-factor authentication. Set up MFA for your Microsoft account and try again.",
+      "not_provisioned": "There is no Portwell account for you yet. Ask an administrator to add you.",
+      "entra_state": "The sign-in could not be verified. Please try again.",
+      "entra_denied": "Microsoft did not complete the sign-in.",
+      "entra_unavailable": "Microsoft 365 sign-in is not available right now.",
+      "entra_failed": "Signing in with Microsoft failed."
+    }
   },
   "dashboard": {
     "title": "Dashboard",
@@ -47,29 +88,74 @@
       "version": "Version",
       "channel": "Update channel",
       "uptime": "Uptime",
-      "database": "Database"
+      "database": "Database",
+      "users": "Users",
+      "shares": "Shares",
+      "backends": "Storage",
+      "connections": "Connected now"
     },
     "roadmap": {
       "title": "Roadmap",
       "subtitle": "Portwell is built in four phases.",
-      "p1": { "title": "Foundation", "desc": "House style, server and web UI skeleton, installers for Windows, Linux and Docker, built-in updates." },
-      "p2": { "title": "File server", "desc": "FTP, FTPS, SFTP, SCP and WebDAV, users and groups, Microsoft 365 sign-in, SMB, NFS and FTP storage." },
-      "p3": { "title": "Web interfaces", "desc": "Full admin panel, drag & drop file browser for users, live presence in folders." },
-      "p4": { "title": "Mail, backups & release", "desc": "SMTP server and invite templates, full and incremental backups to FTP, FTPS and SCP with restore." }
+      "p1": {
+        "title": "Foundation",
+        "desc": "House style, server and web UI skeleton, installers for Windows, Linux and Docker, built-in updates."
+      },
+      "p2": {
+        "title": "File server",
+        "desc": "FTP, FTPS, SFTP, SCP and WebDAV, users and groups, Microsoft 365 sign-in, SMB, NFS and FTP storage."
+      },
+      "p3": {
+        "title": "Web interfaces",
+        "desc": "Full admin panel, drag & drop file browser for users, live presence in folders."
+      },
+      "p4": {
+        "title": "Mail, backups & release",
+        "desc": "SMTP server and invite templates, full and incremental backups to FTP, FTPS and SCP with restore."
+      }
     },
-    "status": { "done": "Done", "next": "Next", "planned": "Planned" }
+    "status": {
+      "done": "Done",
+      "next": "Next",
+      "planned": "Planned"
+    },
+    "services": {
+      "title": "Services",
+      "subtitle": "File transfer protocols on this server.",
+      "manage": "Manage"
+    }
   },
   "pages": {
-    "users": { "title": "Users", "desc": "Manage local accounts and people who sign in with Microsoft 365.", "phase": 2, "items": ["Invite users by e-mail with a one-time link", "App passwords and SSH keys for FTP, SFTP and WebDAV", "Per-user quotas and home folders"] },
-    "groups": { "title": "Groups", "desc": "Groups carry default permissions for their members.", "phase": 2, "items": ["Default read, write and delete permissions per share", "Sync groups from Microsoft Entra ID", "Nested groups"] },
-    "signIn": { "title": "Sign-in & SSO", "desc": "Configure how people sign in.", "phase": 2, "items": ["Microsoft 365 / Entra ID with MFA", "Local accounts for external users", "Session and password policies"] },
-    "storage": { "title": "Storage", "desc": "Connect the storage that Portwell offers to users.", "phase": 2, "items": ["Local disks and folders", "SMB shares and NFS exports", "Other FTP and SFTP servers"] },
-    "shares": { "title": "Shares", "desc": "Publish folders from your storage to users and groups.", "phase": 2, "items": ["Map storage folders to shares", "Permissions per user and group", "Windows Explorer drive mapping via WebDAV"] },
-    "protocols": { "title": "Protocols", "desc": "Turn file transfer protocols on or off and set their ports.", "phase": 2, "items": ["FTP and FTPS (explicit and implicit TLS)", "SFTP and SCP over SSH", "WebDAV for mapped network drives"] },
-    "mail": { "title": "Mail server", "desc": "Send invites and notifications through your own SMTP server.", "phase": 4, "items": ["Custom SMTP server with STARTTLS, TLS and OAuth2 (Microsoft 365)", "Branded mail templates for invites", "Send a test mail"] },
-    "backups": { "title": "Backups", "desc": "Back up Portwell's configuration and data to a remote location.", "phase": 4, "items": ["Full and incremental backups", "Remote locations over FTP, FTPS and SCP", "Restore from a remote location"] },
-    "activity": { "title": "Activity log", "desc": "See who did what, and when.", "phase": 3, "items": ["Logins and file transfers per protocol", "Admin changes", "Export to CSV"] },
-    "settings": { "title": "Settings", "desc": "General server settings.", "phase": 3, "items": ["Public URL and reverse proxy (Zoraxy) settings", "Organisation name and logo", "TLS certificates"] }
+    "mail": {
+      "title": "Mail server",
+      "desc": "Send invites and notifications through your own SMTP server.",
+      "phase": 4,
+      "items": [
+        "Custom SMTP server with STARTTLS, TLS and OAuth2 (Microsoft 365)",
+        "Branded mail templates for invites",
+        "Send a test mail"
+      ]
+    },
+    "backups": {
+      "title": "Backups",
+      "desc": "Back up Portwell's configuration and data to a remote location.",
+      "phase": 4,
+      "items": [
+        "Full and incremental backups",
+        "Remote locations over FTP, FTPS and SCP",
+        "Restore from a remote location"
+      ]
+    },
+    "settings": {
+      "title": "Settings",
+      "desc": "General server settings.",
+      "phase": 3,
+      "items": [
+        "Public URL and reverse proxy (Zoraxy) settings",
+        "Organisation name and logo",
+        "TLS certificates"
+      ]
+    }
   },
   "info": {
     "title": "Info & updates",
@@ -83,7 +169,12 @@
     "uptime": "Uptime",
     "license": "License",
     "repository": "Source code",
-    "installModes": { "windows-service": "Windows service", "systemd": "Linux service (systemd)", "docker": "Docker container", "manual": "Manual" },
+    "installModes": {
+      "windows-service": "Windows service",
+      "systemd": "Linux service (systemd)",
+      "docker": "Docker container",
+      "manual": "Manual"
+    },
     "channel": {
       "title": "Update channel",
       "desc": "Production gets stable releases from the main branch. Test gets pre-releases from the test branch first.",
@@ -125,5 +216,453 @@
       }
     }
   },
-  "time": { "days": "{{count}}d", "hours": "{{count}}h", "minutes": "{{count}}m", "justNow": "just now" }
+  "time": {
+    "days": "{{count}}d",
+    "hours": "{{count}}h",
+    "minutes": "{{count}}m",
+    "justNow": "just now"
+  },
+  "perm": {
+    "read": "Read",
+    "write": "Write",
+    "delete": "Delete",
+    "none": "No access"
+  },
+  "invite": {
+    "title": "Welcome, {{name}}",
+    "subtitle": "Choose a password for your account {{username}}.",
+    "password": "New password",
+    "repeat": "Repeat password",
+    "mismatch": "The passwords do not match.",
+    "submit": "Set password and sign in",
+    "invalidTitle": "Invitation not valid",
+    "invalid": "This invitation link is invalid or has expired. Ask your administrator for a new one.",
+    "toLogin": "Go to sign-in"
+  },
+  "users": {
+    "title": "Users",
+    "desc": "People who sign in with Microsoft 365 and local accounts for external users.",
+    "add": "Add user",
+    "edit": "Edit user",
+    "addDesc": "Microsoft 365 users sign in with their work account; local users get a user name and password.",
+    "search": "Search users",
+    "count_one": "{{count}} user",
+    "count_other": "{{count}} users",
+    "empty": "No users yet",
+    "emptyDesc": "Add a user, or turn on Microsoft 365 sign-in so people can sign in with their work account.",
+    "noMatch": "No users match your search",
+    "col": {
+      "user": "User",
+      "signIn": "Sign-in",
+      "groups": "Groups",
+      "lastLogin": "Last sign-in"
+    },
+    "admin": "Admin",
+    "disabled": "Disabled",
+    "local": "Local account",
+    "noPassword": "No password",
+    "online_one": "{{count}} connection",
+    "online_other": "{{count}} connections",
+    "never": "Never",
+    "invite": "Invitation link",
+    "credentials": "App passwords & SSH keys",
+    "credentialsDesc": "Credentials {{name}} uses for FTP, SFTP and WebDAV.",
+    "inviteTitle": "Invitation link",
+    "inviteDesc": "Send this one-time link to the user. They choose their own password with it.",
+    "inviteEntra": "This user signs in with Microsoft 365. Send them the Portwell address; there is no password to set.",
+    "inviteValid": "Link valid for",
+    "createLink": "Create link",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours",
+    "expires": "Expires {{date}}.",
+    "inviteMailLater": "Sending invitations by e-mail arrives with the mail server in phase 4.",
+    "source": {
+      "local": "Local account",
+      "localDesc": "User name and password, for external people",
+      "entra": "Microsoft 365",
+      "entraDesc": "Signs in with their work account and MFA"
+    },
+    "field": {
+      "source": "Sign-in type",
+      "username": "User name",
+      "email": "E-mail address",
+      "usernameHint": "Lower case letters, digits and . _ @ + -",
+      "entraHint": "Their Microsoft 365 e-mail address (UPN).",
+      "displayName": "Display name",
+      "contactEmail": "Contact e-mail",
+      "contactEmailHint": "Used for invitations.",
+      "password": "Password",
+      "newPassword": "New password",
+      "passwordHint": "Optional. Leave empty to send an invitation link instead.",
+      "admin": "Administrator",
+      "adminDesc": "Can manage Portwell. Members of an admin group are administrators too.",
+      "disabled": "Disabled",
+      "disabledDesc": "Blocks sign-in and closes open connections.",
+      "groups": "Groups",
+      "noGroups": "There are no groups yet.",
+      "entraGroupsHint": "Groups linked to Entra ID get their members from Microsoft 365.",
+      "access": "Effective access",
+      "noAccess": "This user has no access to any share."
+    }
+  },
+  "groups": {
+    "title": "Groups",
+    "desc": "Groups give their members default permissions on the shares they're granted.",
+    "add": "Add group",
+    "edit": "Edit group",
+    "modalDesc": "Members get the group's default permissions on every share the group is granted.",
+    "empty": "No groups yet",
+    "emptyDesc": "Create groups such as Staff or External partners and grant them access to shares.",
+    "noDescription": "No description",
+    "members_one": "{{count}} member",
+    "members_other": "{{count}} members",
+    "searchEntra": "Search groups in Microsoft Entra ID",
+    "viaEntra": "From Entra",
+    "noUsers": "No users found.",
+    "field": {
+      "name": "Name",
+      "description": "Description",
+      "defaultPerms": "Default permissions",
+      "defaultPermsHint": "Used when a share grants this group without its own permissions.",
+      "admin": "Administrators",
+      "adminDesc": "Members of this group can manage Portwell.",
+      "entra": "Entra ID group",
+      "entraHint": "Optional. The object ID of a Microsoft Entra group; its members are synced automatically.",
+      "members": "Members"
+    }
+  },
+  "signIn": {
+    "title": "Sign-in & SSO",
+    "desc": "Microsoft 365 sign-in for your organisation and the admin token.",
+    "entra": "Microsoft 365 / Entra ID",
+    "entraDesc": "Let people sign in with their work account, protected by MFA.",
+    "redirectUri": "Redirect URI",
+    "redirectUriHint": "Add this as a Web redirect URI in your app registration. Behind Zoraxy, open this page through the public address so the URI is correct.",
+    "tenantId": "Tenant ID or domain",
+    "clientId": "Application (client) ID",
+    "clientSecret": "Client secret",
+    "secretKept": "A secret is saved. Leave as is to keep it.",
+    "secretHint": "Create one under Certificates & secrets.",
+    "requireMfa": "Require multi-factor authentication",
+    "requireMfaDesc": "Rejects sign-ins without MFA, even if Conditional Access allows them.",
+    "autoProvision": "Create accounts on first sign-in",
+    "autoProvisionDesc": "Anyone in your tenant (and allowed domains) gets an account automatically. Off: only users you add yourself.",
+    "domains": "Allowed e-mail domains",
+    "domainsHint": "Comma separated. Leave empty to allow every domain in the tenant.",
+    "defaultGroup": "Default group",
+    "defaultGroupHint": "New Microsoft 365 users join this group.",
+    "noDefaultGroup": "No default group",
+    "groupSync": "Sync groups from Entra ID",
+    "groupSyncDesc": "Keeps members of linked groups up to date and disables users that were removed or blocked.",
+    "interval": "Sync every (minutes)",
+    "test": "Test connection",
+    "testOk": "Portwell could reach your tenant with these settings.",
+    "setup": "Set up the app registration",
+    "steps": [
+      "In the Entra admin center, open App registrations and create a new registration.",
+      "Choose 'Accounts in this organizational directory only'.",
+      "Add the redirect URI shown here as a Web platform redirect URI.",
+      "Copy the Application (client) ID and Directory (tenant) ID into this form.",
+      "Create a client secret under Certificates & secrets and paste its value.",
+      "Optional for group sync: add the application permissions below and grant admin consent."
+    ],
+    "permSignIn": "Sign-in",
+    "permSync": "Group sync",
+    "syncTitle": "Group sync",
+    "syncNow": "Sync now",
+    "neverSynced": "Not synced yet.",
+    "syncOk": "Succeeded",
+    "syncFailed": "Failed",
+    "syncStats": "{{groups}} groups, {{users}} users, {{created}} created, {{disabled}} disabled.",
+    "tokenTitle": "Admin token",
+    "tokenDesc": "The token from initial-admin-token.txt is the way in before any administrator account exists.",
+    "tokenLogin": "Allow sign-in with the admin token",
+    "tokenAdmins_one": "{{count}} administrator account exists. Run \"portwell reset-token\" on the server to turn the token back on.",
+    "tokenAdmins_other": "{{count}} administrator accounts exist. Run \"portwell reset-token\" on the server to turn the token back on."
+  },
+  "storage": {
+    "title": "Storage",
+    "desc": "Connect disks and file servers. Shares publish folders from them to users.",
+    "add": "Add storage",
+    "edit": "Edit storage",
+    "modalDesc": "Portwell connects to this storage with the account you enter here.",
+    "empty": "No storage connected",
+    "emptyDesc": "Connect a local folder, an SMB share, an NFS export or another FTP server.",
+    "disabled": "Disabled",
+    "test": "Test",
+    "status": {
+      "connected": "Connected",
+      "idle": "Not in use"
+    },
+    "shareCount_one": "{{count}} share",
+    "shareCount_other": "{{count}} shares",
+    "sharesHint_one": "{{count}} share uses this storage.",
+    "sharesHint_other": "{{count}} shares use this storage.",
+    "testOk": "Connected in {{ms}} ms, {{entries}} items in the root.",
+    "writable": "Writable.",
+    "readOnly": "Read-only.",
+    "free": "{{free}} free of {{total}}",
+    "types": {
+      "local": "Local disk",
+      "smb": "SMB / Windows share",
+      "nfs": "NFS export",
+      "ftp": "FTP server"
+    },
+    "typeDesc": {
+      "local": "A folder on this server",
+      "smb": "Windows server or NAS",
+      "nfs": "NFSv3 export on a NAS or Linux",
+      "ftp": "Another FTP or FTPS server"
+    },
+    "tls": {
+      "explicit": "Explicit TLS (FTPES)",
+      "implicit": "Implicit TLS (FTPS)",
+      "none": "None (plain FTP)"
+    },
+    "nfsNote": "Portwell connects from an unprivileged port. Add \"insecure\" to the export options (or allow it on your NAS).",
+    "field": {
+      "name": "Name",
+      "namePlaceholder": "Fileserver data",
+      "enabled": "Enabled",
+      "path": "Folder",
+      "pathHint": "Absolute path on this server. Portwell's service account needs access.",
+      "host": "Server",
+      "port": "Port",
+      "nfsPortHint": "Leave empty to ask the portmapper.",
+      "share": "Share name",
+      "domain": "Domain",
+      "optional": "Optional",
+      "uidHint": "The user and group ID Portwell uses on the export.",
+      "username": "User name",
+      "password": "Password",
+      "passwordKept": "Saved. Leave as is to keep it.",
+      "tls": "Encryption",
+      "maxConnections": "Max. connections",
+      "skipVerify": "Skip certificate check",
+      "skipVerifyDesc": "Only for servers with a self-signed certificate on a trusted network.",
+      "root": "Start folder",
+      "rootHint": "Folder on the server that Portwell treats as the root.",
+      "export": "Export path"
+    }
+  },
+  "shares": {
+    "title": "Shares",
+    "desc": "A share publishes a folder from your storage to users and groups.",
+    "add": "Add share",
+    "edit": "Edit share",
+    "modalDesc": "Users see each share as a top-level folder in FTP, SFTP and WebDAV.",
+    "empty": "No shares yet",
+    "emptyDesc": "Publish a folder and choose who may read, write or delete in it.",
+    "needBackend": "Connect storage first, then publish folders from it.",
+    "personal": "Home folder",
+    "online_one": "{{count}} user in this share now",
+    "online_other": "{{count}} users in this share now",
+    "noGrants": "No one has access yet",
+    "col": {
+      "share": "Share",
+      "location": "Location",
+      "access": "Access"
+    },
+    "browse": "Browse",
+    "up": "Up",
+    "useFolder": "Use this folder",
+    "noFolders": "No subfolders.",
+    "grants": "Access",
+    "grantsDesc": "Who can use this share, and what they may do.",
+    "addGrant": "Add user or group",
+    "useDefault": "Group default",
+    "field": {
+      "name": "Name",
+      "nameHint": "Shown as the folder name.",
+      "backend": "Storage",
+      "path": "Folder",
+      "pathHint": "Use {username} for a personal home folder per user, for example /home/{username}. Missing folders are created.",
+      "description": "Description",
+      "enabled": "Enabled",
+      "enabledDesc": "Disabled shares are hidden from everyone."
+    }
+  },
+  "protocols": {
+    "title": "Protocols",
+    "desc": "Turn file transfer protocols on or off. Changes apply right away.",
+    "apply": "Save and apply",
+    "unsaved": "You have unsaved changes.",
+    "off": "Off",
+    "running": "Running",
+    "stopped": "Not running",
+    "names": {
+      "ftp": "FTP / FTPES",
+      "ftps": "FTPS (implicit)",
+      "sftp": "SFTP / SCP",
+      "webdav": "WebDAV"
+    },
+    "general": "General",
+    "generalDesc": "Settings for all protocols.",
+    "tls": "TLS certificate",
+    "tlsDesc": "Used for FTPS. WebDAV uses the certificate of Zoraxy.",
+    "selfSigned": "Self-signed",
+    "validUntil": "Valid until {{date}}",
+    "tlsHint": "Leave empty and Portwell creates a self-signed certificate. For a trusted certificate, point to PEM files (for example the ones Zoraxy or certbot renews); Portwell reloads them when they change.",
+    "ftp": "FTP and FTPS",
+    "ftpDesc": "For FileZilla, WinSCP and most FTP clients.",
+    "sftp": "SFTP and SCP",
+    "sftpDesc": "File transfer over SSH, with passwords or SSH keys.",
+    "webdav": "WebDAV",
+    "webdavDesc": "Map a network drive in Windows Explorer or macOS Finder.",
+    "webdavHint": "WebDAV runs on the web port, so it works through Zoraxy with your HTTPS certificate. Windows needs HTTPS for Basic authentication.",
+    "dockerNote": "Running in Docker: publish the ports you set here in docker-compose.yml.",
+    "ftpTls": {
+      "optional": "Optional (client chooses)",
+      "required": "Required (FTPES only)",
+      "off": "Off (plain FTP only)"
+    },
+    "field": {
+      "publicHost": "Public host name",
+      "publicHostHint": "The address clients connect to. Leave empty to use the address of this page.",
+      "accountPassword": "Allow account passwords",
+      "accountPasswordDesc": "Local users can use their account password for FTP, SFTP and WebDAV. Microsoft 365 users always need an app password.",
+      "certFile": "Certificate file",
+      "keyFile": "Key file",
+      "certAuto": "Automatic (self-signed)",
+      "listen": "Listen address",
+      "listenHint": "For example :21 or 0.0.0.0:21",
+      "ftpTls": "TLS on the FTP port",
+      "passive": "Passive ports",
+      "passiveHint": "Open this range in your firewall.",
+      "passiveIp": "Passive IP address",
+      "passiveIpHint": "Public IPv4 address for passive mode behind NAT. Leave empty for automatic.",
+      "idle": "Idle timeout (seconds)",
+      "banner": "Welcome message",
+      "proxy": "PROXY protocol",
+      "proxyDesc": "Turn on when Zoraxy (or another TCP proxy) forwards connections with PROXY protocol, so Portwell sees the real client IP.",
+      "implicit": "Implicit FTPS",
+      "implicitDesc": "Older clients use TLS from the first byte on a separate port (usually 990).",
+      "implicitListen": "Implicit FTPS listen address",
+      "scp": "Allow SCP",
+      "scpDesc": "Legacy scp -O and WinSCP in SCP mode. Modern scp uses SFTP.",
+      "prefix": "Path",
+      "prefixHint": "WebDAV address relative to Portwell, for example /dav"
+    }
+  },
+  "connections": {
+    "title": "Live connections",
+    "desc": "Who is connected right now, over which protocol, and in which folder.",
+    "live": "Live",
+    "empty": "Nobody is connected",
+    "emptyDesc": "Connections over FTP, SFTP, WebDAV and the web appear here as they happen.",
+    "col": {
+      "user": "User",
+      "protocol": "Protocol",
+      "folder": "Folder",
+      "traffic": "Traffic",
+      "active": "Last activity"
+    },
+    "kick": "Disconnect",
+    "kickConfirm": "Disconnect now"
+  },
+  "activity": {
+    "title": "Activity log",
+    "desc": "Sign-ins, file transfers and admin changes. Kept for 180 days.",
+    "empty": "No activity yet",
+    "more": "Load more",
+    "col": {
+      "time": "Time",
+      "user": "User",
+      "action": "Action",
+      "path": "File or detail",
+      "source": "Source"
+    },
+    "actions": {
+      "login": "Signed in",
+      "upload": "Uploaded",
+      "download": "Downloaded",
+      "delete": "Deleted",
+      "mkdir": "Created folder",
+      "rename": "Renamed",
+      "copy": "Copied",
+      "connection_closed": "Disconnected",
+      "password_changed": "Changed password",
+      "app_password_created": "Created app password",
+      "app_password_deleted": "Revoked app password",
+      "ssh_key_added": "Added SSH key",
+      "ssh_key_deleted": "Removed SSH key",
+      "invite_created": "Created invitation",
+      "invite_accepted": "Accepted invitation",
+      "user_created": "Created user",
+      "user_updated": "Changed user",
+      "user_deleted": "Deleted user",
+      "user_password_set": "Set user password",
+      "group_created": "Created group",
+      "group_updated": "Changed group",
+      "group_deleted": "Deleted group",
+      "storage_created": "Added storage",
+      "storage_updated": "Changed storage",
+      "storage_deleted": "Removed storage",
+      "share_created": "Created share",
+      "share_updated": "Changed share",
+      "share_deleted": "Deleted share",
+      "share_access_changed": "Changed share access",
+      "protocols_changed": "Changed protocols",
+      "entra_settings_changed": "Changed Microsoft 365 settings",
+      "auth_settings_changed": "Changed sign-in settings"
+    }
+  },
+  "account": {
+    "title": "My account",
+    "desc": "Your shares, how to connect, and the passwords and keys your apps use.",
+    "tokenTitle": "You're signed in with the admin token",
+    "tokenDesc": "The admin token has no personal account. Create a user with administrator rights (or sign in with Microsoft 365) to use app passwords and SSH keys.",
+    "connect": "Connect",
+    "connectDesc": "Use {{username}} as user name in your FTP, SFTP or WebDAV client.",
+    "ftpTls": "FTP (TLS)",
+    "ftpsImplicit": "FTPS (implicit)",
+    "windowsTitle": "Map a drive in Windows Explorer",
+    "windowsSteps": [
+      "Open This PC and choose Map network drive.",
+      "Paste the address below as the folder.",
+      "Tick 'Connect using different credentials' and sign in with your user name and an app password."
+    ],
+    "passwordAllowed": "You can use your account password or an app password.",
+    "appPasswordNeeded": "Use an app password: your Microsoft 365 password is never sent to Portwell.",
+    "appPasswords": "App passwords",
+    "appPasswordsDesc": "Separate passwords for FTP, SFTP and WebDAV clients. Revoke one without changing the others.",
+    "newAppPassword": "New app password",
+    "newAppPasswordDesc": "Portwell shows the password once. Store it in your client.",
+    "noAppPasswords": "No app passwords yet.",
+    "allProtocols": "All protocols",
+    "lastUsed": "last used {{time}}",
+    "neverUsed": "never used",
+    "expiresOn": "expires {{date}}",
+    "revoke": "Revoke",
+    "revokeConfirm": "Revoke now",
+    "copyNow": "Copy the password now. You won't be able to see it again.",
+    "done": "Done",
+    "create": "Create",
+    "never": "Never",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "sshKeys": "SSH keys",
+    "sshKeysDesc": "Sign in to SFTP and SCP with a key instead of a password.",
+    "addKey": "Add SSH key",
+    "addKeyDesc": "Paste a public key in OpenSSH format (the contents of id_ed25519.pub).",
+    "noSshKeys": "No SSH keys yet.",
+    "shares": "My shares",
+    "sharesDesc": "Folders you can open, with your permissions.",
+    "noShares": "You have no shares yet. Ask an administrator for access.",
+    "password": "Password",
+    "passwordRules": "At least 10 characters, with letters and digits.",
+    "current": "Current password",
+    "new": "New password",
+    "changePassword": "Change password",
+    "passwordChanged": "Your password was changed.",
+    "field": {
+      "name": "Name",
+      "nameHint": "Where you use it, for example FileZilla on my laptop.",
+      "protocols": "Protocols",
+      "protocolsHint": "Leave all unticked to allow every protocol.",
+      "expires": "Expires",
+      "publicKey": "Public key",
+      "publicKeyHint": "Starts with ssh-ed25519, ecdsa-sha2 or ssh-rsa."
+    }
+  }
 }

@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
-  DatabaseBackup, FolderTree, HardDrive, Info, KeyRound, LayoutDashboard, Mail, Network, ScrollText, Settings, Users, UsersRound,
+  Activity, CircleUser, DatabaseBackup, FolderTree, HardDrive, Info, KeyRound, LayoutDashboard, Mail, Network, ScrollText, Settings, Users, UsersRound,
 } from 'lucide-react'
 
 export interface NavItem {
@@ -14,9 +14,15 @@ export interface NavGroup {
   items: NavItem[]
 }
 
-/** Admin menu (left sidebar). Pages under pages.* in the locale files. */
+/** Admin menu (left sidebar). */
 export const navigation: NavGroup[] = [
-  { key: 'overview', items: [{ key: 'dashboard', path: '/', icon: LayoutDashboard }] },
+  {
+    key: 'overview',
+    items: [
+      { key: 'dashboard', path: '/', icon: LayoutDashboard },
+      { key: 'connections', path: '/connections', icon: Activity },
+    ],
+  },
   {
     key: 'access',
     items: [
@@ -43,8 +49,15 @@ export const navigation: NavGroup[] = [
       { key: 'info', path: '/info', icon: Info },
     ],
   },
+  { key: 'personal', items: [{ key: 'account', path: '/account', icon: CircleUser }] },
 ]
 
-export const placeholderPages = navigation
-  .flatMap((g) => g.items)
-  .filter((i) => i.key !== 'dashboard' && i.key !== 'info')
+/** Menu for users without admin rights. */
+export const userNavigation: NavGroup[] = [
+  { key: 'personal', items: [{ key: 'account', path: '/account', icon: CircleUser }] },
+  { key: 'system', items: [{ key: 'info', path: '/info', icon: Info }] },
+]
+
+/** Pages that later phases fill in. */
+const later = new Set(['mail', 'backups', 'settings'])
+export const placeholderPages = navigation.flatMap((g) => g.items).filter((i) => later.has(i.key))

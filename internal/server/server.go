@@ -95,7 +95,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/invite/{token}", s.handleInviteAccept)
 
 	admin, user := s.requireAdmin, s.requireUser
-	mux.HandleFunc("GET /api/v1/system/info", admin(s.handleInfo))
+	mux.HandleFunc("GET /api/v1/system/info", user(s.handleInfo))
 	mux.HandleFunc("GET /api/v1/system/update", admin(s.handleCheckUpdate))
 	mux.HandleFunc("POST /api/v1/system/update", admin(s.handleApplyUpdate))
 	mux.HandleFunc("GET /api/v1/system/update/status", admin(s.handleUpdateStatus))

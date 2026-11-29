@@ -1,7 +1,18 @@
 {
-  "app": { "name": "Portwell", "tagline": "Open-source bestandsserver", "skipToContent": "Naar inhoud" },
+  "app": {
+    "name": "Portwell",
+    "tagline": "Open-source bestandsserver",
+    "skipToContent": "Naar inhoud"
+  },
   "nav": {
-    "sections": { "overview": "Overzicht", "access": "Toegang", "files": "Bestanden", "services": "Diensten", "system": "Systeem" },
+    "sections": {
+      "overview": "Overzicht",
+      "access": "Toegang",
+      "files": "Bestanden",
+      "services": "Diensten",
+      "system": "Systeem",
+      "personal": "Jij"
+    },
     "dashboard": "Dashboard",
     "users": "Gebruikers",
     "groups": "Groepen",
@@ -15,13 +26,21 @@
     "settings": "Instellingen",
     "info": "Info & updates",
     "openMenu": "Menu openen",
-    "closeMenu": "Menu sluiten"
+    "closeMenu": "Menu sluiten",
+    "connections": "Live verbindingen",
+    "account": "Mijn account"
   },
   "topbar": {
     "info": "Info",
     "language": "Taal",
-    "theme": { "label": "Thema", "light": "Licht", "dark": "Donker", "system": "Systeem" },
-    "signOut": "Afmelden"
+    "theme": {
+      "label": "Thema",
+      "light": "Licht",
+      "dark": "Donker",
+      "system": "Systeem"
+    },
+    "signOut": "Afmelden",
+    "tokenSession": "Admin-token"
   },
   "common": {
     "loading": "Laden…",
@@ -29,16 +48,38 @@
     "retry": "Opnieuw proberen",
     "comingInPhase": "Komt in fase {{phase}}",
     "planned": "Wat er komt",
-    "unknownError": "Er ging iets mis."
+    "unknownError": "Er ging iets mis.",
+    "cancel": "Annuleren",
+    "save": "Opslaan",
+    "edit": "Bewerken",
+    "delete": "Verwijderen",
+    "remove": "Weghalen",
+    "copy": "Kopiëren",
+    "confirmDelete": "Klik nogmaals om te verwijderen"
   },
   "login": {
     "title": "Aanmelden bij Portwell",
-    "subtitle": "Voer het beheerderstoken in om deze server te beheren.",
+    "subtitle": "Log in met je werkaccount of je Portwell-account.",
     "tokenLabel": "Beheerderstoken",
     "tokenHint": "Bij de eerste start schrijft Portwell het token naar initial-admin-token.txt in de datamap. Voer \"portwell reset-token\" uit voor een nieuw token.",
     "submit": "Aanmelden",
     "invalid": "Dit token is niet geldig.",
-    "m365Soon": "Aanmelden met Microsoft 365 komt in fase 2."
+    "microsoft": "Inloggen met Microsoft",
+    "or": "of",
+    "username": "Gebruikersnaam of e-mail",
+    "password": "Wachtwoord",
+    "invalidPassword": "De gebruikersnaam of het wachtwoord klopt niet.",
+    "locked": "Te veel mislukte pogingen. Probeer het over 15 minuten opnieuw.",
+    "useToken": "Inloggen met het admin-token",
+    "submitToken": "Inloggen met token",
+    "errors": {
+      "mfa_required": "Voor je aanmelding is meervoudige verificatie nodig. Stel MFA in voor je Microsoft-account en probeer het opnieuw.",
+      "not_provisioned": "Er is nog geen Portwell-account voor je. Vraag een beheerder om je toe te voegen.",
+      "entra_state": "De aanmelding kon niet worden gecontroleerd. Probeer het opnieuw.",
+      "entra_denied": "Microsoft heeft de aanmelding niet afgerond.",
+      "entra_unavailable": "Inloggen met Microsoft 365 is nu niet beschikbaar.",
+      "entra_failed": "Inloggen met Microsoft is mislukt."
+    }
   },
   "dashboard": {
     "title": "Dashboard",
@@ -47,29 +88,74 @@
       "version": "Versie",
       "channel": "Updatekanaal",
       "uptime": "Uptime",
-      "database": "Database"
+      "database": "Database",
+      "users": "Gebruikers",
+      "shares": "Shares",
+      "backends": "Opslag",
+      "connections": "Nu verbonden"
     },
     "roadmap": {
       "title": "Roadmap",
       "subtitle": "Portwell wordt in vier fases gebouwd.",
-      "p1": { "title": "Fundament", "desc": "Huisstijl, server- en webinterface-basis, installers voor Windows, Linux en Docker, ingebouwde updates." },
-      "p2": { "title": "Bestandsserver", "desc": "FTP, FTPS, SFTP, SCP en WebDAV, gebruikers en groepen, aanmelden met Microsoft 365, SMB-, NFS- en FTP-opslag." },
-      "p3": { "title": "Webinterfaces", "desc": "Volledig beheerpaneel, bestandsbrowser met slepen en neerzetten, live zien wie er in een map werkt." },
-      "p4": { "title": "Mail, back-ups & release", "desc": "SMTP-server en uitnodigingssjablonen, volledige en incrementele back-ups naar FTP, FTPS en SCP met herstel." }
+      "p1": {
+        "title": "Fundament",
+        "desc": "Huisstijl, server- en webinterface-basis, installers voor Windows, Linux en Docker, ingebouwde updates."
+      },
+      "p2": {
+        "title": "Bestandsserver",
+        "desc": "FTP, FTPS, SFTP, SCP en WebDAV, gebruikers en groepen, aanmelden met Microsoft 365, SMB-, NFS- en FTP-opslag."
+      },
+      "p3": {
+        "title": "Webinterfaces",
+        "desc": "Volledig beheerpaneel, bestandsbrowser met slepen en neerzetten, live zien wie er in een map werkt."
+      },
+      "p4": {
+        "title": "Mail, back-ups & release",
+        "desc": "SMTP-server en uitnodigingssjablonen, volledige en incrementele back-ups naar FTP, FTPS en SCP met herstel."
+      }
     },
-    "status": { "done": "Klaar", "next": "Volgende", "planned": "Gepland" }
+    "status": {
+      "done": "Klaar",
+      "next": "Volgende",
+      "planned": "Gepland"
+    },
+    "services": {
+      "title": "Diensten",
+      "subtitle": "Bestandsoverdrachtprotocollen op deze server.",
+      "manage": "Beheren"
+    }
   },
   "pages": {
-    "users": { "title": "Gebruikers", "desc": "Beheer lokale accounts en mensen die met Microsoft 365 aanmelden.", "phase": 2, "items": ["Gebruikers per e-mail uitnodigen met een eenmalige link", "App-wachtwoorden en SSH-sleutels voor FTP, SFTP en WebDAV", "Quota en thuismappen per gebruiker"] },
-    "groups": { "title": "Groepen", "desc": "Groepen geven hun leden standaardrechten.", "phase": 2, "items": ["Standaard lees-, schrijf- en verwijderrechten per share", "Groepen synchroniseren vanuit Microsoft Entra ID", "Geneste groepen"] },
-    "signIn": { "title": "Aanmelden & SSO", "desc": "Stel in hoe mensen aanmelden.", "phase": 2, "items": ["Microsoft 365 / Entra ID met MFA", "Lokale accounts voor externe gebruikers", "Sessie- en wachtwoordbeleid"] },
-    "storage": { "title": "Opslag", "desc": "Koppel de opslag die Portwell aan gebruikers aanbiedt.", "phase": 2, "items": ["Lokale schijven en mappen", "SMB-shares en NFS-exports", "Andere FTP- en SFTP-servers"] },
-    "shares": { "title": "Shares", "desc": "Publiceer mappen uit je opslag voor gebruikers en groepen.", "phase": 2, "items": ["Opslagmappen koppelen aan shares", "Rechten per gebruiker en groep", "Netwerkschijf koppelen in Windows Verkenner via WebDAV"] },
-    "protocols": { "title": "Protocollen", "desc": "Zet protocollen voor bestandsoverdracht aan of uit en stel hun poorten in.", "phase": 2, "items": ["FTP en FTPS (expliciete en impliciete TLS)", "SFTP en SCP via SSH", "WebDAV voor gekoppelde netwerkschijven"] },
-    "mail": { "title": "Mailserver", "desc": "Verstuur uitnodigingen en meldingen via je eigen SMTP-server.", "phase": 4, "items": ["Eigen SMTP-server met STARTTLS, TLS en OAuth2 (Microsoft 365)", "Mailsjablonen in je eigen huisstijl voor uitnodigingen", "Testmail versturen"] },
-    "backups": { "title": "Back-ups", "desc": "Maak een back-up van de configuratie en data van Portwell naar een externe locatie.", "phase": 4, "items": ["Volledige en incrementele back-ups", "Externe locaties via FTP, FTPS en SCP", "Herstellen vanaf een externe locatie"] },
-    "activity": { "title": "Activiteitenlog", "desc": "Zie wie wat deed, en wanneer.", "phase": 3, "items": ["Aanmeldingen en overdrachten per protocol", "Wijzigingen door beheerders", "Exporteren naar CSV"] },
-    "settings": { "title": "Instellingen", "desc": "Algemene serverinstellingen.", "phase": 3, "items": ["Publieke URL en reverse proxy (Zoraxy)", "Naam en logo van de organisatie", "TLS-certificaten"] }
+    "mail": {
+      "title": "Mailserver",
+      "desc": "Verstuur uitnodigingen en meldingen via je eigen SMTP-server.",
+      "phase": 4,
+      "items": [
+        "Eigen SMTP-server met STARTTLS, TLS en OAuth2 (Microsoft 365)",
+        "Mailsjablonen in je eigen huisstijl voor uitnodigingen",
+        "Testmail versturen"
+      ]
+    },
+    "backups": {
+      "title": "Back-ups",
+      "desc": "Maak een back-up van de configuratie en data van Portwell naar een externe locatie.",
+      "phase": 4,
+      "items": [
+        "Volledige en incrementele back-ups",
+        "Externe locaties via FTP, FTPS en SCP",
+        "Herstellen vanaf een externe locatie"
+      ]
+    },
+    "settings": {
+      "title": "Instellingen",
+      "desc": "Algemene serverinstellingen.",
+      "phase": 3,
+      "items": [
+        "Publieke URL en reverse proxy (Zoraxy)",
+        "Naam en logo van de organisatie",
+        "TLS-certificaten"
+      ]
+    }
   },
   "info": {
     "title": "Info & updates",
@@ -83,7 +169,12 @@
     "uptime": "Uptime",
     "license": "Licentie",
     "repository": "Broncode",
-    "installModes": { "windows-service": "Windows-service", "systemd": "Linux-service (systemd)", "docker": "Docker-container", "manual": "Handmatig" },
+    "installModes": {
+      "windows-service": "Windows-service",
+      "systemd": "Linux-service (systemd)",
+      "docker": "Docker-container",
+      "manual": "Handmatig"
+    },
     "channel": {
       "title": "Updatekanaal",
       "desc": "Productie krijgt stabiele releases uit de main-branch. Test krijgt eerst de pre-releases uit de test-branch.",
@@ -125,5 +216,453 @@
       }
     }
   },
-  "time": { "days": "{{count}}d", "hours": "{{count}}u", "minutes": "{{count}}m", "justNow": "zojuist" }
+  "time": {
+    "days": "{{count}}d",
+    "hours": "{{count}}u",
+    "minutes": "{{count}}m",
+    "justNow": "zojuist"
+  },
+  "perm": {
+    "read": "Lezen",
+    "write": "Schrijven",
+    "delete": "Verwijderen",
+    "none": "Geen toegang"
+  },
+  "invite": {
+    "title": "Welkom, {{name}}",
+    "subtitle": "Kies een wachtwoord voor je account {{username}}.",
+    "password": "Nieuw wachtwoord",
+    "repeat": "Herhaal wachtwoord",
+    "mismatch": "De wachtwoorden komen niet overeen.",
+    "submit": "Wachtwoord instellen en inloggen",
+    "invalidTitle": "Uitnodiging ongeldig",
+    "invalid": "Deze uitnodigingslink is ongeldig of verlopen. Vraag je beheerder om een nieuwe.",
+    "toLogin": "Naar inloggen"
+  },
+  "users": {
+    "title": "Gebruikers",
+    "desc": "Mensen die inloggen met Microsoft 365 en lokale accounts voor externe gebruikers.",
+    "add": "Gebruiker toevoegen",
+    "edit": "Gebruiker bewerken",
+    "addDesc": "Microsoft 365-gebruikers loggen in met hun werkaccount; lokale gebruikers krijgen een gebruikersnaam en wachtwoord.",
+    "search": "Gebruikers zoeken",
+    "count_one": "{{count}} gebruiker",
+    "count_other": "{{count}} gebruikers",
+    "empty": "Nog geen gebruikers",
+    "emptyDesc": "Voeg een gebruiker toe, of zet inloggen met Microsoft 365 aan zodat mensen met hun werkaccount kunnen inloggen.",
+    "noMatch": "Geen gebruikers gevonden",
+    "col": {
+      "user": "Gebruiker",
+      "signIn": "Inloggen",
+      "groups": "Groepen",
+      "lastLogin": "Laatst ingelogd"
+    },
+    "admin": "Beheerder",
+    "disabled": "Uitgeschakeld",
+    "local": "Lokaal account",
+    "noPassword": "Geen wachtwoord",
+    "online_one": "{{count}} verbinding",
+    "online_other": "{{count}} verbindingen",
+    "never": "Nooit",
+    "invite": "Uitnodigingslink",
+    "credentials": "App-wachtwoorden en SSH-sleutels",
+    "credentialsDesc": "Inloggegevens die {{name}} gebruikt voor FTP, SFTP en WebDAV.",
+    "inviteTitle": "Uitnodigingslink",
+    "inviteDesc": "Stuur deze eenmalige link naar de gebruiker. Daarmee kiest hij of zij zelf een wachtwoord.",
+    "inviteEntra": "Deze gebruiker logt in met Microsoft 365. Stuur het Portwell-adres; er is geen wachtwoord om in te stellen.",
+    "inviteValid": "Link geldig voor",
+    "createLink": "Link maken",
+    "hours_one": "{{count}} uur",
+    "hours_other": "{{count}} uur",
+    "expires": "Verloopt op {{date}}.",
+    "inviteMailLater": "Uitnodigingen per e-mail versturen komt met de mailserver in fase 4.",
+    "source": {
+      "local": "Lokaal account",
+      "localDesc": "Gebruikersnaam en wachtwoord, voor externen",
+      "entra": "Microsoft 365",
+      "entraDesc": "Logt in met werkaccount en MFA"
+    },
+    "field": {
+      "source": "Soort aanmelding",
+      "username": "Gebruikersnaam",
+      "email": "E-mailadres",
+      "usernameHint": "Kleine letters, cijfers en . _ @ + -",
+      "entraHint": "Het Microsoft 365-e-mailadres (UPN).",
+      "displayName": "Weergavenaam",
+      "contactEmail": "Contact-e-mail",
+      "contactEmailHint": "Wordt gebruikt voor uitnodigingen.",
+      "password": "Wachtwoord",
+      "newPassword": "Nieuw wachtwoord",
+      "passwordHint": "Optioneel. Laat leeg en stuur in plaats daarvan een uitnodigingslink.",
+      "admin": "Beheerder",
+      "adminDesc": "Kan Portwell beheren. Leden van een beheerdersgroep zijn ook beheerder.",
+      "disabled": "Uitgeschakeld",
+      "disabledDesc": "Blokkeert inloggen en sluit open verbindingen.",
+      "groups": "Groepen",
+      "noGroups": "Er zijn nog geen groepen.",
+      "entraGroupsHint": "Groepen gekoppeld aan Entra ID krijgen hun leden uit Microsoft 365.",
+      "access": "Effectieve toegang",
+      "noAccess": "Deze gebruiker heeft geen toegang tot een share."
+    }
+  },
+  "groups": {
+    "title": "Groepen",
+    "desc": "Groepen geven hun leden standaardrechten op de shares waar ze toegang toe krijgen.",
+    "add": "Groep toevoegen",
+    "edit": "Groep bewerken",
+    "modalDesc": "Leden krijgen de standaardrechten van de groep op elke share waar de groep toegang toe heeft.",
+    "empty": "Nog geen groepen",
+    "emptyDesc": "Maak groepen zoals Medewerkers of Externe partners en geef ze toegang tot shares.",
+    "noDescription": "Geen omschrijving",
+    "members_one": "{{count}} lid",
+    "members_other": "{{count}} leden",
+    "searchEntra": "Groepen zoeken in Microsoft Entra ID",
+    "viaEntra": "Uit Entra",
+    "noUsers": "Geen gebruikers gevonden.",
+    "field": {
+      "name": "Naam",
+      "description": "Omschrijving",
+      "defaultPerms": "Standaardrechten",
+      "defaultPermsHint": "Geldt wanneer een share deze groep toegang geeft zonder eigen rechten.",
+      "admin": "Beheerders",
+      "adminDesc": "Leden van deze groep kunnen Portwell beheren.",
+      "entra": "Entra ID-groep",
+      "entraHint": "Optioneel. Het object-ID van een Microsoft Entra-groep; de leden worden automatisch gesynchroniseerd.",
+      "members": "Leden"
+    }
+  },
+  "signIn": {
+    "title": "Inloggen en SSO",
+    "desc": "Inloggen met Microsoft 365 voor je organisatie en het admin-token.",
+    "entra": "Microsoft 365 / Entra ID",
+    "entraDesc": "Laat mensen inloggen met hun werkaccount, beveiligd met MFA.",
+    "redirectUri": "Omleidings-URI",
+    "redirectUriHint": "Voeg deze toe als Web-omleidings-URI in je app-registratie. Open deze pagina achter Zoraxy via het publieke adres, zodat de URI klopt.",
+    "tenantId": "Tenant-ID of domein",
+    "clientId": "Toepassings-ID (client)",
+    "clientSecret": "Clientgeheim",
+    "secretKept": "Er is een geheim opgeslagen. Laat staan om het te bewaren.",
+    "secretHint": "Maak er een aan onder Certificaten en geheimen.",
+    "requireMfa": "Meervoudige verificatie verplichten",
+    "requireMfaDesc": "Weigert aanmeldingen zonder MFA, ook als Voorwaardelijke toegang ze toestaat.",
+    "autoProvision": "Accounts maken bij eerste aanmelding",
+    "autoProvisionDesc": "Iedereen in je tenant (en toegestane domeinen) krijgt automatisch een account. Uit: alleen gebruikers die je zelf toevoegt.",
+    "domains": "Toegestane e-maildomeinen",
+    "domainsHint": "Gescheiden door komma's. Laat leeg om elk domein in de tenant toe te staan.",
+    "defaultGroup": "Standaardgroep",
+    "defaultGroupHint": "Nieuwe Microsoft 365-gebruikers komen in deze groep.",
+    "noDefaultGroup": "Geen standaardgroep",
+    "groupSync": "Groepen synchroniseren uit Entra ID",
+    "groupSyncDesc": "Houdt leden van gekoppelde groepen actueel en schakelt verwijderde of geblokkeerde gebruikers uit.",
+    "interval": "Synchroniseren elke (minuten)",
+    "test": "Verbinding testen",
+    "testOk": "Portwell kon je tenant bereiken met deze instellingen.",
+    "setup": "App-registratie instellen",
+    "steps": [
+      "Open in het Entra-beheercentrum App-registraties en maak een nieuwe registratie.",
+      "Kies 'Alleen accounts in deze organisatiemap'.",
+      "Voeg de omleidings-URI van deze pagina toe als Web-platform.",
+      "Kopieer de Toepassings-ID (client) en Directory-ID (tenant) naar dit formulier.",
+      "Maak een clientgeheim onder Certificaten en geheimen en plak de waarde.",
+      "Optioneel voor groepssync: voeg de toepassingsmachtigingen hieronder toe en verleen beheerderstoestemming."
+    ],
+    "permSignIn": "Inloggen",
+    "permSync": "Groepssync",
+    "syncTitle": "Groepssync",
+    "syncNow": "Nu synchroniseren",
+    "neverSynced": "Nog niet gesynchroniseerd.",
+    "syncOk": "Gelukt",
+    "syncFailed": "Mislukt",
+    "syncStats": "{{groups}} groepen, {{users}} gebruikers, {{created}} aangemaakt, {{disabled}} uitgeschakeld.",
+    "tokenTitle": "Admin-token",
+    "tokenDesc": "Het token uit initial-admin-token.txt is de toegang zolang er nog geen beheerdersaccount is.",
+    "tokenLogin": "Inloggen met het admin-token toestaan",
+    "tokenAdmins_one": "Er is {{count}} beheerdersaccount. Voer \"portwell reset-token\" uit op de server om het token weer aan te zetten.",
+    "tokenAdmins_other": "Er zijn {{count}} beheerdersaccounts. Voer \"portwell reset-token\" uit op de server om het token weer aan te zetten."
+  },
+  "storage": {
+    "title": "Opslag",
+    "desc": "Koppel schijven en bestandsservers. Shares publiceren mappen daaruit aan gebruikers.",
+    "add": "Opslag toevoegen",
+    "edit": "Opslag bewerken",
+    "modalDesc": "Portwell maakt verbinding met deze opslag met het account dat je hier invult.",
+    "empty": "Geen opslag gekoppeld",
+    "emptyDesc": "Koppel een lokale map, een SMB-share, een NFS-export of een andere FTP-server.",
+    "disabled": "Uitgeschakeld",
+    "test": "Testen",
+    "status": {
+      "connected": "Verbonden",
+      "idle": "Niet in gebruik"
+    },
+    "shareCount_one": "{{count}} share",
+    "shareCount_other": "{{count}} shares",
+    "sharesHint_one": "{{count}} share gebruikt deze opslag.",
+    "sharesHint_other": "{{count}} shares gebruiken deze opslag.",
+    "testOk": "Verbonden in {{ms}} ms, {{entries}} items in de hoofdmap.",
+    "writable": "Beschrijfbaar.",
+    "readOnly": "Alleen-lezen.",
+    "free": "{{free}} vrij van {{total}}",
+    "types": {
+      "local": "Lokale schijf",
+      "smb": "SMB / Windows-share",
+      "nfs": "NFS-export",
+      "ftp": "FTP-server"
+    },
+    "typeDesc": {
+      "local": "Een map op deze server",
+      "smb": "Windows-server of NAS",
+      "nfs": "NFSv3-export op een NAS of Linux",
+      "ftp": "Een andere FTP- of FTPS-server"
+    },
+    "tls": {
+      "explicit": "Expliciete TLS (FTPES)",
+      "implicit": "Impliciete TLS (FTPS)",
+      "none": "Geen (gewone FTP)"
+    },
+    "nfsNote": "Portwell verbindt vanaf een niet-geprivilegieerde poort. Voeg \"insecure\" toe aan de exportopties (of sta het toe op je NAS).",
+    "field": {
+      "name": "Naam",
+      "namePlaceholder": "Fileserver data",
+      "enabled": "Ingeschakeld",
+      "path": "Map",
+      "pathHint": "Absoluut pad op deze server. Het serviceaccount van Portwell moet er toegang toe hebben.",
+      "host": "Server",
+      "port": "Poort",
+      "nfsPortHint": "Laat leeg om de portmapper te vragen.",
+      "share": "Sharenaam",
+      "domain": "Domein",
+      "optional": "Optioneel",
+      "uidHint": "Het gebruikers- en groeps-ID dat Portwell op de export gebruikt.",
+      "username": "Gebruikersnaam",
+      "password": "Wachtwoord",
+      "passwordKept": "Opgeslagen. Laat staan om het te bewaren.",
+      "tls": "Versleuteling",
+      "maxConnections": "Max. verbindingen",
+      "skipVerify": "Certificaatcontrole overslaan",
+      "skipVerifyDesc": "Alleen voor servers met een zelfondertekend certificaat op een vertrouwd netwerk.",
+      "root": "Startmap",
+      "rootHint": "Map op de server die Portwell als hoofdmap gebruikt.",
+      "export": "Exportpad"
+    }
+  },
+  "shares": {
+    "title": "Shares",
+    "desc": "Een share publiceert een map uit je opslag aan gebruikers en groepen.",
+    "add": "Share toevoegen",
+    "edit": "Share bewerken",
+    "modalDesc": "Gebruikers zien elke share als map op het hoogste niveau in FTP, SFTP en WebDAV.",
+    "empty": "Nog geen shares",
+    "emptyDesc": "Publiceer een map en kies wie erin mag lezen, schrijven of verwijderen.",
+    "needBackend": "Koppel eerst opslag en publiceer daarna mappen daaruit.",
+    "personal": "Thuismap",
+    "online_one": "{{count}} gebruiker nu in deze share",
+    "online_other": "{{count}} gebruikers nu in deze share",
+    "noGrants": "Nog niemand heeft toegang",
+    "col": {
+      "share": "Share",
+      "location": "Locatie",
+      "access": "Toegang"
+    },
+    "browse": "Bladeren",
+    "up": "Omhoog",
+    "useFolder": "Deze map gebruiken",
+    "noFolders": "Geen submappen.",
+    "grants": "Toegang",
+    "grantsDesc": "Wie deze share mag gebruiken, en wat ze mogen doen.",
+    "addGrant": "Gebruiker of groep toevoegen",
+    "useDefault": "Groepsstandaard",
+    "field": {
+      "name": "Naam",
+      "nameHint": "Wordt getoond als mapnaam.",
+      "backend": "Opslag",
+      "path": "Map",
+      "pathHint": "Gebruik {username} voor een persoonlijke thuismap per gebruiker, bijvoorbeeld /home/{username}. Ontbrekende mappen worden aangemaakt.",
+      "description": "Omschrijving",
+      "enabled": "Ingeschakeld",
+      "enabledDesc": "Uitgeschakelde shares zijn voor niemand zichtbaar."
+    }
+  },
+  "protocols": {
+    "title": "Protocollen",
+    "desc": "Zet protocollen voor bestandsoverdracht aan of uit. Wijzigingen gelden direct.",
+    "apply": "Opslaan en toepassen",
+    "unsaved": "Je hebt niet-opgeslagen wijzigingen.",
+    "off": "Uit",
+    "running": "Actief",
+    "stopped": "Niet actief",
+    "names": {
+      "ftp": "FTP / FTPES",
+      "ftps": "FTPS (impliciet)",
+      "sftp": "SFTP / SCP",
+      "webdav": "WebDAV"
+    },
+    "general": "Algemeen",
+    "generalDesc": "Instellingen voor alle protocollen.",
+    "tls": "TLS-certificaat",
+    "tlsDesc": "Gebruikt voor FTPS. WebDAV gebruikt het certificaat van Zoraxy.",
+    "selfSigned": "Zelfondertekend",
+    "validUntil": "Geldig tot {{date}}",
+    "tlsHint": "Laat leeg en Portwell maakt een zelfondertekend certificaat. Verwijs voor een vertrouwd certificaat naar PEM-bestanden (bijvoorbeeld die Zoraxy of certbot vernieuwt); Portwell laadt ze opnieuw als ze veranderen.",
+    "ftp": "FTP en FTPS",
+    "ftpDesc": "Voor FileZilla, WinSCP en de meeste FTP-clients.",
+    "sftp": "SFTP en SCP",
+    "sftpDesc": "Bestandsoverdracht via SSH, met wachtwoorden of SSH-sleutels.",
+    "webdav": "WebDAV",
+    "webdavDesc": "Koppel een netwerkschijf in Windows Verkenner of macOS Finder.",
+    "webdavHint": "WebDAV draait op de webpoort en werkt dus via Zoraxy met je HTTPS-certificaat. Windows heeft HTTPS nodig voor Basic-authenticatie.",
+    "dockerNote": "Draait in Docker: publiceer de poorten die je hier instelt in docker-compose.yml.",
+    "ftpTls": {
+      "optional": "Optioneel (client kiest)",
+      "required": "Verplicht (alleen FTPES)",
+      "off": "Uit (alleen gewone FTP)"
+    },
+    "field": {
+      "publicHost": "Publieke hostnaam",
+      "publicHostHint": "Het adres waarmee clients verbinden. Laat leeg om het adres van deze pagina te gebruiken.",
+      "accountPassword": "Accountwachtwoorden toestaan",
+      "accountPasswordDesc": "Lokale gebruikers mogen hun accountwachtwoord gebruiken voor FTP, SFTP en WebDAV. Microsoft 365-gebruikers hebben altijd een app-wachtwoord nodig.",
+      "certFile": "Certificaatbestand",
+      "keyFile": "Sleutelbestand",
+      "certAuto": "Automatisch (zelfondertekend)",
+      "listen": "Luisteradres",
+      "listenHint": "Bijvoorbeeld :21 of 0.0.0.0:21",
+      "ftpTls": "TLS op de FTP-poort",
+      "passive": "Passieve poorten",
+      "passiveHint": "Open dit bereik in je firewall.",
+      "passiveIp": "Passief IP-adres",
+      "passiveIpHint": "Publiek IPv4-adres voor passieve modus achter NAT. Laat leeg voor automatisch.",
+      "idle": "Inactiviteitstimeout (seconden)",
+      "banner": "Welkomstbericht",
+      "proxy": "PROXY protocol",
+      "proxyDesc": "Zet aan als Zoraxy (of een andere TCP-proxy) verbindingen doorstuurt met PROXY protocol, zodat Portwell het echte IP van de client ziet.",
+      "implicit": "Impliciete FTPS",
+      "implicitDesc": "Oudere clients gebruiken TLS vanaf de eerste byte op een aparte poort (meestal 990).",
+      "implicitListen": "Luisteradres impliciete FTPS",
+      "scp": "SCP toestaan",
+      "scpDesc": "Oude scp -O en WinSCP in SCP-modus. Moderne scp gebruikt SFTP.",
+      "prefix": "Pad",
+      "prefixHint": "WebDAV-adres ten opzichte van Portwell, bijvoorbeeld /dav"
+    }
+  },
+  "connections": {
+    "title": "Live verbindingen",
+    "desc": "Wie er nu verbonden is, via welk protocol, en in welke map.",
+    "live": "Live",
+    "empty": "Niemand verbonden",
+    "emptyDesc": "Verbindingen via FTP, SFTP, WebDAV en het web verschijnen hier zodra ze er zijn.",
+    "col": {
+      "user": "Gebruiker",
+      "protocol": "Protocol",
+      "folder": "Map",
+      "traffic": "Verkeer",
+      "active": "Laatste activiteit"
+    },
+    "kick": "Verbreken",
+    "kickConfirm": "Nu verbreken"
+  },
+  "activity": {
+    "title": "Activiteitenlog",
+    "desc": "Aanmeldingen, bestandsoverdrachten en beheerwijzigingen. 180 dagen bewaard.",
+    "empty": "Nog geen activiteit",
+    "more": "Meer laden",
+    "col": {
+      "time": "Tijd",
+      "user": "Gebruiker",
+      "action": "Actie",
+      "path": "Bestand of detail",
+      "source": "Bron"
+    },
+    "actions": {
+      "login": "Ingelogd",
+      "upload": "Geüpload",
+      "download": "Gedownload",
+      "delete": "Verwijderd",
+      "mkdir": "Map gemaakt",
+      "rename": "Hernoemd",
+      "copy": "Gekopieerd",
+      "connection_closed": "Verbinding verbroken",
+      "password_changed": "Wachtwoord gewijzigd",
+      "app_password_created": "App-wachtwoord gemaakt",
+      "app_password_deleted": "App-wachtwoord ingetrokken",
+      "ssh_key_added": "SSH-sleutel toegevoegd",
+      "ssh_key_deleted": "SSH-sleutel verwijderd",
+      "invite_created": "Uitnodiging gemaakt",
+      "invite_accepted": "Uitnodiging geaccepteerd",
+      "user_created": "Gebruiker gemaakt",
+      "user_updated": "Gebruiker gewijzigd",
+      "user_deleted": "Gebruiker verwijderd",
+      "user_password_set": "Wachtwoord gebruiker ingesteld",
+      "group_created": "Groep gemaakt",
+      "group_updated": "Groep gewijzigd",
+      "group_deleted": "Groep verwijderd",
+      "storage_created": "Opslag toegevoegd",
+      "storage_updated": "Opslag gewijzigd",
+      "storage_deleted": "Opslag verwijderd",
+      "share_created": "Share gemaakt",
+      "share_updated": "Share gewijzigd",
+      "share_deleted": "Share verwijderd",
+      "share_access_changed": "Toegang share gewijzigd",
+      "protocols_changed": "Protocollen gewijzigd",
+      "entra_settings_changed": "Microsoft 365-instellingen gewijzigd",
+      "auth_settings_changed": "Aanmeldinstellingen gewijzigd"
+    }
+  },
+  "account": {
+    "title": "Mijn account",
+    "desc": "Je shares, hoe je verbinding maakt, en de wachtwoorden en sleutels van je apps.",
+    "tokenTitle": "Je bent ingelogd met het admin-token",
+    "tokenDesc": "Het admin-token heeft geen persoonlijk account. Maak een gebruiker met beheerdersrechten (of log in met Microsoft 365) om app-wachtwoorden en SSH-sleutels te gebruiken.",
+    "connect": "Verbinden",
+    "connectDesc": "Gebruik {{username}} als gebruikersnaam in je FTP-, SFTP- of WebDAV-client.",
+    "ftpTls": "FTP (TLS)",
+    "ftpsImplicit": "FTPS (impliciet)",
+    "windowsTitle": "Netwerkschijf koppelen in Windows Verkenner",
+    "windowsSteps": [
+      "Open Deze pc en kies Netwerkverbinding maken.",
+      "Plak het adres hieronder als map.",
+      "Vink 'Verbinding maken met andere referenties' aan en log in met je gebruikersnaam en een app-wachtwoord."
+    ],
+    "passwordAllowed": "Je kunt je accountwachtwoord of een app-wachtwoord gebruiken.",
+    "appPasswordNeeded": "Gebruik een app-wachtwoord: je Microsoft 365-wachtwoord wordt nooit naar Portwell gestuurd.",
+    "appPasswords": "App-wachtwoorden",
+    "appPasswordsDesc": "Aparte wachtwoorden voor FTP-, SFTP- en WebDAV-clients. Trek er een in zonder de rest te wijzigen.",
+    "newAppPassword": "Nieuw app-wachtwoord",
+    "newAppPasswordDesc": "Portwell toont het wachtwoord één keer. Sla het op in je client.",
+    "noAppPasswords": "Nog geen app-wachtwoorden.",
+    "allProtocols": "Alle protocollen",
+    "lastUsed": "laatst gebruikt {{time}}",
+    "neverUsed": "nooit gebruikt",
+    "expiresOn": "verloopt op {{date}}",
+    "revoke": "Intrekken",
+    "revokeConfirm": "Nu intrekken",
+    "copyNow": "Kopieer het wachtwoord nu. Je kunt het hierna niet meer zien.",
+    "done": "Klaar",
+    "create": "Maken",
+    "never": "Nooit",
+    "days_one": "{{count}} dag",
+    "days_other": "{{count}} dagen",
+    "sshKeys": "SSH-sleutels",
+    "sshKeysDesc": "Log in op SFTP en SCP met een sleutel in plaats van een wachtwoord.",
+    "addKey": "SSH-sleutel toevoegen",
+    "addKeyDesc": "Plak een publieke sleutel in OpenSSH-formaat (de inhoud van id_ed25519.pub).",
+    "noSshKeys": "Nog geen SSH-sleutels.",
+    "shares": "Mijn shares",
+    "sharesDesc": "Mappen die je kunt openen, met je rechten.",
+    "noShares": "Je hebt nog geen shares. Vraag een beheerder om toegang.",
+    "password": "Wachtwoord",
+    "passwordRules": "Minstens 10 tekens, met letters en cijfers.",
+    "current": "Huidig wachtwoord",
+    "new": "Nieuw wachtwoord",
+    "changePassword": "Wachtwoord wijzigen",
+    "passwordChanged": "Je wachtwoord is gewijzigd.",
+    "field": {
+      "name": "Naam",
+      "nameHint": "Waar je het gebruikt, bijvoorbeeld FileZilla op mijn laptop.",
+      "protocols": "Protocollen",
+      "protocolsHint": "Vink niets aan om elk protocol toe te staan.",
+      "expires": "Verloopt",
+      "publicKey": "Publieke sleutel",
+      "publicKeyHint": "Begint met ssh-ed25519, ecdsa-sha2 of ssh-rsa."
+    }
+  }
 }
