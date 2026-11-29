@@ -1,0 +1,129 @@
+{
+  "app": { "name": "Portwell", "tagline": "Open-source file server", "skipToContent": "Skip to content" },
+  "nav": {
+    "sections": { "overview": "Overview", "access": "Access", "files": "Files", "services": "Services", "system": "System" },
+    "dashboard": "Dashboard",
+    "users": "Users",
+    "groups": "Groups",
+    "signIn": "Sign-in & SSO",
+    "storage": "Storage",
+    "shares": "Shares",
+    "protocols": "Protocols",
+    "mail": "Mail server",
+    "backups": "Backups",
+    "activity": "Activity log",
+    "settings": "Settings",
+    "info": "Info & updates",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "topbar": {
+    "info": "Info",
+    "language": "Language",
+    "theme": { "label": "Theme", "light": "Light", "dark": "Dark", "system": "System" },
+    "signOut": "Sign out"
+  },
+  "common": {
+    "loading": "Loading…",
+    "close": "Close",
+    "retry": "Try again",
+    "comingInPhase": "Coming in phase {{phase}}",
+    "planned": "What's coming",
+    "unknownError": "Something went wrong."
+  },
+  "login": {
+    "title": "Sign in to Portwell",
+    "subtitle": "Enter the admin token to manage this server.",
+    "tokenLabel": "Admin token",
+    "tokenHint": "On first start Portwell writes the token to initial-admin-token.txt in its data folder. Run \"portwell reset-token\" to create a new one.",
+    "submit": "Sign in",
+    "invalid": "This token is not valid.",
+    "m365Soon": "Microsoft 365 sign-in arrives in phase 2."
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "subtitle": "Status of your Portwell server at a glance.",
+    "cards": {
+      "version": "Version",
+      "channel": "Update channel",
+      "uptime": "Uptime",
+      "database": "Database"
+    },
+    "roadmap": {
+      "title": "Roadmap",
+      "subtitle": "Portwell is built in four phases.",
+      "p1": { "title": "Foundation", "desc": "House style, server and web UI skeleton, installers for Windows, Linux and Docker, built-in updates." },
+      "p2": { "title": "File server", "desc": "FTP, FTPS, SFTP, SCP and WebDAV, users and groups, Microsoft 365 sign-in, SMB, NFS and FTP storage." },
+      "p3": { "title": "Web interfaces", "desc": "Full admin panel, drag & drop file browser for users, live presence in folders." },
+      "p4": { "title": "Mail, backups & release", "desc": "SMTP server and invite templates, full and incremental backups to FTP, FTPS and SCP with restore." }
+    },
+    "status": { "done": "Done", "next": "Next", "planned": "Planned" }
+  },
+  "pages": {
+    "users": { "title": "Users", "desc": "Manage local accounts and people who sign in with Microsoft 365.", "phase": 2, "items": ["Invite users by e-mail with a one-time link", "App passwords and SSH keys for FTP, SFTP and WebDAV", "Per-user quotas and home folders"] },
+    "groups": { "title": "Groups", "desc": "Groups carry default permissions for their members.", "phase": 2, "items": ["Default read, write and delete permissions per share", "Sync groups from Microsoft Entra ID", "Nested groups"] },
+    "signIn": { "title": "Sign-in & SSO", "desc": "Configure how people sign in.", "phase": 2, "items": ["Microsoft 365 / Entra ID with MFA", "Local accounts for external users", "Session and password policies"] },
+    "storage": { "title": "Storage", "desc": "Connect the storage that Portwell offers to users.", "phase": 2, "items": ["Local disks and folders", "SMB shares and NFS exports", "Other FTP and SFTP servers"] },
+    "shares": { "title": "Shares", "desc": "Publish folders from your storage to users and groups.", "phase": 2, "items": ["Map storage folders to shares", "Permissions per user and group", "Windows Explorer drive mapping via WebDAV"] },
+    "protocols": { "title": "Protocols", "desc": "Turn file transfer protocols on or off and set their ports.", "phase": 2, "items": ["FTP and FTPS (explicit and implicit TLS)", "SFTP and SCP over SSH", "WebDAV for mapped network drives"] },
+    "mail": { "title": "Mail server", "desc": "Send invites and notifications through your own SMTP server.", "phase": 4, "items": ["Custom SMTP server with STARTTLS, TLS and OAuth2 (Microsoft 365)", "Branded mail templates for invites", "Send a test mail"] },
+    "backups": { "title": "Backups", "desc": "Back up Portwell's configuration and data to a remote location.", "phase": 4, "items": ["Full and incremental backups", "Remote locations over FTP, FTPS and SCP", "Restore from a remote location"] },
+    "activity": { "title": "Activity log", "desc": "See who did what, and when.", "phase": 3, "items": ["Logins and file transfers per protocol", "Admin changes", "Export to CSV"] },
+    "settings": { "title": "Settings", "desc": "General server settings.", "phase": 3, "items": ["Public URL and reverse proxy (Zoraxy) settings", "Organisation name and logo", "TLS certificates"] }
+  },
+  "info": {
+    "title": "Info & updates",
+    "subtitle": "Version, update channel and software updates.",
+    "version": "Version",
+    "commit": "Commit",
+    "buildDate": "Build date",
+    "platform": "Platform",
+    "installMode": "Installation",
+    "database": "Database",
+    "uptime": "Uptime",
+    "license": "License",
+    "repository": "Source code",
+    "installModes": { "windows-service": "Windows service", "systemd": "Linux service (systemd)", "docker": "Docker container", "manual": "Manual" },
+    "channel": {
+      "title": "Update channel",
+      "desc": "Production gets stable releases from the main branch. Test gets pre-releases from the test branch first.",
+      "production": "Production",
+      "productionHint": "Stable, recommended",
+      "test": "Test",
+      "testHint": "Newest features, may contain bugs",
+      "saved": "Update channel set to {{channel}}."
+    },
+    "updates": {
+      "title": "Software updates",
+      "check": "Check for updates",
+      "checking": "Checking…",
+      "lastChecked": "Last checked {{time}}",
+      "upToDate": "You're up to date",
+      "upToDateDesc": "Portwell {{version}} is the newest version on the {{channel}} channel.",
+      "available": "Update available",
+      "availableDesc": "Portwell {{version}} is available.",
+      "downgradeDesc": "You're on a test build. Switching to production installs the newest stable version, {{version}}.",
+      "noReleases": "No releases have been published on this channel yet.",
+      "install": "Update now",
+      "installDowngrade": "Switch to {{version}}",
+      "releaseNotes": "Release notes",
+      "viewOnGitHub": "View on GitHub",
+      "dockerTitle": "Update the container",
+      "dockerDesc": "Portwell runs in Docker. Pull the new image and recreate the container:",
+      "notSupported": "Self-update is turned off for this installation.",
+      "failed": "Update check failed",
+      "confirm": "Portwell will download {{version}}, verify it, install it and restart. Connected users will be disconnected briefly.",
+      "confirmTitle": "Install update?",
+      "cancel": "Cancel",
+      "states": {
+        "downloading": "Downloading…",
+        "verifying": "Verifying checksum…",
+        "installing": "Installing…",
+        "restarting": "Restarting Portwell…",
+        "failed": "Update failed",
+        "done": "Update installed. Reloading…"
+      }
+    }
+  },
+  "time": { "days": "{{count}}d", "hours": "{{count}}h", "minutes": "{{count}}m", "justNow": "just now" }
+}

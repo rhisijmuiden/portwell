@@ -1,0 +1,89 @@
+# GoReleaser v2: binaries, archives, deb/rpm packages and checksums.
+# The web UI must be built into internal/webui/dist first (make embed).
+# Windows installer and Docker images are built by .github/workflows/release.yml.
+version: 2
+project_name: portwell
+
+builds:
+  - id: portwell
+    main: ./cmd/portwell
+    binary: portwell
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w
+      - -X github.com/rhisijmuiden/portwell/internal/version.Version={{ .Version }}
+      - -X github.com/rhisijmuiden/portwell/internal/version.Commit={{ .FullCommit }}
+      - -X github.com/rhisijmuiden/portwell/internal/version.Date={{ .Date }}
+    goos: [linux, windows, darwin]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: windows
+        goarch: arm64
+
+archives:
+  - id: default
+    # Must match updater.ArchiveName: portwell_<version>_<os>_<arch>.<ext>
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+      - packaging/linux/portwell.yaml
+      - packaging/linux/portwell.service
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+nfpms:
+  - id: linux-packages
+    package_name: portwell
+    file_name_template: "{{ .PackageName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    vendor: Portwell contributors
+    homepage: https://github.com/rhisijmuiden/portwell
+    maintainer: Portwell contributors <noreply@github.com>
+    description: Open-source file server with FTP, FTPS, SFTP, SCP, WebDAV and a modern web UI.
+    license: Apache-2.0
+    formats: [deb, rpm]
+    bindir: /opt/portwell/bin
+    contents:
+      - src: /opt/portwell/bin/portwell
+        dst: /usr/bin/portwell
+        type: symlink
+      - src: packaging/linux/portwell.service
+        dst: /usr/lib/systemd/system/portwell.service
+      - src: packaging/linux/portwell.yaml
+        dst: /etc/portwell/portwell.yaml
+        type: config|noreplace
+      - dst: /var/lib/portwell
+        type: dir
+        file_info:
+          mode: 0750
+    scripts:
+      postinstall: packaging/linux/postinstall.sh
+      preremove: packaging/linux/preremove.sh
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-dev.{{ .ShortCommit }}"
+
+release:
+  github:
+    owner: rhisijmuiden
+    name: portwell
+  # Tags like v1.2.0-test.3 (from the test branch) become pre-releases.
+  prerelease: auto
+  name_template: "Portwell {{ .Version }}"
+  footer: |
+    **Install:** Windows → `portwell_{{ .Version }}_windows_amd64_setup.exe` ·
+    Debian/Ubuntu → `.deb` · RHEL/Fedora → `.rpm` ·
+    Docker → `ghcr.io/rhisijmuiden/portwell:{{ .Version }}`
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude: ["^docs:", "^chore:", "^ci:", "Merge pull request", "Merge branch"]

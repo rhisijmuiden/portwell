@@ -1,0 +1,23 @@
+# Portwell configuration. Environment variables PORTWELL_* override these.
+# Full reference: docs/configuration.md
+
+http:
+  # Web UI, API and (later) WebDAV. Put Zoraxy or another reverse proxy in front.
+  listen: ":8080"
+  # External URL as users see it, e.g. https://files.example.com
+  publicURL: ""
+  # Reverse proxies whose X-Forwarded-* headers are trusted.
+  trustedProxies: []
+
+dataDir: C:\ProgramData\Portwell\data
+
+database:
+  driver: sqlite        # sqlite or postgres
+  dsn: ""               # postgres: postgres://user:pass@host:5432/portwell
+
+update:
+  channel: production   # production or test; can be changed in the web UI
+  disabled: false
+
+log:
+  level: info

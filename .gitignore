@@ -32,3 +32,13 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Portwell
+/bin/
+/dist/
+/.data/
+web/node_modules/
+web/dist/
+internal/webui/dist/*
+!internal/webui/dist/.keep
+*.tsbuildinfo
