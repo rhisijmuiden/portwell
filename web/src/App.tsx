@@ -4,9 +4,10 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { Layout } from './components/Layout'
 import { LogoMark } from './components/Logo'
 import { api } from './lib/api'
-import { placeholderPages } from './nav'
 import { Account } from './pages/Account'
 import { ActivityPage } from './pages/Activity'
+import { Backups } from './pages/Backups'
+import { Mail } from './pages/Mail'
 import { Connections } from './pages/Connections'
 import { Dashboard } from './pages/Dashboard'
 import { Files } from './pages/Files'
@@ -15,7 +16,6 @@ import { InfoPage } from './pages/InfoPage'
 import { Invite } from './pages/Invite'
 import { Links } from './pages/Links'
 import { Login } from './pages/Login'
-import { Placeholder } from './pages/Placeholder'
 import { Protocols } from './pages/Protocols'
 import { PublicLink } from './pages/PublicLink'
 import { Settings } from './pages/Settings'
@@ -44,7 +44,8 @@ function adminRouter() {
         { path: 'activity', element: <ActivityPage /> },
         { path: 'account', element: <Account /> },
         { path: 'info', element: <InfoPage /> },
-        ...placeholderPages.map((item) => ({ path: item.path.slice(1), element: <Placeholder item={item} /> })),
+        { path: 'mail', element: <Mail /> },
+        { path: 'backups', element: <Backups /> },
         { path: '*', element: <Dashboard /> },
       ],
     },

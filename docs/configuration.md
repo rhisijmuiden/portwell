@@ -41,26 +41,8 @@ systemd unit has `CAP_NET_BIND_SERVICE`, so port 21 works without root.
 
 ## Behind Zoraxy
 
-**Web UI and WebDAV.** Create an HTTP proxy rule for your hostname that points
-to `http://<portwell-host>:8080` and turn on TLS in Zoraxy. Set
-`http.publicURL` to the external URL (for example
-`https://files.example.com`) and `http.trustedProxies` to Zoraxy's address,
-so Portwell sees the real client IP for brute-force protection and the
-activity log. WebDAV runs on the same port under `/dav`, so it uses Zoraxy's
-certificate. Windows Explorer only sends passwords over HTTPS, so map drives
-through Zoraxy, not directly to port 8080.
-
-**FTP, FTPS and SFTP.** These are TCP protocols. Either open the ports on the
-Portwell host directly, or add a *Stream Proxy* in Zoraxy for each port
-(21, 2222, and 990 if used). FTP passive mode needs the whole passive range
-(50000-50100 by default) forwarded to the same port numbers, and the
-**Passive IP address** on the Protocols page set to the public IPv4 address
-clients connect to.
-
-**PROXY protocol.** If Zoraxy's stream proxy sends PROXY protocol headers,
-turn on *PROXY protocol* for FTP and/or SFTP on the Protocols page. Portwell
-then logs and rate-limits the real client address. Leave it off when clients
-connect directly: with it on, connections without the header are refused.
+See [reverse-proxy-zoraxy.md](reverse-proxy-zoraxy.md) for HTTP, FTP and SFTP
+behind Zoraxy or another reverse proxy.
 
 ## Storage notes
 

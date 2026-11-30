@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Avatar, ConfirmButton, CopyField, EmptyState, ErrorNote, Input, Table, Td, Th } from '../components/form'
+import { SendLinkButton } from '../components/SendLinkModal'
 import { Badge, Card, PageHeader } from '../components/ui'
 import { kindIcon, kindOf, kindTone, parentOf } from '../files/kinds'
 import { api, type ShareLink } from '../lib/api'
@@ -112,7 +113,12 @@ function Row({ l, admin, lang, onDelete }: { l: ShareLink; admin?: boolean; lang
         {l.maxDownloads ? t('share.downloadsOf', { n: l.downloads, max: l.maxDownloads }) : l.downloads}
         {l.lastUsedAt && <div className="text-[11.5px]">{relativeTime(l.lastUsedAt, lang, t)}</div>}
       </Td>
-      <Td><ConfirmButton onConfirm={onDelete} icon={<Trash2 className="size-4" />} confirmLabel={t('share.revokeConfirm')}>{t('share.revoke')}</ConfirmButton></Td>
+      <Td>
+        <div className="flex items-center gap-1">
+          {!admin && <SendLinkButton link={l} />}
+          <ConfirmButton onConfirm={onDelete} icon={<Trash2 className="size-4" />} confirmLabel={t('share.revokeConfirm')}>{t('share.revoke')}</ConfirmButton>
+        </div>
+      </Td>
     </tr>
   )
 }

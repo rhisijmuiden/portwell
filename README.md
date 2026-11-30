@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>Open-source, cross-platform file server</b><br>
-  FTP · FTPS · SFTP · SCP · WebDAV · modern web UI · Microsoft 365 sign-in · SMB/NFS/FTP storage
+  FTP · FTPS · SFTP · SCP · WebDAV · modern web UI · Microsoft 365 sign-in · SMB/NFS/FTP storage · branded mail · encrypted backups
 </p>
 
 <p align="center">
@@ -17,10 +17,26 @@ tiers, no user limits, no license keys. It runs as a Windows service, a Linux
 service or a Docker container, and sits comfortably behind a reverse proxy
 such as [Zoraxy](https://zoraxy.aroz.org/).
 
-> **Status:** phase 3 of 4. FTP, FTPS, SFTP, SCP and WebDAV, users and
-> groups, Microsoft 365 sign-in, SMB/NFS/FTP storage and the web file manager
-> (drag & drop, previews, sharing links, live presence, drive mapping) work.
-> Mail and backups arrive in phase 4. See the [roadmap](#roadmap).
+## Features
+
+- **Protocols:** FTP, explicit and implicit FTPS, SFTP, SCP and WebDAV (map it
+  as a drive in Windows Explorer), all with the same permissions.
+- **Sign-in:** Microsoft 365 / Entra ID with MFA and group sync, local
+  accounts, per-user app passwords and SSH keys for FTP and SFTP clients.
+- **Storage:** local folders, SMB shares, NFS exports and other FTP servers,
+  published as shares to users and groups with default permissions.
+- **Web file manager:** drag & drop, previews, search, sharing links with
+  password, expiry, download limit and file drop, live presence of
+  colleagues in the same folder.
+- **Mail:** your own SMTP server (STARTTLS/TLS, OAuth2 for Microsoft 365 and
+  Gmail, DKIM), branded templates for invitations, password links, sharing
+  links and backup reports, in English and Dutch.
+- **Backups:** full and incremental, encrypted with age, to SFTP, SCP, FTPS,
+  FTP or a folder, scheduled, with retention and restore from the remote
+  location, including disaster recovery onto a new server.
+- **Operations:** Windows service, Linux packages, Docker image; built-in
+  updates from the web UI with a production and test channel; English and
+  Dutch interface; activity log.
 
 ## Install
 
@@ -32,6 +48,10 @@ such as [Zoraxy](https://zoraxy.aroz.org/).
 | **Other Linux** | `curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/portwell/main/packaging/linux/install.sh \| sudo sh` |
 | **Docker** | Use [`docker-compose.yml`](docker-compose.yml), which publishes the web, FTP, SFTP and passive ports. |
 
+Step-by-step guides: [Windows](docs/install-windows.md) ·
+[Linux](docs/install-linux.md) · [Docker](docs/install-docker.md) ·
+[behind Zoraxy](docs/reverse-proxy-zoraxy.md).
+
 Then open `http://<server>:8080` and sign in with the admin token. It is
 printed in the log on first start and saved to `initial-admin-token.txt` in
 the data folder (`C:\ProgramData\Portwell\data`, `/var/lib/portwell` or
@@ -41,11 +61,14 @@ the data folder (`C:\ProgramData\Portwell\data`, `/var/lib/portwell` or
 
 1. **Storage:** connect a local folder, SMB share, NFS export or FTP server.
 2. **Shares:** publish folders from it and grant users or groups access.
-3. **Sign-in & SSO:** connect Microsoft 365 ([guide](docs/microsoft-365.md)),
-   or add local users and send them an invitation link.
-4. Users find their connection details, app passwords and SSH keys under
+3. **Mail server:** connect your SMTP server and set your house style
+   ([guide](docs/mail.md)).
+4. **Sign-in & SSO:** connect Microsoft 365 ([guide](docs/microsoft-365.md)),
+   or add local users and mail them an invitation.
+5. **Backups:** add a backup job to another server ([guide](docs/backups.md)).
+6. Users find their connection details, app passwords and SSH keys under
    **My account**. Running behind Zoraxy? See
-   [configuration.md](docs/configuration.md#behind-zoraxy).
+   [reverse-proxy-zoraxy.md](docs/reverse-proxy-zoraxy.md).
 
 ## Updates and channels
 
@@ -78,7 +101,9 @@ Project layout:
 ```
 brand/            House style: logo, colour tokens, BRAND.md
 cmd/portwell/     CLI entry point (run, service, reset-token, healthcheck, version)
+internal/backup   Full/incremental backups to FTP(S)/SFTP/SCP/folder, restore
 internal/config   YAML config + PORTWELL_* environment overrides
+internal/mail     SMTP client (TLS, OAuth2, DKIM) and branded mail templates
 internal/server   REST API (/api/v1) and embedded web UI
 internal/store    SQLite (default) or PostgreSQL, migrations
 internal/svc      Windows service / systemd integration
@@ -88,15 +113,23 @@ packaging/        Windows installer (Inno Setup), Linux deb/rpm + install.sh
 ```
 
 See [docs/architecture.md](docs/architecture.md),
-[docs/configuration.md](docs/configuration.md) and
-[docs/web-file-manager.md](docs/web-file-manager.md).
+[docs/configuration.md](docs/configuration.md),
+[docs/web-file-manager.md](docs/web-file-manager.md),
+[docs/mail.md](docs/mail.md) and [docs/backups.md](docs/backups.md).
 
 ## Roadmap
 
 1. **Foundation** ✅ house style, server and web UI skeleton, installers, built-in updates
 2. **File server** ✅ FTP, FTPS, SFTP, SCP, WebDAV; users and groups; Microsoft 365 / Entra ID sign-in with app passwords and SSH keys; SMB, NFS and FTP storage backends
 3. **Web interfaces** ✅ admin panel, drag & drop file manager with previews, sharing links and live presence, Windows drive mapping
-4. **Mail, backups & release**: SMTP server with invite templates, full and incremental backups to FTP/FTPS/SCP with restore
+4. **Mail, backups & release** ✅ SMTP server with OAuth2 and DKIM, branded templates, full and incremental encrypted backups to FTP/FTPS/SFTP/SCP with restore, first production release
+
+## Nederlands
+
+Portwell is volledig in het Nederlands te gebruiken: kies *Nederlands*
+rechtsboven in de webinterface. Mails (uitnodigingen, deellinks,
+backuprapporten) zijn er in het Engels en Nederlands. Een korte
+Nederlandstalige handleiding staat in [docs/nl/snelstart.md](docs/nl/snelstart.md).
 
 ## License
 

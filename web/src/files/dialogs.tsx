@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { ChevronRight, Folder, FolderPlus, HardDrive, House, Link2, Lock, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SendLinkButton } from '../components/SendLinkModal'
 import { Checkbox, ConfirmButton, CopyField, ErrorNote, Field, Input, Modal } from '../components/form'
 import { Badge, Button } from '../components/ui'
 import { api, type FileEntry, type ShareLink } from '../lib/api'
@@ -239,7 +240,7 @@ function LinkRow({ link: l, lang, onDelete, fresh }: { link: ShareLink; lang: st
         {l.allowUpload && <Badge tone="info"><Upload className="size-3" />{t('share.fileDrop')}</Badge>}
         <span className="text-muted">{l.expiresAt ? t('share.until', { date: formatDate(l.expiresAt, lang) }) : t('share.noExpiry')}</span>
         <span className="text-muted">· {l.maxDownloads ? t('share.downloadsOf', { n: l.downloads, max: l.maxDownloads }) : t('share.downloads', { count: l.downloads })}</span>
-        <span className="ml-auto"><ConfirmButton onConfirm={onDelete} icon={<Trash2 className="size-3.5" />} confirmLabel={t('share.revokeConfirm')}>{t('share.revoke')}</ConfirmButton></span>
+        <span className="ml-auto flex items-center gap-1"><SendLinkButton link={l} /><ConfirmButton onConfirm={onDelete} icon={<Trash2 className="size-3.5" />} confirmLabel={t('share.revokeConfirm')}>{t('share.revoke')}</ConfirmButton></span>
       </div>
     </li>
   )

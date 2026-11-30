@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { ErrorNote, Field, Input, Toggle } from '../components/form'
-import { Badge, Button, Card, CardHeader, PageHeader } from '../components/ui'
+import { Button, Card, CardHeader, PageHeader } from '../components/ui'
 import { api, type LinkSettings } from '../lib/api'
 
 export function Settings() {
@@ -61,7 +61,7 @@ export function Settings() {
               <Card className="flex items-start gap-3 p-5 transition-shadow hover:shadow-md">
                 <div className="grid size-9 shrink-0 place-items-center rounded-md bg-primary-soft text-primary-soft-fg"><x.icon className="size-4" /></div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 font-semibold">{t(`nav.${x.key}`)}<Badge tone="primary">{t('common.comingInPhase', { phase: 4 })}</Badge></div>
+                  <div className="flex items-center gap-2 font-semibold">{t(`nav.${x.key}`)}</div>
                   <p className="mt-0.5 text-[13px] text-muted">{t(`settings.later.${x.key}`)}</p>
                 </div>
               </Card>

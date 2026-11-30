@@ -49,8 +49,6 @@
     "loading": "Laden…",
     "close": "Sluiten",
     "retry": "Opnieuw proberen",
-    "comingInPhase": "Komt in fase {{phase}}",
-    "planned": "Wat er komt",
     "unknownError": "Er ging iets mis.",
     "cancel": "Annuleren",
     "save": "Opslaan",
@@ -126,28 +124,6 @@
       "title": "Diensten",
       "subtitle": "Bestandsoverdrachtprotocollen op deze server.",
       "manage": "Beheren"
-    }
-  },
-  "pages": {
-    "mail": {
-      "title": "Mailserver",
-      "desc": "Verstuur uitnodigingen en meldingen via je eigen SMTP-server.",
-      "phase": 4,
-      "items": [
-        "Eigen SMTP-server met STARTTLS, TLS en OAuth2 (Microsoft 365)",
-        "Mailsjablonen in je eigen huisstijl voor uitnodigingen",
-        "Testmail versturen"
-      ]
-    },
-    "backups": {
-      "title": "Back-ups",
-      "desc": "Maak een back-up van de configuratie en data van Portwell naar een externe locatie.",
-      "phase": 4,
-      "items": [
-        "Volledige en incrementele back-ups",
-        "Externe locaties via FTP, FTPS en SCP",
-        "Herstellen vanaf een externe locatie"
-      ]
     }
   },
   "info": {
@@ -260,15 +236,14 @@
     "invite": "Uitnodigingslink",
     "credentials": "App-wachtwoorden en SSH-sleutels",
     "credentialsDesc": "Inloggegevens die {{name}} gebruikt voor FTP, SFTP en WebDAV.",
-    "inviteTitle": "Uitnodigingslink",
-    "inviteDesc": "Stuur deze eenmalige link naar de gebruiker. Daarmee kiest hij of zij zelf een wachtwoord.",
-    "inviteEntra": "Deze gebruiker logt in met Microsoft 365. Stuur het Portwell-adres; er is geen wachtwoord om in te stellen.",
+    "inviteTitle": "Uitnodigen of wachtwoordlink sturen",
+    "inviteDesc": "Portwell maakt een eenmalige link waarmee de gebruiker zelf een wachtwoord kiest. Wachtwoorden worden nooit gemaild.",
+    "inviteEntra": "Deze gebruiker logt in met Microsoft 365, er is dus geen wachtwoord in te stellen. Stuur het adres van Portwell.",
     "inviteValid": "Link geldig voor",
     "createLink": "Link maken",
     "hours_one": "{{count}} uur",
     "hours_other": "{{count}} uur",
     "expires": "Verloopt op {{date}}.",
-    "inviteMailLater": "Uitnodigingen per e-mail versturen komt met de mailserver in fase 4.",
     "source": {
       "local": "Lokaal account",
       "localDesc": "Gebruikersnaam en wachtwoord, voor externen",
@@ -296,7 +271,20 @@
       "entraGroupsHint": "Groepen gekoppeld aan Entra ID krijgen hun leden uit Microsoft 365.",
       "access": "Effectieve toegang",
       "noAccess": "Deze gebruiker heeft geen toegang tot een share."
-    }
+    },
+    "inviteEntraTitle": "Toegangsgegevens sturen",
+    "invitePurpose": "Soort mail",
+    "purposeInvite": "Uitnodiging (nieuwe gebruiker)",
+    "purposeReset": "Nieuw wachtwoord kiezen",
+    "sendInvite": "Mail versturen",
+    "showAddress": "Adres tonen",
+    "mailIt": "Mailen naar {{email}}",
+    "mailItDesc": "In je huisstijl, via je eigen mailserver.",
+    "personalMessage": "Persoonlijk bericht",
+    "noEmail": "Deze gebruiker heeft geen e-mailadres. Voeg er een toe om de uitnodiging te mailen, of kopieer de link.",
+    "mailOff": "Stel de mailserver in om uitnodigingen per e-mail te sturen. Voor nu kun je de link kopiëren.",
+    "inviteSent": "Mail verstuurd naar {{email}}.",
+    "inviteMailFailed": "De link is aangemaakt, maar de mail kon niet worden verstuurd: {{error}}"
   },
   "groups": {
     "title": "Groepen",
@@ -870,8 +858,8 @@
       "defaultDaysHint": "Vooraf ingevuld als een gebruiker een link maakt."
     },
     "later": {
-      "mail": "SMTP-server en uitnodigingssjablonen in je eigen huisstijl.",
-      "backups": "Volledige en incrementele back-ups naar FTP, FTPS en SCP, met herstel."
+      "mail": "SMTP-server, DKIM en mailtemplates in je huisstijl.",
+      "backups": "Volledige en incrementele backups naar FTP, FTPS, SFTP en SCP, met restore."
     }
   },
   "public": {
@@ -889,5 +877,380 @@
     "dropDesc": "of klik om bestanden te kiezen.",
     "emptyFolder": "Deze map is leeg.",
     "footer": "Veilig gedeeld met Portwell, de open-source bestandsserver."
+  },
+  "sendLink": {
+    "button": "Mailen",
+    "title": "\"{{name}}\" mailen",
+    "desc": "Verstuur deze deellink in de huisstijl van je organisatie.",
+    "to": "Ontvangers",
+    "toHint": "Scheid meerdere adressen met komma's.",
+    "message": "Persoonlijk bericht",
+    "language": "Taal van de mail",
+    "passwordNote": "Het wachtwoord van de link staat niet in de mail. Deel het op een andere manier.",
+    "send": "Versturen",
+    "sent_one": "De link is gemaild naar {{count}} ontvanger.",
+    "sent_other": "De link is gemaild naar {{count}} ontvangers."
+  },
+  "mail": {
+    "title": "Mailserver",
+    "desc": "Verstuur uitnodigingen, deellinks en backuprapporten via je eigen SMTP-server, in je huisstijl.",
+    "active": "Verstuurt",
+    "inactive": "Niet ingesteld",
+    "secretKept": "Opgeslagen. Laat staan om te bewaren.",
+    "tabs": {
+      "server": "SMTP-server",
+      "templates": "Templates & huisstijl",
+      "log": "Verstuurde mail"
+    },
+    "presets": {
+      "label": "Snel instellen:",
+      "m365": "Microsoft 365",
+      "m365oauth": "Microsoft 365 (OAuth2)",
+      "gmail": "Gmail / Google Workspace",
+      "smtps": "SMTPS (465)",
+      "relay": "Interne relay"
+    },
+    "server": {
+      "title": "SMTP-server",
+      "desc": "De server waarmee Portwell mail verstuurt.",
+      "connection": "Verbinding",
+      "enabled": "Mail versturen",
+      "enabledDesc": "Staat dit uit, dan toont Portwell links om te kopiëren in plaats van ze te mailen.",
+      "host": "Server",
+      "port": "Poort",
+      "security": "Versleuteling",
+      "implicitTls": "TLS (SMTPS)",
+      "noTls": "Geen",
+      "noTlsWarn": "Zonder versleuteling gaan wachtwoorden en mail onversleuteld over het netwerk. Gebruik dit alleen voor een relay op een vertrouwd netwerk.",
+      "skipVerify": "Onvertrouwde certificaten accepteren",
+      "skipVerifyDesc": "Alleen voor een interne server met een zelfondertekend certificaat."
+    },
+    "auth": {
+      "title": "Authenticatie",
+      "method": "Methode",
+      "methods": {
+        "auto": "Automatisch (het beste dat de server biedt)",
+        "plain": "PLAIN",
+        "login": "LOGIN (Microsoft 365, Exchange)",
+        "cram-md5": "CRAM-MD5",
+        "scram-sha-256": "SCRAM-SHA-256",
+        "xoauth2": "OAuth2 (XOAUTH2)",
+        "none": "Geen (relay)"
+      },
+      "username": "Gebruikersnaam",
+      "usernameOauth": "De mailbox waarmee Portwell verstuurt, bijvoorbeeld bestanden@voorbeeld.nl.",
+      "password": "Wachtwoord",
+      "passwordHint": "Met MFA gebruik je een app-wachtwoord."
+    },
+    "oauth": {
+      "provider": "Provider",
+      "custom": "Andere provider",
+      "flow": "Flow",
+      "clientCredentials": "Client credentials (alleen app)",
+      "refreshToken": "Refresh token",
+      "tenant": "Directory-ID (tenant)",
+      "clientId": "Applicatie-ID (client)",
+      "clientSecret": "Clientgeheim",
+      "refreshTokenField": "Refresh token",
+      "tokenUrl": "Token-URL",
+      "scope": "Scope",
+      "help": {
+        "microsoft": "Registreer een app in Entra ID, voeg de applicatiemachtiging SMTP.SendAsApp (Office 365 Exchange Online) toe met beheerderstoestemming en geef de app toegang tot de mailbox met Add-MailboxPermission. Portwell haalt zelf tokens op; er wordt geen wachtwoord opgeslagen.",
+        "google": "Maak in Google Cloud een OAuth-client met de scope https://mail.google.com/ en plak de client-ID, het geheim en een refresh token van het verzendaccount.",
+        "custom": "Vul de token-URL en scope van je provider in."
+      }
+    },
+    "sender": {
+      "title": "Afzender",
+      "fromName": "Naam afzender",
+      "fromAddress": "Adres afzender",
+      "replyTo": "Antwoordadres",
+      "language": "Standaardtaal",
+      "languageHint": "Voor automatische mails zoals backuprapporten.",
+      "helo": "HELO-naam",
+      "heloHint": "Optioneel. De hostnaam die Portwell aan de server doorgeeft.",
+      "timeout": "Time-out (seconden)"
+    },
+    "test": {
+      "title": "Testmail versturen",
+      "desc": "Test de instellingen op het scherm, nog voordat je ze opslaat.",
+      "to": "jouw@adres.nl",
+      "send": "Testmail versturen",
+      "ok": "Testmail verstuurd naar {{to}}. Kijk in de inbox (en de spammap)."
+    },
+    "dkim": {
+      "title": "DKIM-handtekening",
+      "desc": "Onderteken mail zodat ontvangers zien dat hij echt van jouw domein komt. Aanbevolen als Portwell direct verstuurt, niet via Microsoft 365 of Gmail.",
+      "domain": "Domein",
+      "selector": "Selector",
+      "dns": "Voeg dit TXT-record toe in de DNS van je domein en zet daarna ondertekenen aan:",
+      "recordName": "Recordnaam",
+      "recordValue": "Recordwaarde",
+      "enable": "Uitgaande mail ondertekenen",
+      "enableDesc": "Zet aan zodra het DNS-record gepubliceerd is.",
+      "generate": "Sleutel genereren",
+      "regenerate": "Nieuwe sleutel genereren"
+    },
+    "brand": {
+      "title": "Huisstijl",
+      "desc": "Kleuren, logo en teksten in elke mail.",
+      "orgName": "Naam organisatie",
+      "primaryColor": "Hoofdkleur",
+      "accentColor": "Accentkleur",
+      "logo": "Logo",
+      "upload": "Logo uploaden",
+      "useDefault": "Portwell-logo gebruiken",
+      "logoHint": "PNG, JPEG, GIF of WebP, maximaal 512 KB. Vierkant werkt het best.",
+      "logoUrl": "Of een logo-URL",
+      "logoUrlHint": "Een https://-adres van een afbeelding op je website. Gaat boven het geüploade logo.",
+      "footer": "Voettekst",
+      "support": "Supportadres",
+      "saveHint": "Het voorbeeld werkt bij terwijl je typt. Klik bovenaan op Opslaan om de huisstijl in mails te gebruiken."
+    },
+    "preview": {
+      "title": "Voorbeeld",
+      "desc": "Zo ziet de mail eruit in de inbox van de ontvanger, met voorbeeldgegevens.",
+      "subject": "Onderwerp"
+    },
+    "templates": {
+      "invite": "Uitnodiging",
+      "invite_entra": "Uitnodiging (Microsoft 365)",
+      "password_reset": "Link nieuw wachtwoord",
+      "share_link": "Deellink",
+      "backup_report": "Backuprapport",
+      "test": "Testmail"
+    },
+    "templateUse": {
+      "invite": "Verstuurd via Gebruikers > Uitnodigen.",
+      "invite_entra": "Voor Microsoft 365-gebruikers.",
+      "password_reset": "Verstuurd via Gebruikers > Uitnodigen.",
+      "share_link": "Verstuurd vanuit bestandsbeheer en Mijn links.",
+      "backup_report": "Verstuurd na een backup.",
+      "test": "Verstuurd met Testmail versturen."
+    },
+    "log": {
+      "title": "Verstuurde mail",
+      "desc": "De laatste 90 dagen.",
+      "empty": "Nog geen mail verstuurd",
+      "emptyDesc": "Uitnodigingen, deellinks en rapporten verschijnen hier.",
+      "time": "Tijd",
+      "to": "Aan",
+      "subject": "Onderwerp",
+      "status": "Status",
+      "sent": "Verstuurd",
+      "failed": "Mislukt"
+    }
+  },
+  "backups": {
+    "title": "Back-ups",
+    "desc": "Volledige en incrementele backups van Portwell en je bestanden naar een externe locatie, met restore.",
+    "add": "Nieuwe backuptaak",
+    "edit": "Backuptaak bewerken",
+    "modalDesc": "Waar de backup heen gaat, wat erin zit en wanneer hij draait.",
+    "deleteConfirm": "Taak verwijderen (backups blijven)",
+    "tabs": {
+      "jobs": "Backuptaken",
+      "restore": "Terugzetten",
+      "history": "Geschiedenis"
+    },
+    "progress": {
+      "running": "Backup bezig ({{kind}})",
+      "restoring": "Terugzetten bezig"
+    },
+    "kind": {
+      "full": "Volledig",
+      "incremental": "Incrementeel",
+      "restore": "Terugzetten",
+      "auto": "Automatisch"
+    },
+    "phase": {
+      "connecting": "Verbinden met het doel",
+      "backing-up": "Backup maken",
+      "finishing": "Afronden",
+      "restoring": "Terugzetten"
+    },
+    "files_one": "{{count}} bestand",
+    "files_other": "{{count}} bestanden",
+    "changed": "{{size}} nieuw of gewijzigd",
+    "never": "Nog niet gedraaid",
+    "status": {
+      "running": "Bezig",
+      "ok": "Gelukt",
+      "failed": "Mislukt"
+    },
+    "empty": "Nog geen backuptaken",
+    "emptyDesc": "Voeg een taak toe om Portwell te backuppen naar FTP, FTPS, SFTP, SCP of een map.",
+    "encrypted": "Versleuteld",
+    "paused": "Gepauzeerd",
+    "next": "volgende {{date}}",
+    "retentionText": "{{keep}} volledige backups bewaren, een volledige na {{every}} incrementele",
+    "runNow": "Nu uitvoeren",
+    "runFull": "Nu volledige backup",
+    "col": {
+      "what": "Inhoud",
+      "schedule": "Planning",
+      "retention": "Bewaren",
+      "last": "Laatste run",
+      "date": "Datum",
+      "type": "Type",
+      "contents": "Inhoud",
+      "size": "Grootte",
+      "started": "Gestart",
+      "job": "Taak",
+      "result": "Resultaat"
+    },
+    "types": {
+      "ftp": "FTP",
+      "ftps": "FTPS",
+      "sftp": "SFTP",
+      "scp": "SCP",
+      "local": "Map"
+    },
+    "typeDesc": {
+      "ftp": "Gewone FTP, voor vertrouwde netwerken",
+      "ftps": "FTP met TLS",
+      "sftp": "SSH-bestandsoverdracht (aanbevolen)",
+      "scp": "SSH-kopie naar een Linux-server",
+      "local": "Schijf, USB of gekoppelde NAS"
+    },
+    "what": {
+      "system": "Portwell-systeem",
+      "systemDesc": "Database (gebruikers, groepen, shares, instellingen), versleutelingssleutel, certificaten, SSH-hostsleutels en het configuratiebestand.",
+      "storage": "Bestanden op opslag",
+      "allStorage": "Alle opslag",
+      "noStorage": "Nog geen opslag gekoppeld.",
+      "exclude": "Uitsluiten",
+      "excludeHint": "Patronen van bestandsnamen om over te slaan, één per regel."
+    },
+    "section": {
+      "target": "Backupdoel",
+      "what": "Wat backuppen",
+      "schedule": "Planning en bewaren",
+      "security": "Versleuteling",
+      "notify": "Meldingen"
+    },
+    "target": {
+      "folder": "Map",
+      "folderHint": "Een map op deze server: een tweede schijf, USB-schijf of gekoppelde netwerkshare.",
+      "passwordOrKey": "Of gebruik hieronder een private key.",
+      "privateKey": "Private key",
+      "privateKeyHint": "OpenSSH- of PEM-sleutel. Optioneel als je een wachtwoord gebruikt.",
+      "keyPassphrase": "Wachtwoordzin van de sleutel",
+      "hostKey": "Vingerafdruk van de server",
+      "hostKeyUnknown": "Nog niet gecontroleerd. Test de verbinding en vertrouw de vingerafdruk.",
+      "path": "Map op de server",
+      "pathHint": "Wordt aangemaakt als hij niet bestaat.",
+      "scpHint": "SCP heeft een Unix-shell op de server nodig (Linux, NAS). Gebruik voor Windows-servers SFTP.",
+      "test": "Verbinding testen",
+      "hostKeyNew": "Eerste verbinding: controleer deze vingerafdruk bij de beheerder van de server voordat je hem vertrouwt.",
+      "hostKeyChanged": "De vingerafdruk van de server is GEWIJZIGD. Is de server niet opnieuw geïnstalleerd, dan kan dit een aanval zijn.",
+      "trust": "Deze vingerafdruk vertrouwen",
+      "ok_one": "Verbonden en schrijfbaar. {{count}} backup gevonden.",
+      "ok_other": "Verbonden en schrijfbaar. {{count}} backups gevonden."
+    },
+    "field": {
+      "name": "Naam",
+      "namePlaceholder": "Nachtelijke offsite backup",
+      "enabled": "Actief",
+      "enabledDesc": "Draait volgens de planning.",
+      "fullEvery": "Incrementele backups tussen volledige",
+      "fullEveryHint": "Bij 0 is elke backup volledig.",
+      "keepFull": "Aantal volledige backups bewaren",
+      "keepFullHint": "Oudere worden met hun incrementele backups verwijderd.",
+      "passphrase": "Wachtwoordzin voor versleuteling",
+      "passphraseHint": "Minstens 12 tekens. Backups worden met age (scrypt + ChaCha20-Poly1305) versleuteld voordat ze de server verlaten.",
+      "passphraseWarn": "Bewaar deze wachtwoordzin op een veilige plek, bijvoorbeeld in je wachtwoordmanager. Zonder kan niemand deze backups terugzetten.",
+      "noPassphrase": "Zonder wachtwoordzin is de backup gecomprimeerd, maar leesbaar voor iedereen met toegang tot het doel."
+    },
+    "schedule": {
+      "mode": "Draait",
+      "modes": {
+        "manual": "Alleen handmatig",
+        "hourly": "Om de paar uur",
+        "daily": "Dagelijks",
+        "weekly": "Wekelijks"
+      },
+      "every": "Interval",
+      "time": "Tijd",
+      "manual": "Handmatig",
+      "dailyAt": "Dagelijks om {{time}}",
+      "weeklyAt": "{{days}} om {{time}}",
+      "everyHours_one": "Elk uur",
+      "everyHours_other": "Elke {{count}} uur"
+    },
+    "weekdays": {
+      "0": "zondag",
+      "1": "maandag",
+      "2": "dinsdag",
+      "3": "woensdag",
+      "4": "donderdag",
+      "5": "vrijdag",
+      "6": "zaterdag"
+    },
+    "weekdaysShort": {
+      "0": "zo",
+      "1": "ma",
+      "2": "di",
+      "3": "wo",
+      "4": "do",
+      "5": "vr",
+      "6": "za"
+    },
+    "notify": {
+      "on": "Rapport sturen",
+      "failure": "Alleen als het mislukt",
+      "always": "Na elke run",
+      "never": "Nooit",
+      "emails": "Aan",
+      "emailsHint": "Vereist de mailserver. Scheid adressen met komma's."
+    },
+    "restore": {
+      "from": "Terugzetten vanaf",
+      "fromDesc": "Een backuptaak of een andere locatie, bijvoorbeeld na een herinstallatie van Portwell.",
+      "source": "Locatie",
+      "other": "Andere locatie",
+      "passphrase": "Wachtwoordzin",
+      "passphraseJob": "Laat leeg om de wachtwoordzin van de taak te gebruiken.",
+      "passphraseHint": "Alleen nodig voor versleutelde backups.",
+      "load": "Backups tonen",
+      "sets": "Backups op het doel",
+      "setsDesc": "Nieuwste eerst. Een incrementele backup wordt samen met de backups waarop hij voortbouwt teruggezet.",
+      "notLoaded": "Kies een locatie",
+      "notLoadedDesc": "Klik daarna op Backups tonen.",
+      "none": "Geen backups gevonden",
+      "noneDesc": "Op deze locatie staan nog geen Portwell-backups.",
+      "restore": "Terugzetten",
+      "deleteConfirm": "Deze en nieuwere verwijderen",
+      "deleteChain": "Met incrementele verwijderen",
+      "title": "Backup terugzetten",
+      "desc": "Backup van {{date}} · {{kind}}",
+      "chain_one": "Deze restore leest {{count}} backup.",
+      "chain_other": "Deze restore leest {{count}} backups (de volledige en de incrementele daarna).",
+      "into": "naar",
+      "missing": "bestaat niet meer",
+      "systemWarn": "Het systeem terugzetten vervangt de database, sleutels en instellingen door die uit de backup. De huidige bestanden blijven bewaard in een map pre-restore in de datamap. Het teruggezette configuratiebestand komt als .restored naast het huidige.",
+      "restart": "Portwell daarna herstarten",
+      "restartDesc": "De systeemrestore wordt actief zodra Portwell opnieuw start.",
+      "where": {
+        "folder": "In een aparte map",
+        "original": "Naar de oorspronkelijke plek"
+      },
+      "whereDesc": {
+        "folder": "Veilig: er wordt niets overschreven, je vergelijkt en verplaatst zelf.",
+        "original": "Zet bestanden terug waar ze stonden."
+      },
+      "folder": "Map",
+      "prefix": "Alleen deze map",
+      "prefixHint": "Optioneel. Zet alleen de bestanden onder dit pad terug.",
+      "overwrite": "Bestaande bestanden overschrijven",
+      "overwriteDesc": "Staat dit uit, dan worden bestaande bestanden overgeslagen.",
+      "start": "Terugzetten starten"
+    },
+    "history": {
+      "title": "Geschiedenis",
+      "desc": "Backup- en restoreruns.",
+      "empty": "Er is nog niets gedraaid",
+      "log": "Log"
+    }
   }
 }

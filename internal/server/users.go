@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	pmail "github.com/rhisijmuiden/portwell/internal/mail"
 	"net/http"
 	"regexp"
 	"slices"
@@ -556,22 +557,38 @@ func (s *Server) handleSetUserPassword(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-// handleCreateInvite returns a one-time link to set a password (mailing
-// it follows in phase 4).
+// handleCreateInvite creates a one-time link to set a password and, when
+// asked, mails it to the user (the password itself is never mailed).
 func (s *Server) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
 	u, err := s.store.GetUser(r.Context(), r.PathValue("id"))
 	if err != nil {
 		storeError(w, err)
 		return
 	}
-	if u.Source != "local" {
-		writeJSON(w, http.StatusOK, map[string]any{"url": s.baseURL(r) + "/", "kind": "entra", "expiresAt": nil})
-		return
-	}
 	var body struct {
-		Hours int `json:"hours"`
+		Hours   int    `json:"hours"`
+		Send    bool   `json:"send"`
+		Lang    string `json:"lang"`
+		Message string `json:"message"`
+		Purpose string `json:"purpose"` // invite | reset
 	}
 	_ = decodeOptionalJSON(r, &body)
+	reply := func(res map[string]any, tpl, url string, exp time.Time) {
+		if body.Send {
+			if err := s.sendInvite(r, u, tpl, url, exp, body.Lang, body.Message); err != nil {
+				res["sent"], res["mailError"] = false, err.Error()
+			} else {
+				res["sent"] = true
+				s.auditWeb(r, nil, "invite_mailed", true, u.Username+" <"+u.Email+">")
+			}
+		}
+		writeJSON(w, http.StatusOK, res)
+	}
+	if u.Source != "local" {
+		url := s.baseURL(r) + "/"
+		reply(map[string]any{"url": url, "kind": "entra", "expiresAt": nil}, pmail.TplInviteEntra, url, time.Time{})
+		return
+	}
 	if body.Hours <= 0 || body.Hours > 24*14 {
 		body.Hours = 72
 	}
@@ -582,7 +599,12 @@ func (s *Server) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.auditWeb(r, nil, "invite_created", true, u.Username)
-	writeJSON(w, http.StatusOK, map[string]any{"url": s.baseURL(r) + "/invite/" + token, "kind": "password", "expiresAt": exp.UTC()})
+	url := s.baseURL(r) + "/invite/" + token
+	tpl := pmail.TplInvite
+	if body.Purpose == "reset" {
+		tpl = pmail.TplPasswordLink
+	}
+	reply(map[string]any{"url": url, "kind": "password", "expiresAt": exp.UTC()}, tpl, url, exp)
 }
 
 func (s *Server) handleInviteInfo(w http.ResponseWriter, r *http.Request) {
