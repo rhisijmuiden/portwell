@@ -23,6 +23,9 @@ import { Shares } from './pages/Shares'
 import { SignIn } from './pages/SignIn'
 import { Storage } from './pages/Storage'
 import { Users } from './pages/Users'
+import { Protection } from './protection/Protection'
+import { Quotas } from './protection/Quotas'
+import { Trash } from './protection/Trash'
 
 function adminRouter() {
   return createBrowserRouter([
@@ -46,6 +49,9 @@ function adminRouter() {
         { path: 'info', element: <InfoPage /> },
         { path: 'mail', element: <Mail /> },
         { path: 'backups', element: <Backups /> },
+        { path: 'trash', element: <Trash /> },
+        { path: 'quotas', element: <Quotas /> },
+        { path: 'protection', element: <Protection /> },
         { path: '*', element: <Dashboard /> },
       ],
     },
@@ -61,6 +67,7 @@ function userRouter() {
         { index: true, element: <Navigate to="/files" replace /> },
         { path: 'files', element: <Files /> },
         { path: 'links', element: <Links /> },
+        { path: 'trash', element: <Trash /> },
         { path: 'account', element: <Account /> },
         { path: 'info', element: <InfoPage /> },
         { path: '*', element: <Navigate to="/files" replace /> },
