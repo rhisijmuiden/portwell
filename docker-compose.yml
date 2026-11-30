@@ -17,5 +17,14 @@ services:
     # FTP passive mode tells clients an IP address: set "Passive IP address"
     # under Protocols to the host's public or LAN IPv4 address.
 
+  # Optional virus scanning: uncomment, then under File protection turn on
+  # "Scan uploads" with the address tcp://clamav:3310.
+  # clamav:
+  #   image: clamav/clamav:stable
+  #   restart: unless-stopped
+  #   volumes:
+  #     - clamav-db:/var/lib/clamav
+
 volumes:
   portwell-data:
+  # clamav-db:

@@ -218,9 +218,9 @@ export function ShareDialog({ entry, onClose }: { entry: FileEntry | null; onClo
           </div>
           <div>
             <h3 className="mb-3 text-[13px] font-semibold tracking-wide text-muted uppercase">{t('share.existing')}</h3>
-            {links.data?.length === 0 && <p className="rounded-md border border-dashed border-border px-4 py-8 text-center text-[13px] text-muted">{t('share.none')}</p>}
+            {links.data?.filter((l) => l.kind !== 'request').length === 0 && <p className="rounded-md border border-dashed border-border px-4 py-8 text-center text-[13px] text-muted">{t('share.none')}</p>}
             <ul className="space-y-3">
-              {links.data?.map((l) => <LinkRow key={l.id} link={l} lang={i18n.language} onDelete={() => del.mutate(l.id)} fresh={create.data?.id === l.id} />)}
+              {links.data?.filter((l) => l.kind !== 'request').map((l) => <LinkRow key={l.id} link={l} lang={i18n.language} onDelete={() => del.mutate(l.id)} fresh={create.data?.id === l.id} />)}
             </ul>
           </div>
         </div>

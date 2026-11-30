@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import en from './locales/en.json'
 import nl from './locales/nl.json'
+import protectionEn from './locales/protection.en.json'
+import protectionNl from './locales/protection.nl.json'
 
 function keys(obj: unknown, prefix = ''): string[] {
   if (Array.isArray(obj)) return [`${prefix}[${obj.length}]`]
@@ -13,5 +15,11 @@ function keys(obj: unknown, prefix = ''): string[] {
 describe('translations', () => {
   it('Dutch has exactly the same keys as English', () => {
     expect(keys(nl).sort()).toEqual(keys(en).sort())
+    expect(keys(protectionNl).sort()).toEqual(keys(protectionEn).sort())
+  })
+
+  it('feature files do not override existing keys', () => {
+    const base = new Set(keys(en))
+    expect(keys(protectionEn).filter((k) => base.has(k))).toEqual([])
   })
 })

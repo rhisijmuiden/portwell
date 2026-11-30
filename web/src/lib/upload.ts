@@ -13,6 +13,7 @@ export interface UploadItem {
   loaded: number
   status: UploadStatus
   error?: string
+  code?: string // API error code, e.g. quota_exceeded or infected
   savedAs?: string
 }
 
@@ -67,7 +68,9 @@ function start(j: Job) {
     } else {
       j.status = 'error'
       try {
-        j.error = JSON.parse(xhr.responseText).message
+        const body = JSON.parse(xhr.responseText)
+        j.error = body.message
+        j.code = body.error
       } catch {
         j.error = xhr.statusText || `HTTP ${xhr.status}`
       }

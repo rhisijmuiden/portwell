@@ -25,13 +25,14 @@ const linkSettingsKey = "links.settings"
 type LinkSettings struct {
 	Enabled         bool `json:"enabled"`
 	AllowUpload     bool `json:"allowUpload"`     // file-drop links on folders
+	AllowRequests   bool `json:"allowRequests"`   // upload request links
 	RequirePassword bool `json:"requirePassword"` // every new link needs a password
 	MaxDays         int  `json:"maxDays"`         // 0 = links may never expire
 	DefaultDays     int  `json:"defaultDays"`     // pre-filled expiry in the UI
 }
 
 func defaultLinkSettings() LinkSettings {
-	return LinkSettings{Enabled: true, AllowUpload: true, MaxDays: 0, DefaultDays: 7}
+	return LinkSettings{Enabled: true, AllowUpload: true, AllowRequests: true, MaxDays: 0, DefaultDays: 7}
 }
 
 func (s *Server) linkSettings(ctx context.Context) LinkSettings {
@@ -126,6 +127,14 @@ type linkInput struct {
 	ExpiresAt    *time.Time `json:"expiresAt"`
 	MaxDownloads int        `json:"maxDownloads"`
 	AllowUpload  bool       `json:"allowUpload"`
+
+	// Upload requests.
+	Kind        string `json:"kind"`
+	Title       string `json:"title"`
+	Message     string `json:"message"`
+	Notify      bool   `json:"notify"`
+	RequireName bool   `json:"requireName"`
+	MaxUploads  int    `json:"maxUploads"`
 }
 
 // apply validates in against the policy and writes it to l.
@@ -142,7 +151,20 @@ func (in *linkInput) apply(set LinkSettings, l *store.Link) error {
 			return errors.New("Links must expire within the maximum number of days the administrator set.")
 		}
 	}
-	if in.AllowUpload && (!set.AllowUpload || !l.IsDir) {
+	if l.IsRequest() {
+		if !set.AllowRequests || !l.IsDir {
+			return errors.New("Upload requests are only possible on folders, when the administrator allows them.")
+		}
+		if in.MaxUploads < 0 {
+			return errors.New("The upload limit cannot be negative.")
+		}
+		in.Title, in.Message = strings.TrimSpace(in.Title), strings.TrimSpace(in.Message)
+		if len(in.Title) > 200 || len(in.Message) > 4000 {
+			return errors.New("The title or message is too long.")
+		}
+		l.Title, l.Message, l.Notify, l.RequireName, l.MaxUploads = in.Title, in.Message, in.Notify, in.RequireName, in.MaxUploads
+		in.AllowUpload, in.MaxDownloads = true, 0
+	} else if in.AllowUpload && (!set.AllowUpload || !l.IsDir) {
 		return errors.New("Uploads are only possible on folder links, when the administrator allows them.")
 	}
 	if in.Password != nil {
@@ -195,12 +217,17 @@ func (s *Server) handleCreateLink(w http.ResponseWriter, r *http.Request) {
 		fileError(w, err)
 		return
 	}
-	if !view.PermAt(p).Has(vfs.PermRead) {
+	kind := store.LinkShare
+	need := vfs.PermRead
+	if in.Kind == store.LinkRequest {
+		kind, need = store.LinkRequest, vfs.PermWrite
+	}
+	if !view.PermAt(p).Has(need) {
 		fileError(w, fs.ErrPermission)
 		return
 	}
 	token := randomHex(16)
-	l := &store.Link{TokenHash: hashToken(token), TokenSealed: s.box.Seal(token), UserID: u.ID, Username: u.Username, Path: p, IsDir: fi.IsDir()}
+	l := &store.Link{TokenHash: hashToken(token), TokenSealed: s.box.Seal(token), UserID: u.ID, Username: u.Username, Path: p, IsDir: fi.IsDir(), Kind: kind}
 	if err := in.apply(set, l); err != nil {
 		badRequest(w, err.Error())
 		return
@@ -209,7 +236,7 @@ func (s *Server) handleCreateLink(w http.ResponseWriter, r *http.Request) {
 		storeError(w, err)
 		return
 	}
-	s.auditWeb(r, u, "link_created", true, p)
+	s.auditWeb(r, u, map[bool]string{true: "upload_request_created", false: "link_created"}[l.IsRequest()], true, p)
 	writeJSON(w, http.StatusCreated, s.viewLink(r, l))
 }
 
@@ -317,7 +344,11 @@ func (s *Server) openLink(w http.ResponseWriter, r *http.Request, needUnlock boo
 		}
 		s.audit.Add(ev)
 	}})
-	if _, err := view.Stat(l.Path); err != nil || !view.PermAt(l.Path).Has(vfs.PermRead) {
+	need := vfs.PermRead
+	if l.IsRequest() {
+		need = vfs.PermWrite
+	}
+	if _, err := view.Stat(l.Path); err != nil || !view.PermAt(l.Path).Has(need) {
 		gone()
 		return nil
 	}
@@ -359,6 +390,14 @@ func (s *Server) handlePublicLink(w http.ResponseWriter, r *http.Request) {
 		"hasPassword": o.link.HasPassword(), "unlocked": !o.link.HasPassword() || s.linkUnlocked(r, o.link),
 		"allowUpload": o.link.AllowUpload && o.view.PermAt(o.link.Path).Has(vfs.PermWrite),
 		"expiresAt":   o.link.ExpiresAt,
+		"kind":        o.link.Kind,
+	}
+	if o.link.IsRequest() {
+		out["title"], out["message"], out["requireName"] = o.link.Title, o.link.Message, o.link.RequireName
+		out["allowUpload"] = s.linkSettings(r.Context()).AllowRequests
+		if o.link.MaxUploads > 0 {
+			out["uploadsLeft"] = o.link.MaxUploads - o.link.Uploads
+		}
 	}
 	if fi != nil && !fi.IsDir() {
 		out["size"], out["modTime"] = fi.Size(), fi.ModTime().UTC()
@@ -402,8 +441,8 @@ func (s *Server) handlePublicList(w http.ResponseWriter, r *http.Request) {
 	if o == nil {
 		return
 	}
-	if !o.link.IsDir {
-		badRequest(w, "This link is a single file.")
+	if !o.link.IsDir || o.link.IsRequest() {
+		badRequest(w, "This link cannot be listed.")
 		return
 	}
 	sub := vfs.Clean(r.URL.Query().Get("path"))
@@ -430,6 +469,10 @@ func (s *Server) handlePublicDownload(w http.ResponseWriter, r *http.Request) {
 	if o == nil {
 		return
 	}
+	if o.link.IsRequest() {
+		writeError(w, http.StatusForbidden, "forbidden", "Files cannot be downloaded through an upload request.")
+		return
+	}
 	inline := r.URL.Query().Get("inline") == "1"
 	p := o.resolve(r.URL.Query().Get("path"))
 	if serveFile(w, r, o.view, p, inline) && !inline && r.Header.Get("Range") == "" {
@@ -440,6 +483,10 @@ func (s *Server) handlePublicDownload(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handlePublicZip(w http.ResponseWriter, r *http.Request) {
 	o := s.openLink(w, r, true)
 	if o == nil {
+		return
+	}
+	if o.link.IsRequest() {
+		writeError(w, http.StatusForbidden, "forbidden", "Files cannot be downloaded through an upload request.")
 		return
 	}
 	p := o.resolve(r.URL.Query().Get("path"))
@@ -458,8 +505,23 @@ func (s *Server) handlePublicUpload(w http.ResponseWriter, r *http.Request) {
 	if o == nil {
 		return
 	}
-	if !o.link.AllowUpload || !o.link.IsDir || !s.linkSettings(r.Context()).AllowUpload {
+	set := s.linkSettings(r.Context())
+	allowed := o.link.AllowUpload && set.AllowUpload
+	if o.link.IsRequest() {
+		allowed = set.AllowRequests
+	}
+	if !allowed || !o.link.IsDir {
 		writeError(w, http.StatusForbidden, "forbidden", "Uploads are not allowed on this link.")
+		return
+	}
+	from := strings.TrimSpace(r.URL.Query().Get("from"))
+	email := strings.TrimSpace(r.URL.Query().Get("email"))
+	if len(from) > 120 || len(email) > 200 {
+		badRequest(w, "The name or e-mail address is too long.")
+		return
+	}
+	if o.link.IsRequest() && o.link.RequireName && from == "" {
+		badRequest(w, "Enter your name before uploading.")
 		return
 	}
 	rel := vfs.Clean(r.URL.Query().Get("path"))
@@ -476,6 +538,12 @@ func (s *Server) handlePublicUpload(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fileError(w, err)
 		return
+	}
+	if o.link.IsRequest() {
+		_ = s.store.CountLinkUpload(r.Context(), o.link.ID)
+		if o.link.Notify {
+			s.uploads.add(o.link, o.owner, path.Base(p), n, from, email)
+		}
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"name": path.Base(p), "size": n})
 }
