@@ -270,7 +270,8 @@
       "noGroups": "There are no groups yet.",
       "entraGroupsHint": "Groups linked to Entra ID get their members from Microsoft 365.",
       "access": "Effective access",
-      "noAccess": "This user has no access to any share."
+      "noAccess": "This user has no access to any share.",
+      "accessHint": "A permission set for this user on a share replaces what they get through groups. Personal folders use exactly the permissions set here."
     },
     "inviteEntraTitle": "Send access details",
     "invitePurpose": "Mail type",
@@ -284,7 +285,26 @@
     "noEmail": "This user has no e-mail address. Add one to send the invitation by mail, or copy the link.",
     "mailOff": "Set up the mail server to send invitations by e-mail. For now you can copy the link.",
     "inviteSent": "Mail sent to {{email}}.",
-    "inviteMailFailed": "The link was created, but the mail could not be sent: {{error}}"
+    "inviteMailFailed": "The link was created, but the mail could not be sent: {{error}}",
+    "via": {
+      "folder": "Personal folder",
+      "user": "Set for this user",
+      "group": "Via {{groups}}"
+    },
+    "folders": {
+      "title": "Personal folders",
+      "desc": "Give this user their own folder on a storage location, for example a file share, without creating a group.",
+      "add": "Add folder",
+      "empty": "No personal folders. Add one to give this user a folder of their own.",
+      "needBackend": "Connect storage first, then add folders from it.",
+      "defaultName": "Home",
+      "name": "Name",
+      "nameHint": "The folder name the user sees.",
+      "path": "Folder on the storage",
+      "pathHint": "The folder is created when you save if it does not exist yet.",
+      "permissions": "Permissions",
+      "needRead": "At least Read is required."
+    }
   },
   "groups": {
     "title": "Groups",
@@ -449,7 +469,7 @@
     "useFolder": "Use this folder",
     "noFolders": "No subfolders.",
     "grants": "Access",
-    "grantsDesc": "Who can use this share, and what they may do.",
+    "grantsDesc": "Who can use this share, and what they may do. Permissions set for a user replace what that user gets through groups.",
     "addGrant": "Add user or group",
     "useDefault": "Group default",
     "field": {

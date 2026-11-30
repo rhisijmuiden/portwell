@@ -196,6 +196,7 @@ func (s *Store) DeleteUser(ctx context.Context, id string) error {
 	for _, q := range []string{
 		`DELETE FROM share_grants WHERE subject_type = 'user' AND subject_id = ?`,
 		`DELETE FROM sessions WHERE user_id = ?`,
+		`DELETE FROM user_folders WHERE user_id = ?`,
 	} {
 		if _, err := tx.ExecContext(ctx, s.q(q), id); err != nil {
 			return err

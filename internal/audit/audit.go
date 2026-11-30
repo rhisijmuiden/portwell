@@ -5,6 +5,7 @@ package audit
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/rhisijmuiden/portwell/internal/store"
@@ -16,6 +17,10 @@ type Log struct {
 	log  *slog.Logger
 	ch   chan store.AuditEvent
 	done chan struct{}
+	// mu guards closed, so Add never sends on the closed channel when a
+	// late connection finishes while the server shuts down.
+	mu     sync.RWMutex
+	closed bool
 	// Retention removes older events (0 keeps everything).
 	Retention time.Duration
 }
@@ -35,6 +40,11 @@ func (l *Log) Add(e store.AuditEvent) {
 	if e.At.IsZero() {
 		e.At = time.Now().UTC()
 	}
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	if l.closed {
+		return
+	}
 	select {
 	case l.ch <- e:
 	default:
@@ -42,9 +52,16 @@ func (l *Log) Add(e store.AuditEvent) {
 	}
 }
 
-// Close flushes pending events.
+// Close flushes pending events. Events added afterwards are dropped.
 func (l *Log) Close() {
+	l.mu.Lock()
+	if l.closed {
+		l.mu.Unlock()
+		return
+	}
+	l.closed = true
 	close(l.ch)
+	l.mu.Unlock()
 	<-l.done
 }
 

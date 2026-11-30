@@ -233,12 +233,14 @@ type shareAccess struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
 	Permissions []string `json:"permissions"`
+	Source      string   `json:"source"`           // folder | user | group
+	Groups      []string `json:"groups,omitempty"` // when Source is group
 }
 
 func toShareAccess(list []vfs.Access) []shareAccess {
 	out := []shareAccess{}
 	for _, a := range list {
-		out = append(out, shareAccess{ID: a.Share.ID, Name: a.Share.Name, Description: a.Share.Description, Permissions: a.Perm.Strings()})
+		out = append(out, shareAccess{ID: a.Share.ID, Name: a.Share.Name, Description: a.Share.Description, Permissions: a.Perm.Strings(), Source: a.Source, Groups: a.Groups})
 	}
 	return out
 }

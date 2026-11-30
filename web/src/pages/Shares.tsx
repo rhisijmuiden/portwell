@@ -221,7 +221,7 @@ function ShareModal({ share, onClose }: { share: Share | null; onClose: () => vo
   )
 }
 
-function FolderBrowser({ backendId, start, onPick }: { backendId: string; start: string; onPick: (p: string) => void }) {
+export function FolderBrowser({ backendId, start, onPick }: { backendId: string; start: string; onPick: (p: string) => void }) {
   const { t } = useTranslation()
   const [path, setPath] = useState(start || '/')
   const q = useQuery({ queryKey: ['browse', backendId, path], queryFn: () => api.browseBackend(backendId, path), retry: false })

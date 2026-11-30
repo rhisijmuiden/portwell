@@ -160,7 +160,28 @@ export interface SSHKey {
   lastUsedAt?: string
 }
 
-export interface ShareAccess { id: string; name: string; description: string; permissions: Perm[] }
+export interface ShareAccess {
+  id: string
+  name: string
+  description: string
+  permissions: Perm[]
+  /** folder: personal folder; user: set for this user on a share; group: via groups */
+  source: 'folder' | 'user' | 'group'
+  groups?: string[]
+}
+
+/** A folder on a storage backend assigned directly to one user. */
+export interface UserFolder {
+  id: string
+  name: string
+  backendId: string
+  backendName: string
+  backendType: BackendType | ''
+  path: string
+  permissions: Perm[]
+}
+
+export interface UserFolderInput { id?: string; name: string; backendId: string; path: string; permissions: Perm[] }
 
 export type BackendType = 'local' | 'smb' | 'nfs' | 'ftp'
 
@@ -448,6 +469,8 @@ export const api = {
   revokeUserAppPassword: (id: string, pid: string) => request<{ ok: boolean }>('DELETE', `/users/${enc(id)}/app-passwords/${enc(pid)}`),
   revokeUserSSHKey: (id: string, kid: string) => request<{ ok: boolean }>('DELETE', `/users/${enc(id)}/ssh-keys/${enc(kid)}`),
   userAccess: (id: string) => request<ShareAccess[]>('GET', `/users/${enc(id)}/access`),
+  userFolders: (id: string) => request<UserFolder[]>('GET', `/users/${enc(id)}/folders`),
+  setUserFolders: (id: string, folders: UserFolderInput[]) => request<UserFolder[]>('PUT', `/users/${enc(id)}/folders`, folders),
 
   groups: () => request<Group[]>('GET', '/groups'),
   group: (id: string) => request<Group>('GET', `/groups/${enc(id)}`),

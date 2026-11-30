@@ -148,15 +148,33 @@ func (m *Manager) Close() {
 	}
 }
 
-// Access is a share a user can reach, with the resulting permissions.
+// Access is a share or personal folder a user can reach, with the
+// resulting permissions and where they come from.
 type Access struct {
 	Share *store.Share
 	Perm  Perm
+	// Source is "folder" (a personal folder of the user), "user" (a
+	// permission set for the user on a share) or "group" (via groups).
+	Source string
+	// Groups names the groups the permissions come from (Source "group").
+	Groups []string
+	// Personal is true when the folder belongs to this user only.
+	Personal bool
 }
 
-// UserAccess computes which shares a user may use. Grants to the user and
-// to each of their groups are combined; a group grant without explicit
-// permissions uses the group's default permissions.
+// FolderSharePrefix marks the share id of a personal folder in a view.
+const FolderSharePrefix = "folder:"
+
+// UserAccess computes which shares and personal folders a user may use.
+//
+// Precedence, from most to least specific:
+//  1. Personal folders assigned to the user use exactly the permissions
+//     set on the folder.
+//  2. On a share, a permission set for the user directly replaces what
+//     the user would get through groups (so an admin can both widen and
+//     narrow the access of one person).
+//  3. Otherwise the grants of all the user's groups are combined; a group
+//     grant without explicit permissions uses the group's defaults.
 func (m *Manager) UserAccess(ctx context.Context, u *store.User) ([]Access, error) {
 	groups, err := m.st.UserGroups(ctx, u.ID)
 	if err != nil {
@@ -170,20 +188,26 @@ func (m *Manager) UserAccess(ctx context.Context, u *store.User) ([]Access, erro
 	if err != nil {
 		return nil, err
 	}
-	perms := map[string]Perm{}
+	direct := map[string]Perm{}
+	viaGroup := map[string]Perm{}
+	groupNames := map[string][]string{}
 	for _, g := range grants {
 		switch {
 		case g.SubjectType == "user" && g.SubjectID == u.ID:
 			if g.Perms != nil {
-				perms[g.ShareID] |= ParsePerm(*g.Perms)
+				direct[g.ShareID] = ParsePerm(*g.Perms)
 			} else {
-				perms[g.ShareID] |= PermRead
+				direct[g.ShareID] = PermRead
 			}
 		case g.SubjectType == "group" && inGroup[g.SubjectID] != nil:
+			grp := inGroup[g.SubjectID]
+			p := ParsePerm(grp.DefaultPerms)
 			if g.Perms != nil {
-				perms[g.ShareID] |= ParsePerm(*g.Perms)
-			} else {
-				perms[g.ShareID] |= ParsePerm(inGroup[g.SubjectID].DefaultPerms)
+				p = ParsePerm(*g.Perms)
+			}
+			if p != 0 {
+				viaGroup[g.ShareID] |= p
+				groupNames[g.ShareID] = append(groupNames[g.ShareID], grp.Name)
 			}
 		}
 	}
@@ -192,13 +216,59 @@ func (m *Manager) UserAccess(ctx context.Context, u *store.User) ([]Access, erro
 		return nil, err
 	}
 	var out []Access
+	taken := map[string]bool{}
 	for _, sh := range shares {
-		if p := perms[sh.ID]; p != 0 && sh.Enabled {
-			out = append(out, Access{Share: sh, Perm: p})
+		if !sh.Enabled {
+			continue
 		}
+		a := Access{Share: sh}
+		if p, ok := direct[sh.ID]; ok {
+			a.Perm, a.Source = p, "user"
+		} else if p := viaGroup[sh.ID]; p != 0 {
+			a.Perm, a.Source, a.Groups = p, "group", groupNames[sh.ID]
+			sort.Strings(a.Groups)
+		}
+		if a.Perm != 0 {
+			_, a.Personal = ExpandSharePath(sh.Path, u)
+			out = append(out, a)
+			taken[strings.ToLower(sh.Name)] = true
+		}
+	}
+	folders, err := m.st.UserFolders(ctx, u.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range folders {
+		p := ParsePerm(f.Perms)
+		if p == 0 {
+			continue
+		}
+		name := f.Name
+		for i := 2; taken[strings.ToLower(name)]; i++ { // a share was given the same name later
+			name = fmt.Sprintf("%s (%d)", f.Name, i)
+		}
+		taken[strings.ToLower(name)] = true
+		sh := &store.Share{ID: FolderSharePrefix + f.ID, Name: name, BackendID: f.BackendID, Path: f.Path, Enabled: true, CreatedAt: f.CreatedAt, UpdatedAt: f.UpdatedAt}
+		out = append(out, Access{Share: sh, Perm: p, Source: "folder", Personal: true})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Share.Name < out[j].Share.Name })
 	return out, nil
+}
+
+// EnsureFolder creates path on a backend when it does not exist yet.
+func (m *Manager) EnsureFolder(ctx context.Context, backendID, path string) error {
+	b, err := m.Backend(ctx, backendID)
+	if err != nil {
+		return err
+	}
+	path = Clean(path)
+	if fi, err := b.Stat(path); err == nil {
+		if !fi.IsDir() {
+			return fmt.Errorf("%s exists but is not a folder", path)
+		}
+		return nil
+	}
+	return b.MkdirAll(path, 0o750)
 }
 
 // View builds the file system a user sees.
