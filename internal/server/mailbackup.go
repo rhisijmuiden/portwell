@@ -302,6 +302,7 @@ func (s *Server) handleSendLink(w http.ResponseWriter, r *http.Request) {
 	err = s.mail.Send(ctx, pmail.Message{To: to, Template: pmail.TplShareLink, Lang: body.Lang, Data: pmail.ShareData{
 		Sender: sender, ItemName: v.Name, IsDir: l.IsDir, URL: v.URL, ExpiresAt: l.ExpiresAt,
 		PasswordProtected: l.HasPassword(), AllowUpload: l.AllowUpload, Message: strings.TrimSpace(body.Message),
+		Request: l.IsRequest(), Title: l.Title,
 	}})
 	s.auditWeb(r, nil, "link_mailed", err == nil, l.Path+" to "+strings.Join(to, ", "))
 	if err != nil {

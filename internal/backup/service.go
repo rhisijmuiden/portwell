@@ -631,6 +631,9 @@ func excluded(patterns []string, name string) bool {
 	return false
 }
 
+// quarantinePath holds infected uploads (see internal/safety).
+var quarantinePath = path.Join(vfs.ReservedDir, "quarantine")
+
 func (s *Service) walkStorage(ctx context.Context, id string, b afero.Fs, exclude []string, m *Manifest, add addFunc, lg *runLog) error {
 	var walk func(dir string) error
 	walk = func(dir string) error {
@@ -647,8 +650,8 @@ func (s *Service) walkStorage(ctx context.Context, id string, b afero.Fs, exclud
 		}
 		for _, fi := range fis {
 			p := path.Join(dir, fi.Name())
-			if excluded(exclude, fi.Name()) {
-				continue
+			if excluded(exclude, fi.Name()) || p == quarantinePath {
+				continue // infected uploads never go into a backup
 			}
 			if fi.IsDir() {
 				m.Entries = append(m.Entries, ManifestEntry{Source: id, Path: p, Dir: true, MTime: fi.ModTime().Unix()})

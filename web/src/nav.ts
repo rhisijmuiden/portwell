@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
-  Activity, CircleUser, ShieldCheck, DatabaseBackup, FolderOpen, FolderTree, Link2, HardDrive, Info, KeyRound, LayoutDashboard, Mail, Network, ScrollText, Settings, Users, UsersRound,
+  Activity, CircleUser, DatabaseBackup, FolderOpen, FolderTree, Gauge, Link2, HardDrive, Info, KeyRound, LayoutDashboard, LockKeyhole, Mail, Network, ScrollText, Settings, ShieldCheck, Trash2, Users, UsersRound,
 } from 'lucide-react'
 
 export interface NavItem {
@@ -29,7 +29,7 @@ export const navigation: NavGroup[] = [
       { key: 'users', path: '/users', icon: Users },
       { key: 'groups', path: '/groups', icon: UsersRound },
       { key: 'signIn', path: '/sign-in', icon: KeyRound },
-      { key: 'security', path: '/security', icon: ShieldCheck },
+      { key: 'security', path: '/security', icon: LockKeyhole },
     ],
   },
   {
@@ -39,6 +39,9 @@ export const navigation: NavGroup[] = [
       { key: 'storage', path: '/storage', icon: HardDrive },
       { key: 'shares', path: '/shares', icon: FolderTree },
       { key: 'links', path: '/links', icon: Link2 },
+      { key: 'trash', path: '/trash', icon: Trash2 },
+      { key: 'quotas', path: '/quotas', icon: Gauge },
+      { key: 'protection', path: '/protection', icon: ShieldCheck },
     ],
   },
   { key: 'services', items: [{ key: 'protocols', path: '/protocols', icon: Network }] },
@@ -62,6 +65,7 @@ export const userNavigation: NavGroup[] = [
     items: [
       { key: 'files', path: '/files', icon: FolderOpen },
       { key: 'myLinks', path: '/links', icon: Link2 },
+      { key: 'trash', path: '/trash', icon: Trash2 },
     ],
   },
   { key: 'personal', items: [{ key: 'account', path: '/account', icon: CircleUser }] },

@@ -82,6 +82,9 @@ func (s *Server) webView(w http.ResponseWriter, r *http.Request) (*vfs.UserFs, *
 }
 
 func fileError(w http.ResponseWriter, err error) {
+	if fileSafetyError(w, err) {
+		return
+	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		writeError(w, http.StatusNotFound, "not_found", "File or folder not found.")
@@ -215,7 +218,7 @@ func (s *Server) writeUpload(view *vfs.UserFs, p string, overwrite bool, body io
 		err = cerr
 	}
 	if err != nil {
-		_ = view.Remove(p)
+		_ = view.Discard(p) // a failed upload never goes to the recycle bin
 	}
 	return n, err
 }

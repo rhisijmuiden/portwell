@@ -115,7 +115,8 @@ packaging/        Windows installer (Inno Setup), Linux deb/rpm + install.sh
 See [docs/architecture.md](docs/architecture.md),
 [docs/configuration.md](docs/configuration.md),
 [docs/web-file-manager.md](docs/web-file-manager.md),
-[docs/mail.md](docs/mail.md) and [docs/backups.md](docs/backups.md).
+[docs/mail.md](docs/mail.md), [docs/backups.md](docs/backups.md) and
+[docs/file-protection.md](docs/file-protection.md).
 
 ## Roadmap
 

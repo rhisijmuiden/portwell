@@ -23,6 +23,7 @@ import (
 	"github.com/rhisijmuiden/portwell/internal/auth"
 	"github.com/rhisijmuiden/portwell/internal/bandwidth"
 	"github.com/rhisijmuiden/portwell/internal/presence"
+	"github.com/rhisijmuiden/portwell/internal/safety"
 	"github.com/rhisijmuiden/portwell/internal/secret"
 	"github.com/rhisijmuiden/portwell/internal/security"
 	"github.com/rhisijmuiden/portwell/internal/store"
@@ -36,6 +37,7 @@ type env struct {
 	user     *store.User
 	appPw    string
 	dataRoot string
+	prot     *safety.Service
 }
 
 func setupEnv(t *testing.T) *env {
@@ -55,6 +57,8 @@ func setupEnv(t *testing.T) *env {
 	t.Cleanup(reg.Close)
 	act := audit.New(st, log)
 	t.Cleanup(act.Close)
+	prot := safety.New(ctx, safety.Options{Store: st, VFS: vm, Audit: act, Log: log})
+	vm.SetGuard(prot)
 
 	root := filepath.Join(dir, "files")
 	b := &store.Backend{Name: "disk", Type: vfs.TypeLocal, Enabled: true, Config: vm.EncodeConfig(vfs.BackendConfig{Path: root})}
@@ -99,7 +103,7 @@ func setupEnv(t *testing.T) *env {
 			t.Fatalf("%s did not start: %s", s.Name, s.Error)
 		}
 	}
-	return &env{mgr: m, deps: d, st: st, user: u, appPw: plain, dataRoot: root}
+	return &env{mgr: m, deps: d, st: st, user: u, appPw: plain, dataRoot: root, prot: prot}
 }
 
 func must(t *testing.T, err error) {

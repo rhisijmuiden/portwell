@@ -406,11 +406,30 @@ export interface ShareLink {
   expired: boolean
   token?: string
   url?: string
+  kind: 'share' | 'request'
+  title: string
+  message: string
+  notify: boolean
+  requireName: boolean
+  uploads: number
+  maxUploads: number
 }
 
-export interface LinkInput { path: string; password?: string | null; expiresAt: string | null; maxDownloads: number; allowUpload: boolean }
+export interface LinkInput {
+  path: string
+  password?: string | null
+  expiresAt: string | null
+  maxDownloads: number
+  allowUpload: boolean
+  kind?: 'share' | 'request'
+  title?: string
+  message?: string
+  notify?: boolean
+  requireName?: boolean
+  maxUploads?: number
+}
 
-export interface LinkSettings { enabled: boolean; allowUpload: boolean; requirePassword: boolean; maxDays: number; defaultDays: number }
+export interface LinkSettings { enabled: boolean; allowUpload: boolean; allowRequests: boolean; requirePassword: boolean; maxDays: number; defaultDays: number }
 
 export interface PublicLink {
   name: string
@@ -422,6 +441,11 @@ export interface PublicLink {
   expiresAt?: string
   size?: number
   modTime?: string
+  kind?: 'share' | 'request'
+  title?: string
+  message?: string
+  requireName?: boolean
+  uploadsLeft?: number
 }
 
 /** URL helpers for things the browser fetches directly (downloads, previews). */
@@ -545,7 +569,7 @@ export const api = {
 
 export type MailSecurity = 'starttls' | 'tls' | 'none'
 export type MailAuth = 'auto' | 'none' | 'plain' | 'login' | 'cram-md5' | 'scram-sha-256' | 'xoauth2'
-export type MailTemplate = 'invite' | 'invite_entra' | 'password_reset' | 'share_link' | 'backup_report' | 'test'
+export type MailTemplate = 'invite' | 'invite_entra' | 'password_reset' | 'share_link' | 'uploads_received' | 'quota_warning' | 'virus_found' | 'backup_report' | 'test'
 
 export interface Branding {
   orgName: string

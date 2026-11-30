@@ -18,6 +18,7 @@ import (
 	"github.com/rhisijmuiden/portwell/internal/config"
 	"github.com/rhisijmuiden/portwell/internal/entra"
 	"github.com/rhisijmuiden/portwell/internal/presence"
+	"github.com/rhisijmuiden/portwell/internal/safety"
 	"github.com/rhisijmuiden/portwell/internal/secret"
 	"github.com/rhisijmuiden/portwell/internal/store"
 	"github.com/rhisijmuiden/portwell/internal/updater"
@@ -63,9 +64,11 @@ func newTestServer(t *testing.T, cfg config.Config, st *store.Store, ui fstest.M
 	authn := &auth.Authenticator{Store: st, Limiter: auth.NewLimiter(), Log: log}
 	ms := mail.New(st, box, log)
 	bs := backup.New(backup.Options{Store: st, Box: box, VFS: mgr, Mail: ms, Log: log, DataDir: cfg.DataDir, DBDriver: "sqlite"})
+	prot := safety.New(context.Background(), safety.Options{Store: st, VFS: mgr, Audit: act, Mail: ms, Log: log})
+	mgr.SetGuard(prot)
 	return New(Options{
 		Config: cfg, Store: st, Updates: &updater.Manager{Source: noReleases{}, InstallMode: updater.ModeManual}, UI: ui, Log: log,
-		Box: box, VFS: mgr, Presence: reg, Audit: act, Auth: authn, Entra: entra.New(st, box, log), Mail: ms, Backup: bs,
+		Box: box, VFS: mgr, Presence: reg, Audit: act, Auth: authn, Entra: entra.New(st, box, log), Mail: ms, Backup: bs, Safety: prot,
 	})
 }
 

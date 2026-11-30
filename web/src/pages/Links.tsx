@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Folder, Link2, Lock, Search, Trash2, Upload } from 'lucide-react'
+import { Folder, Inbox, Link2, Lock, Search, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -82,12 +82,12 @@ export function Links({ admin }: { admin?: boolean }) {
 function Row({ l, admin, lang, onDelete }: { l: ShareLink; admin?: boolean; lang: string; onDelete: () => void }) {
   const { t } = useTranslation()
   const k = kindOf({ name: l.name, isDir: l.isDir })
-  const Icon = l.isDir ? Folder : kindIcon[k]
+  const Icon = l.kind === 'request' ? Inbox : l.isDir ? Folder : kindIcon[k]
   return (
     <tr className={l.expired ? 'opacity-60' : undefined}>
       <Td>
         <div className="flex min-w-0 items-center gap-3">
-          <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${kindTone[k]}`}><Icon className="size-4" /></span>
+          <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${l.kind === 'request' ? 'bg-primary-soft text-primary-soft-fg' : kindTone[k]}`}><Icon className="size-4" /></span>
           <div className="min-w-0">
             {admin ? (
               <div className="max-w-64 truncate font-medium" title={l.path}>{l.name}</div>
@@ -97,7 +97,7 @@ function Row({ l, admin, lang, onDelete }: { l: ShareLink; admin?: boolean; lang
             <div className="flex flex-wrap items-center gap-1 text-[12px] text-muted">
               <span className="max-w-56 truncate">{parentOf(l.path)}</span>
               {l.hasPassword && <Lock className="size-3" aria-label={t('share.protected')} />}
-              {l.allowUpload && <Upload className="size-3" aria-label={t('share.fileDrop')} />}
+              {l.kind === 'request' ? <Badge tone="primary">{t('request.badge')}</Badge> : l.allowUpload && <Upload className="size-3" aria-label={t('share.fileDrop')} />}
             </div>
           </div>
         </div>
@@ -110,7 +110,9 @@ function Row({ l, admin, lang, onDelete }: { l: ShareLink; admin?: boolean; lang
       <Td>{l.url && !l.expired ? <div className="w-64 xl:w-80"><CopyField value={l.url} /></div> : <Badge tone="danger">{t('share.expired')}</Badge>}</Td>
       <Td className="whitespace-nowrap text-muted">{l.expiresAt ? formatDate(l.expiresAt, lang) : t('share.noExpiry')}</Td>
       <Td className="whitespace-nowrap text-muted">
-        {l.maxDownloads ? t('share.downloadsOf', { n: l.downloads, max: l.maxDownloads }) : l.downloads}
+        {l.kind === 'request'
+          ? l.maxUploads ? t('request.uploadsOf', { n: l.uploads, max: l.maxUploads }) : t('request.uploads', { count: l.uploads })
+          : l.maxDownloads ? t('share.downloadsOf', { n: l.downloads, max: l.maxDownloads }) : l.downloads}
         {l.lastUsedAt && <div className="text-[11.5px]">{relativeTime(l.lastUsedAt, lang, t)}</div>}
       </Td>
       <Td>
