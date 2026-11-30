@@ -6,10 +6,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/rhisijmuiden/portwell/internal/backup"
+	"github.com/rhisijmuiden/portwell/internal/mail"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -113,7 +118,7 @@ func (p *Program) Stop(service.Service) error {
 	return nil
 }
 
-func newLogger(level string) *slog.Logger {
+func newLogger(level string, w io.Writer) *slog.Logger {
 	var l slog.Level
 	switch strings.ToLower(level) {
 	case "debug":
@@ -125,7 +130,7 @@ func newLogger(level string) *slog.Logger {
 	default:
 		l = slog.LevelInfo
 	}
-	return slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: l}))
+	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: l}))
 }
 
 func run(ctx context.Context, cfgPath string, underService bool, ready chan<- error) error {
@@ -133,9 +138,25 @@ func run(ctx context.Context, cfgPath string, underService bool, ready chan<- er
 	if err != nil {
 		return err
 	}
-	log := newLogger(cfg.Log.Level)
+	var out io.Writer = os.Stderr
+	if underService && runtime.GOOS == "windows" {
+		// A Windows service has no console: keep the log in the data folder.
+		if f, err := openLogFile(filepath.Join(cfg.DataDir, "logs")); err == nil {
+			defer f.Close()
+			out = f
+		}
+	}
+	log := newLogger(cfg.Log.Level, out)
 	slog.SetDefault(log)
 	log.Info("starting portwell", "version", version.Version, "commit", version.Commit, "config", cfgPath, "dataDir", cfg.DataDir)
+
+	dbPath := cfg.Database.DSN
+	if cfg.Database.Driver == "sqlite" && dbPath == "" {
+		dbPath = filepath.Join(cfg.DataDir, "portwell.db")
+	}
+	if err := backup.ApplyPendingRestore(cfg.DataDir, cfg.Path(), dbPath, cfg.Database.DSN, log); err != nil {
+		log.Error("activating the restore failed; the previous files are kept in the data folder", "err", err)
+	}
 
 	st, err := store.Open(ctx, cfg.Database.Driver, cfg.Database.DSN, cfg.DataDir)
 	if err != nil {
@@ -195,9 +216,17 @@ func run(ctx context.Context, cfgPath string, underService bool, ready chan<- er
 	deps := &protocols.Deps{Auth: authn, VFS: vfsMgr, Presence: reg, Audit: activity, Store: st, Log: log, DataDir: cfg.DataDir, TrustedProxies: trusted}
 	var srv *server.Server
 	protoMgr = protocols.NewManager(deps, func(r *http.Request) string { return srv.ClientIP(r) })
+	mailSvc := mail.New(st, box, log)
+	mailSvc.BaseURL = func() string { return srv.BaseURL() }
+	backupSvc := backup.New(backup.Options{
+		Store: st, Box: box, VFS: vfsMgr, Mail: mailSvc, Log: log, DataDir: cfg.DataDir, ConfigPath: cfg.Path(),
+		DBDriver: cfg.Database.Driver, DSN: cfg.Database.DSN, BaseURL: func() string { return srv.BaseURL() }, Restart: restart,
+	})
+	go backupSvc.Run(ctx)
 	srv = server.New(server.Options{
 		Config: cfg, Store: st, Updates: upd, UI: webui.FS(), Log: log, Box: box, VFS: vfsMgr,
 		Presence: reg, Audit: activity, Auth: authn, Entra: entraSvc, Protocols: protoMgr, Docker: docker,
+		Mail: mailSvc, Backup: backupSvc,
 	})
 	protoSet, err := protocols.Load(ctx, st, docker)
 	if err != nil {
@@ -255,4 +284,16 @@ func ResetToken(cfgPath string) error {
 	}
 	fmt.Printf("New admin token: %s\n(saved to %s)\n", token, path)
 	return nil
+}
+
+// openLogFile opens logs/portwell.log, keeping one previous file of up to 20 MB.
+func openLogFile(dir string) (*os.File, error) {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return nil, err
+	}
+	p := filepath.Join(dir, "portwell.log")
+	if fi, err := os.Stat(p); err == nil && fi.Size() > 20<<20 {
+		_ = os.Rename(p, p+".1")
+	}
+	return os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o640)
 }

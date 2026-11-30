@@ -28,7 +28,7 @@ type scpOpts struct {
 
 func parseSCP(cmd string) (scpOpts, error) {
 	var o scpOpts
-	fields := strings.Fields(cmd)
+	fields := shellWords(cmd)
 	for i := 1; i < len(fields); i++ {
 		a := fields[i]
 		if a == "--" {
@@ -55,7 +55,7 @@ func parseSCP(cmd string) (scpOpts, error) {
 			}
 			continue
 		}
-		o.paths = append(o.paths, unquote(a))
+		o.paths = append(o.paths, a)
 	}
 	if o.sink == o.source || len(o.paths) == 0 {
 		return o, errors.New("invalid scp command")
@@ -63,11 +63,53 @@ func parseSCP(cmd string) (scpOpts, error) {
 	return o, nil
 }
 
-func unquote(s string) string {
-	if len(s) >= 2 && (s[0] == '\'' || s[0] == '"') && s[len(s)-1] == s[0] {
-		return s[1 : len(s)-1]
+// shellWords splits a command line the way a POSIX shell does for plain
+// words, single quotes, double quotes and backslash escapes, so quoted
+// paths (with spaces) from scp clients and backup tools arrive intact.
+func shellWords(s string) []string {
+	var out []string
+	var cur strings.Builder
+	inWord := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c == '\'':
+			inWord = true
+			j := strings.IndexByte(s[i+1:], '\'')
+			if j < 0 {
+				cur.WriteString(s[i+1:])
+				i = len(s)
+				continue
+			}
+			cur.WriteString(s[i+1 : i+1+j])
+			i += j + 1
+		case c == '"':
+			inWord = true
+			for i++; i < len(s) && s[i] != '"'; i++ {
+				if s[i] == '\\' && i+1 < len(s) && strings.IndexByte("\"\\$`", s[i+1]) >= 0 {
+					i++
+				}
+				cur.WriteByte(s[i])
+			}
+		case c == '\\' && i+1 < len(s):
+			inWord = true
+			i++
+			cur.WriteByte(s[i])
+		case c == ' ' || c == '\t' || c == '\n':
+			if inWord {
+				out = append(out, cur.String())
+				cur.Reset()
+				inWord = false
+			}
+		default:
+			inWord = true
+			cur.WriteByte(c)
+		}
 	}
-	return s
+	if inWord {
+		out = append(out, cur.String())
+	}
+	return out
 }
 
 type scpConn struct {

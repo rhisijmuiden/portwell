@@ -182,6 +182,7 @@ func (s *Server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 			writeError(w, http.StatusForbidden, "forbidden", "Administrator rights are required.")
 			return
 		}
+		s.lastBase.Store(s.baseURL(r))
 		next(w, r)
 	})
 }

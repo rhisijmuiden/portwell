@@ -91,3 +91,26 @@ export function PageHeader({ title, description, actions }: { title: ReactNode; 
 export function Mono({ children, className }: { children: ReactNode; className?: string }) {
   return <span className={clsx('font-mono text-[12.5px]', className)}>{children}</span>
 }
+
+/** Segmented tabs used at the top of a page. */
+export function Tabs<K extends string>({ value, onChange, items }: { value: K; onChange: (k: K) => void; items: { key: K; label: ReactNode; icon?: ReactNode }[] }) {
+  return (
+    <div role="tablist" className="mb-6 inline-flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-border bg-surface p-1 shadow-sm">
+      {items.map((i) => (
+        <button
+          key={i.key}
+          role="tab"
+          aria-selected={value === i.key}
+          onClick={() => onChange(i.key)}
+          className={clsx(
+            'inline-flex h-8 items-center gap-2 rounded-md px-3 text-[13px] font-medium whitespace-nowrap transition-colors',
+            value === i.key ? 'bg-primary-soft text-primary-soft-fg' : 'text-muted hover:bg-surface-2 hover:text-fg',
+          )}
+        >
+          {i.icon}
+          {i.label}
+        </button>
+      ))}
+    </div>
+  )
+}

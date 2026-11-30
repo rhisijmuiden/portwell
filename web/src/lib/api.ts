@@ -508,3 +508,230 @@ export const api = {
   unlockLink: (token: string, password: string) => request<{ ok: boolean }>('POST', `/public/links/${enc(token)}/unlock`, { password }),
   publicList: (token: string, path: string) => request<{ path: string; entries: FileEntry[] }>('GET', `/public/links/${enc(token)}/list?path=${enc(path)}`),
 }
+
+// ---------------------------------------------------------------- phase 4: mail
+
+export type MailSecurity = 'starttls' | 'tls' | 'none'
+export type MailAuth = 'auto' | 'none' | 'plain' | 'login' | 'cram-md5' | 'scram-sha-256' | 'xoauth2'
+export type MailTemplate = 'invite' | 'invite_entra' | 'password_reset' | 'share_link' | 'backup_report' | 'test'
+
+export interface Branding {
+  orgName: string
+  primaryColor: string
+  accentColor: string
+  logoUrl: string
+  footerText: string
+  supportEmail: string
+}
+
+export interface MailSettings {
+  enabled: boolean
+  host: string
+  port: number
+  security: MailSecurity
+  auth: MailAuth
+  username: string
+  password?: string
+  oauth2: { provider: 'microsoft' | 'google' | 'custom'; flow: 'client_credentials' | 'refresh_token'; tenantId?: string; clientId: string; clientSecret?: string; refreshToken?: string; tokenUrl?: string; scope?: string }
+  fromAddress: string
+  fromName: string
+  replyTo: string
+  heloName: string
+  skipTlsVerify: boolean
+  timeoutSeconds: number
+  language: 'en' | 'nl'
+  dkim: { enabled: boolean; domain: string; selector: string }
+  branding: Branding
+}
+
+export interface MailView extends MailSettings {
+  hasPassword: boolean
+  hasClientSecret: boolean
+  hasRefreshToken: boolean
+  hasDkimKey: boolean
+  dkimRecordName?: string
+  dkimRecordValue?: string
+  hasLogo: boolean
+  templates: MailTemplate[]
+}
+
+export interface MailLogEntry {
+  id: string
+  recipients: string
+  subject: string
+  template: string
+  ok: boolean
+  error: string
+  createdAt: string
+}
+
+export interface InviteResult {
+  url: string
+  kind: 'password' | 'entra'
+  expiresAt: string | null
+  sent?: boolean
+  mailError?: string
+}
+
+// ---------------------------------------------------------------- phase 4: backups
+
+export type TargetType = 'ftp' | 'ftps' | 'sftp' | 'scp' | 'local'
+
+export interface TargetConfig {
+  type: TargetType
+  host?: string
+  port?: number
+  tls?: 'explicit' | 'implicit'
+  skipTlsVerify?: boolean
+  username?: string
+  password?: string
+  privateKey?: string
+  keyPassphrase?: string
+  hostKey?: string
+  path?: string
+}
+
+export interface Schedule {
+  mode: 'manual' | 'hourly' | 'daily' | 'weekly'
+  every?: number
+  time?: string
+  weekdays?: number[]
+}
+
+export interface JobConfig {
+  target: TargetConfig
+  system: boolean
+  storage: string[]
+  exclude?: string[]
+  schedule: Schedule
+  fullEvery: number
+  keepFull: number
+  passphrase?: string
+  notify: { on: 'never' | 'failure' | 'always'; emails: string[] }
+}
+
+export interface BackupRun {
+  id: string
+  jobId: string
+  jobName: string
+  kind: 'full' | 'incremental' | 'restore'
+  status: 'running' | 'ok' | 'failed'
+  setId: string
+  files: number
+  bytes: number
+  error: string
+  log?: string
+  startedAt: string
+  finishedAt?: string
+}
+
+export interface BackupJob {
+  id: string
+  name: string
+  enabled: boolean
+  lastRunAt?: string
+  nextRunAt?: string
+  createdAt: string
+  updatedAt: string
+  config: JobConfig
+  lastRun?: BackupRun
+}
+
+export interface BackupProgress {
+  runId: string
+  jobId: string
+  jobName: string
+  kind: string
+  phase: string
+  current: string
+  files: number
+  bytes: number
+  startedAt: string
+}
+
+export interface TargetTest {
+  ok: boolean
+  error?: string
+  hostKey?: string
+  hostKeyNew?: boolean
+  hostKeyDiff?: boolean
+  sets: number
+}
+
+export interface SetInfo {
+  id: string
+  kind: 'full' | 'incremental'
+  base: string
+  parent?: string
+  jobId: string
+  jobName: string
+  createdAt: string
+  version: string
+  database: string
+  encrypted: boolean
+  files: number
+  bytes: number
+  stored: number
+  totalFiles: number
+  sources: { type: 'system' | 'storage'; id?: string; name: string }[]
+}
+
+export interface SetSummary {
+  info: SetInfo
+  sources: { type: 'system' | 'storage'; id?: string; name: string; files: number; bytes: number }[]
+  chain: string[]
+}
+
+export interface TargetRef {
+  jobId?: string
+  target?: TargetConfig
+  passphrase?: string
+  setId?: string
+}
+
+export interface RestoreRequest extends TargetRef {
+  setId: string
+  system: boolean
+  storage: { source: string; dest: string }[]
+  prefix?: string
+  subfolder?: string
+  overwrite: boolean
+  restart: boolean
+}
+
+export const mailApi = {
+  get: () => request<MailView>('GET', '/settings/mail'),
+  save: (s: MailSettings) => request<MailView>('PUT', '/settings/mail', s),
+  test: (settings: MailSettings, to: string, lang: string) => request<{ ok: boolean; error?: string }>('POST', '/settings/mail/test', { settings, to, lang }),
+  dkim: (domain: string, selector: string) => request<MailView>('POST', '/settings/mail/dkim', { domain, selector }),
+  preview: (branding: Branding, template: MailTemplate, lang: string) =>
+    request<{ subject: string; html: string; text: string }>('POST', '/settings/mail/preview', { branding, template, lang }),
+  uploadLogo: async (file: File) => {
+    const res = await fetch('/api/v1/settings/mail/logo', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': file.type }, body: file })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new ApiError(res.status, data.error ?? 'http_error', data.message ?? res.statusText)
+    return data as { ok: boolean }
+  },
+  deleteLogo: () => request<{ ok: boolean }>('DELETE', '/settings/mail/logo'),
+  log: () => request<MailLogEntry[]>('GET', '/mail/log'),
+  status: () => request<{ enabled: boolean; language: 'en' | 'nl' }>('GET', '/mail/status'),
+  invite: (id: string, body: { hours: number; send: boolean; lang?: string; message?: string; purpose?: 'invite' | 'reset' }) =>
+    request<InviteResult>('POST', `/users/${encodeURIComponent(id)}/invite`, body),
+  sendLink: (id: string, to: string[], message: string, lang: string) =>
+    request<{ ok: boolean; sent: number }>('POST', `/me/links/${encodeURIComponent(id)}/send`, { to, message, lang }),
+}
+
+export const backupApi = {
+  jobs: () => request<{ jobs: BackupJob[]; progress: BackupProgress | null; targetTypes: TargetType[] }>('GET', '/backups/jobs'),
+  create: (name: string, enabled: boolean, config: JobConfig) => request<BackupJob>('POST', '/backups/jobs', { name, enabled, config }),
+  update: (id: string, name: string, enabled: boolean, config: JobConfig) => request<BackupJob>('PUT', `/backups/jobs/${encodeURIComponent(id)}`, { name, enabled, config }),
+  remove: (id: string) => request<{ ok: boolean }>('DELETE', `/backups/jobs/${encodeURIComponent(id)}`),
+  run: (id: string, kind: 'auto' | 'full' | 'incremental') => request<{ runId: string }>('POST', `/backups/jobs/${encodeURIComponent(id)}/run`, { kind }),
+  test: (ref: TargetRef) => request<TargetTest>('POST', '/backups/test', ref),
+  sets: (ref: TargetRef) => request<SetInfo[]>('POST', '/backups/sets', ref),
+  summary: (ref: TargetRef & { setId: string }) => request<SetSummary>('POST', '/backups/sets/summary', ref),
+  deleteSet: (ref: TargetRef & { setId: string }) => request<{ removed: string[] }>('POST', '/backups/sets/delete', ref),
+  restore: (r: RestoreRequest) => request<{ runId: string }>('POST', '/backups/restore', r),
+  runs: (job?: string) => request<{ runs: BackupRun[]; progress: BackupProgress | null }>('GET', `/backups/runs${job ? `?job=${encodeURIComponent(job)}` : ''}`),
+  getRun: (id: string) => request<BackupRun>('GET', `/backups/runs/${encodeURIComponent(id)}`),
+}

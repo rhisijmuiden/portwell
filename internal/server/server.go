@@ -10,12 +10,15 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/rhisijmuiden/portwell/internal/audit"
 	"github.com/rhisijmuiden/portwell/internal/auth"
+	"github.com/rhisijmuiden/portwell/internal/backup"
 	"github.com/rhisijmuiden/portwell/internal/config"
 	"github.com/rhisijmuiden/portwell/internal/entra"
+	pmail "github.com/rhisijmuiden/portwell/internal/mail"
 	"github.com/rhisijmuiden/portwell/internal/presence"
 	"github.com/rhisijmuiden/portwell/internal/protocols"
 	"github.com/rhisijmuiden/portwell/internal/secret"
@@ -41,6 +44,8 @@ type Options struct {
 	Auth      *auth.Authenticator
 	Entra     *entra.Service
 	Protocols *protocols.Manager
+	Mail      *pmail.Service
+	Backup    *backup.Service
 	Docker    bool
 }
 
@@ -60,6 +65,9 @@ type Server struct {
 	auth      *auth.Authenticator
 	entra     *entra.Service
 	protocols *protocols.Manager
+	mail      *pmail.Service
+	backup    *backup.Service
+	lastBase  atomic.Value // string: the external URL last seen on a request
 	docker    bool
 	trusted   []*net.IPNet
 	web       *webPresence
@@ -70,10 +78,20 @@ func New(o Options) *Server {
 	s := &Server{
 		cfg: o.Config, store: o.Store, updates: o.Updates, ui: o.UI, log: o.Log, sessions: newSessions(o.Store),
 		started: time.Now(), box: o.Box, vfs: o.VFS, presence: o.Presence, audit: o.Audit, auth: o.Auth,
-		entra: o.Entra, protocols: o.Protocols, docker: o.Docker, trusted: ParseCIDRs(o.Config.HTTP.TrustedProxies),
+		entra: o.Entra, protocols: o.Protocols, mail: o.Mail, backup: o.Backup, docker: o.Docker, trusted: ParseCIDRs(o.Config.HTTP.TrustedProxies),
 	}
 	s.web = newWebPresence(s)
 	return s
+}
+
+// BaseURL is the external URL for mails sent outside a request: the
+// configured public URL, or the one an administrator last used.
+func (s *Server) BaseURL() string {
+	if u := strings.TrimRight(s.cfg.HTTP.PublicURL, "/"); u != "" {
+		return u
+	}
+	v, _ := s.lastBase.Load().(string)
+	return v
 }
 
 // ClientIP returns the client's address, honouring trusted proxies.
@@ -196,6 +214,34 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/public/links/{token}/download", s.handlePublicDownload)
 	mux.HandleFunc("GET /api/v1/public/links/{token}/zip", s.handlePublicZip)
 	mux.HandleFunc("PUT /api/v1/public/links/{token}/upload", s.handlePublicUpload)
+
+	// Mail (SMTP) and templates.
+	mux.HandleFunc("GET /api/v1/settings/mail", admin(s.handleGetMail))
+	mux.HandleFunc("PUT /api/v1/settings/mail", admin(s.handlePutMail))
+	mux.HandleFunc("POST /api/v1/settings/mail/test", admin(s.handleTestMail))
+	mux.HandleFunc("POST /api/v1/settings/mail/dkim", admin(s.handleGenerateDKIM))
+	mux.HandleFunc("POST /api/v1/settings/mail/preview", admin(s.handleMailPreview))
+	mux.HandleFunc("PUT /api/v1/settings/mail/logo", admin(s.handlePutLogo))
+	mux.HandleFunc("DELETE /api/v1/settings/mail/logo", admin(s.handleDeleteLogo))
+	mux.HandleFunc("GET /api/v1/mail/log", admin(s.handleMailLog))
+	mux.HandleFunc("GET /api/v1/mail/status", user(s.handleMailStatus))
+	mux.HandleFunc("POST /api/v1/me/links/{id}/send", user(s.handleSendLink))
+	mux.HandleFunc("GET /api/v1/public/brand/logo", s.handlePublicLogo)
+
+	// Backups and restore.
+	mux.HandleFunc("GET /api/v1/backups/jobs", admin(s.handleListJobs))
+	mux.HandleFunc("POST /api/v1/backups/jobs", admin(s.handleCreateJob))
+	mux.HandleFunc("GET /api/v1/backups/jobs/{id}", admin(s.handleGetJob))
+	mux.HandleFunc("PUT /api/v1/backups/jobs/{id}", admin(s.handleUpdateJob))
+	mux.HandleFunc("DELETE /api/v1/backups/jobs/{id}", admin(s.handleDeleteJob))
+	mux.HandleFunc("POST /api/v1/backups/jobs/{id}/run", admin(s.handleRunJob))
+	mux.HandleFunc("POST /api/v1/backups/test", admin(s.handleTestTarget))
+	mux.HandleFunc("POST /api/v1/backups/sets", admin(s.handleListSets))
+	mux.HandleFunc("POST /api/v1/backups/sets/summary", admin(s.handleSetSummary))
+	mux.HandleFunc("POST /api/v1/backups/sets/delete", admin(s.handleDeleteSet))
+	mux.HandleFunc("POST /api/v1/backups/restore", admin(s.handleRestore))
+	mux.HandleFunc("GET /api/v1/backups/runs", admin(s.handleListRuns))
+	mux.HandleFunc("GET /api/v1/backups/runs/{id}", admin(s.handleGetRun))
 
 	mux.HandleFunc("GET /api/v1/connections", admin(s.handleConnections))
 	mux.HandleFunc("DELETE /api/v1/connections/{id}", admin(s.handleKick))

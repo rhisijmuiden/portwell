@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { KeyRound, Link2, Pencil, Plus, Search, ShieldCheck, Trash2, UserPlus, Users as UsersIcon } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { CheckCircle2, KeyRound, Link2, Pencil, Plus, Search, Send, ShieldCheck, Trash2, UserPlus, Users as UsersIcon } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Avatar, Checkbox, ConfirmButton, CopyField, EmptyState, ErrorNote, Field, Input, Modal, PermBadges, Select, StatusDot, Table, Td, Th, Toggle } from '../components/form'
+import { Avatar, Checkbox, ConfirmButton, CopyField, EmptyState, ErrorNote, Field, Input, Modal, PermBadges, Select, StatusDot, Table, Td, Textarea, Th, Toggle } from '../components/form'
 import { MicrosoftLogo } from './Login'
 import { Badge, Button, Card, PageHeader } from '../components/ui'
-import { api, type Group, type UserInput, type UserView } from '../lib/api'
+import { api, mailApi, type Group, type UserInput, type UserView } from '../lib/api'
 import { formatDate, relativeTime } from '../lib/format'
 
 const empty: UserInput = { username: '', email: '', displayName: '', source: 'local', isAdmin: false, disabled: false, password: '', groupIds: [] }
@@ -245,34 +245,86 @@ function UserModal({ user, groups, onClose }: { user: UserView | null; groups: G
 
 function InviteModal({ user, onClose }: { user: UserView; onClose: () => void }) {
   const { t, i18n } = useTranslation()
+  const status = useQuery({ queryKey: ['mail-status'], queryFn: mailApi.status })
+  const mailOn = !!status.data?.enabled
   const [hours, setHours] = useState(72)
-  const create = useMutation({ mutationFn: () => api.createInvite(user.id, hours) })
+  const [send, setSend] = useState(true)
+  const [purpose, setPurpose] = useState<'invite' | 'reset'>(user.lastLoginAt ? 'reset' : 'invite')
+  const [message, setMessage] = useState('')
+  const [lang, setLang] = useState(i18n.language.startsWith('nl') ? 'nl' : 'en')
+  useEffect(() => {
+    if (status.data?.language) setLang(status.data.language)
+  }, [status.data?.language])
+  const doSend = mailOn && send && !!user.email
+  const create = useMutation({ mutationFn: () => mailApi.invite(user.id, { hours, send: doSend, lang, message, purpose }) })
   const r = create.data
+  const entra = user.source === 'entra'
   return (
-    <Modal open onClose={onClose} title={t('users.inviteTitle')} description={user.displayName || user.username} footer={<Button onClick={onClose}>{t('common.close')}</Button>}>
-      {user.source === 'entra' ? (
-        <p className="text-[13.5px]">{t('users.inviteEntra')}</p>
-      ) : (
+    <Modal
+      open
+      onClose={onClose}
+      title={entra ? t('users.inviteEntraTitle') : t('users.inviteTitle')}
+      description={`${user.displayName || user.username}${user.email ? ` · ${user.email}` : ''}`}
+      footer={
+        r ? (
+          <Button onClick={onClose}>{t('common.close')}</Button>
+        ) : (
+          <>
+            <Button onClick={onClose}>{t('common.cancel')}</Button>
+            <Button variant="primary" loading={create.isPending} onClick={() => create.mutate()} icon={doSend ? <Send className="size-4" /> : <Link2 className="size-4" />}>
+              {doSend ? t('users.sendInvite') : entra ? t('users.showAddress') : t('users.createLink')}
+            </Button>
+          </>
+        )
+      }
+    >
+      {!r ? (
         <div className="space-y-4">
-          <p className="text-[13.5px] text-muted">{t('users.inviteDesc')}</p>
-          {!r && (
-            <div className="flex items-end gap-3">
-              <Field label={t('users.inviteValid')} className="flex-1">
+          <p className="text-[13.5px] text-muted">{entra ? t('users.inviteEntra') : t('users.inviteDesc')}</p>
+          {!entra && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t('users.invitePurpose')}>
+                <Select value={purpose} onChange={(e) => setPurpose(e.target.value as 'invite' | 'reset')}>
+                  <option value="invite">{t('users.purposeInvite')}</option>
+                  <option value="reset">{t('users.purposeReset')}</option>
+                </Select>
+              </Field>
+              <Field label={t('users.inviteValid')}>
                 <Select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
                   {[24, 72, 168, 336].map((h) => <option key={h} value={h}>{t('users.hours', { count: h })}</option>)}
                 </Select>
               </Field>
-              <Button variant="primary" loading={create.isPending} onClick={() => create.mutate()} icon={<Link2 className="size-4" />}>{t('users.createLink')}</Button>
             </div>
           )}
-          {r && (
-            <>
-              <CopyField value={r.url} />
-              {r.expiresAt && <p className="text-[12.5px] text-muted">{t('users.expires', { date: formatDate(r.expiresAt, i18n.language) })}</p>}
-              <p className="text-[12.5px] text-muted">{t('users.inviteMailLater')}</p>
-            </>
+          {mailOn ? (
+            user.email ? (
+              <div className="space-y-4 rounded-lg border border-border bg-surface-2/50 p-4">
+                <Toggle checked={send} onChange={setSend} label={t('users.mailIt', { email: user.email })} description={t('users.mailItDesc')} />
+                {send && (
+                  <>
+                    <Field label={t('users.personalMessage')} hint={t('storage.field.optional')}>
+                      <Textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} className="min-h-16" />
+                    </Field>
+                    <Field label={t('sendLink.language')}>
+                      <Select value={lang} onChange={(e) => setLang(e.target.value)}><option value="en">English</option><option value="nl">Nederlands</option></Select>
+                    </Field>
+                  </>
+                )}
+              </div>
+            ) : (
+              <p className="rounded-md bg-warning-soft px-3 py-2 text-[12.5px] text-warning">{t('users.noEmail')}</p>
+            )
+          ) : (
+            <p className="rounded-md bg-info-soft px-3 py-2 text-[12.5px] text-info">{t('users.mailOff')} <a href="/mail" className="font-medium underline">{t('nav.mail')}</a></p>
           )}
           <ErrorNote error={create.error} />
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {r.sent === true && <p className="flex items-center gap-2 rounded-md bg-success-soft px-3 py-2 text-[13px] text-success"><CheckCircle2 className="size-4" />{t('users.inviteSent', { email: user.email })}</p>}
+          {r.sent === false && <p className="rounded-md bg-danger-soft px-3 py-2 text-[13px] text-danger">{t('users.inviteMailFailed', { error: r.mailError })}</p>}
+          <CopyField value={r.url} />
+          {r.expiresAt && <p className="text-[12.5px] text-muted">{t('users.expires', { date: formatDate(r.expiresAt, i18n.language) })}</p>}
         </div>
       )}
     </Modal>

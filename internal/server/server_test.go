@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"github.com/rhisijmuiden/portwell/internal/backup"
+	"github.com/rhisijmuiden/portwell/internal/mail"
 	"io"
 	"log/slog"
 	"net/http"
@@ -59,9 +61,11 @@ func newTestServer(t *testing.T, cfg config.Config, st *store.Store, ui fstest.M
 	mgr := vfs.NewManager(st, box, log)
 	t.Cleanup(mgr.Close)
 	authn := &auth.Authenticator{Store: st, Limiter: auth.NewLimiter(), Log: log}
+	ms := mail.New(st, box, log)
+	bs := backup.New(backup.Options{Store: st, Box: box, VFS: mgr, Mail: ms, Log: log, DataDir: cfg.DataDir, DBDriver: "sqlite"})
 	return New(Options{
 		Config: cfg, Store: st, Updates: &updater.Manager{Source: noReleases{}, InstallMode: updater.ModeManual}, UI: ui, Log: log,
-		Box: box, VFS: mgr, Presence: reg, Audit: act, Auth: authn, Entra: entra.New(st, box, log),
+		Box: box, VFS: mgr, Presence: reg, Audit: act, Auth: authn, Entra: entra.New(st, box, log), Mail: ms, Backup: bs,
 	})
 }
 

@@ -49,8 +49,6 @@
     "loading": "Loading…",
     "close": "Close",
     "retry": "Try again",
-    "comingInPhase": "Coming in phase {{phase}}",
-    "planned": "What's coming",
     "unknownError": "Something went wrong.",
     "cancel": "Cancel",
     "save": "Save",
@@ -126,28 +124,6 @@
       "title": "Services",
       "subtitle": "File transfer protocols on this server.",
       "manage": "Manage"
-    }
-  },
-  "pages": {
-    "mail": {
-      "title": "Mail server",
-      "desc": "Send invites and notifications through your own SMTP server.",
-      "phase": 4,
-      "items": [
-        "Custom SMTP server with STARTTLS, TLS and OAuth2 (Microsoft 365)",
-        "Branded mail templates for invites",
-        "Send a test mail"
-      ]
-    },
-    "backups": {
-      "title": "Backups",
-      "desc": "Back up Portwell's configuration and data to a remote location.",
-      "phase": 4,
-      "items": [
-        "Full and incremental backups",
-        "Remote locations over FTP, FTPS and SCP",
-        "Restore from a remote location"
-      ]
     }
   },
   "info": {
@@ -260,15 +236,14 @@
     "invite": "Invitation link",
     "credentials": "App passwords & SSH keys",
     "credentialsDesc": "Credentials {{name}} uses for FTP, SFTP and WebDAV.",
-    "inviteTitle": "Invitation link",
-    "inviteDesc": "Send this one-time link to the user. They choose their own password with it.",
-    "inviteEntra": "This user signs in with Microsoft 365. Send them the Portwell address; there is no password to set.",
+    "inviteTitle": "Invite or send a password link",
+    "inviteDesc": "Portwell creates a one-time link with which the user chooses their own password. Passwords are never sent by mail.",
+    "inviteEntra": "This user signs in with Microsoft 365, so there is no password to set. Send them the Portwell address.",
     "inviteValid": "Link valid for",
     "createLink": "Create link",
     "hours_one": "{{count}} hour",
     "hours_other": "{{count}} hours",
     "expires": "Expires {{date}}.",
-    "inviteMailLater": "Sending invitations by e-mail arrives with the mail server in phase 4.",
     "source": {
       "local": "Local account",
       "localDesc": "User name and password, for external people",
@@ -296,7 +271,20 @@
       "entraGroupsHint": "Groups linked to Entra ID get their members from Microsoft 365.",
       "access": "Effective access",
       "noAccess": "This user has no access to any share."
-    }
+    },
+    "inviteEntraTitle": "Send access details",
+    "invitePurpose": "Mail type",
+    "purposeInvite": "Invitation (new user)",
+    "purposeReset": "Choose a new password",
+    "sendInvite": "Send mail",
+    "showAddress": "Show address",
+    "mailIt": "Mail it to {{email}}",
+    "mailItDesc": "In your house style, from your own mail server.",
+    "personalMessage": "Personal message",
+    "noEmail": "This user has no e-mail address. Add one to send the invitation by mail, or copy the link.",
+    "mailOff": "Set up the mail server to send invitations by e-mail. For now you can copy the link.",
+    "inviteSent": "Mail sent to {{email}}.",
+    "inviteMailFailed": "The link was created, but the mail could not be sent: {{error}}"
   },
   "groups": {
     "title": "Groups",
@@ -870,8 +858,8 @@
       "defaultDaysHint": "Pre-filled when a user creates a link."
     },
     "later": {
-      "mail": "SMTP server and branded invite templates.",
-      "backups": "Full and incremental backups to FTP, FTPS and SCP, with restore."
+      "mail": "SMTP server, DKIM and mail templates in your house style.",
+      "backups": "Full and incremental backups to FTP, FTPS, SFTP and SCP, with restore."
     }
   },
   "public": {
@@ -889,5 +877,380 @@
     "dropDesc": "or click to choose files.",
     "emptyFolder": "This folder is empty.",
     "footer": "Shared securely with Portwell, the open-source file server."
+  },
+  "sendLink": {
+    "button": "Mail",
+    "title": "Mail \"{{name}}\"",
+    "desc": "Send this sharing link in your organisation's house style.",
+    "to": "Recipients",
+    "toHint": "Separate several addresses with commas.",
+    "message": "Personal message",
+    "language": "Language of the mail",
+    "passwordNote": "The link's password is not included in the mail. Share it in another way.",
+    "send": "Send",
+    "sent_one": "The link was mailed to {{count}} recipient.",
+    "sent_other": "The link was mailed to {{count}} recipients."
+  },
+  "mail": {
+    "title": "Mail server",
+    "desc": "Send invitations, sharing links and backup reports through your own SMTP server, in your house style.",
+    "active": "Sending",
+    "inactive": "Not configured",
+    "secretKept": "Saved. Leave as is to keep it.",
+    "tabs": {
+      "server": "SMTP server",
+      "templates": "Templates & house style",
+      "log": "Sent mail"
+    },
+    "presets": {
+      "label": "Quick setup:",
+      "m365": "Microsoft 365",
+      "m365oauth": "Microsoft 365 (OAuth2)",
+      "gmail": "Gmail / Google Workspace",
+      "smtps": "SMTPS (465)",
+      "relay": "Internal relay"
+    },
+    "server": {
+      "title": "SMTP server",
+      "desc": "The server Portwell uses to send mail.",
+      "connection": "Connection",
+      "enabled": "Send mail",
+      "enabledDesc": "When off, Portwell shows links to copy instead of mailing them.",
+      "host": "Server",
+      "port": "Port",
+      "security": "Encryption",
+      "implicitTls": "TLS (SMTPS)",
+      "noTls": "None",
+      "noTlsWarn": "Without encryption, passwords and mail travel in plain text. Only use this for a relay on a trusted network.",
+      "skipVerify": "Accept untrusted certificates",
+      "skipVerifyDesc": "Only for an internal server with a self-signed certificate."
+    },
+    "auth": {
+      "title": "Authentication",
+      "method": "Method",
+      "methods": {
+        "auto": "Automatic (best the server offers)",
+        "plain": "PLAIN",
+        "login": "LOGIN (Microsoft 365, Exchange)",
+        "cram-md5": "CRAM-MD5",
+        "scram-sha-256": "SCRAM-SHA-256",
+        "xoauth2": "OAuth2 (XOAUTH2)",
+        "none": "None (relay)"
+      },
+      "username": "User name",
+      "usernameOauth": "The mailbox Portwell sends as, e.g. files@example.com.",
+      "password": "Password",
+      "passwordHint": "With MFA, use an app password."
+    },
+    "oauth": {
+      "provider": "Provider",
+      "custom": "Other provider",
+      "flow": "Flow",
+      "clientCredentials": "Client credentials (app-only)",
+      "refreshToken": "Refresh token",
+      "tenant": "Directory (tenant) ID",
+      "clientId": "Application (client) ID",
+      "clientSecret": "Client secret",
+      "refreshTokenField": "Refresh token",
+      "tokenUrl": "Token URL",
+      "scope": "Scope",
+      "help": {
+        "microsoft": "Register an app in Entra ID, add the application permission SMTP.SendAsApp (Office 365 Exchange Online) with admin consent, and give the app access to the mailbox with Add-MailboxPermission. Portwell gets tokens itself; no password is stored.",
+        "google": "Create an OAuth client in Google Cloud with the scope https://mail.google.com/ and paste the client ID, secret and a refresh token of the sending account.",
+        "custom": "Enter the token URL and scope of your provider."
+      }
+    },
+    "sender": {
+      "title": "Sender",
+      "fromName": "Sender name",
+      "fromAddress": "Sender address",
+      "replyTo": "Reply-to address",
+      "language": "Default language",
+      "languageHint": "Used for automatic mails such as backup reports.",
+      "helo": "HELO name",
+      "heloHint": "Optional. The host name Portwell announces to the server.",
+      "timeout": "Timeout (seconds)"
+    },
+    "test": {
+      "title": "Send a test mail",
+      "desc": "Tests the settings on screen, before you save them.",
+      "to": "your@address.com",
+      "send": "Send test mail",
+      "ok": "Test mail sent to {{to}}. Check the inbox (and the spam folder)."
+    },
+    "dkim": {
+      "title": "DKIM signature",
+      "desc": "Sign mail so receivers trust that it comes from your domain. Recommended when Portwell sends directly, not through Microsoft 365 or Gmail.",
+      "domain": "Domain",
+      "selector": "Selector",
+      "dns": "Add this TXT record in the DNS of your domain, then turn signing on:",
+      "recordName": "Record name",
+      "recordValue": "Record value",
+      "enable": "Sign outgoing mail",
+      "enableDesc": "Turn on once the DNS record is published.",
+      "generate": "Generate key",
+      "regenerate": "Generate a new key"
+    },
+    "brand": {
+      "title": "House style",
+      "desc": "Colours, logo and texts used in every mail.",
+      "orgName": "Organisation name",
+      "primaryColor": "Primary colour",
+      "accentColor": "Accent colour",
+      "logo": "Logo",
+      "upload": "Upload logo",
+      "useDefault": "Use Portwell logo",
+      "logoHint": "PNG, JPEG, GIF or WebP, up to 512 KB. Square works best.",
+      "logoUrl": "Or a logo URL",
+      "logoUrlHint": "An https:// address of an image on your website. Overrides the uploaded logo.",
+      "footer": "Footer text",
+      "support": "Support address",
+      "saveHint": "The preview updates while you type. Click Save at the top to use the house style in mails."
+    },
+    "preview": {
+      "title": "Preview",
+      "desc": "How the mail looks in the recipient's inbox, with example data.",
+      "subject": "Subject"
+    },
+    "templates": {
+      "invite": "Invitation",
+      "invite_entra": "Invitation (Microsoft 365)",
+      "password_reset": "New password link",
+      "share_link": "Sharing link",
+      "backup_report": "Backup report",
+      "test": "Test mail"
+    },
+    "templateUse": {
+      "invite": "Sent from Users > Invite.",
+      "invite_entra": "For Microsoft 365 users.",
+      "password_reset": "Sent from Users > Invite.",
+      "share_link": "Sent from the file manager and My links.",
+      "backup_report": "Sent after a backup run.",
+      "test": "Sent with Send test mail."
+    },
+    "log": {
+      "title": "Sent mail",
+      "desc": "The last 90 days.",
+      "empty": "No mail sent yet",
+      "emptyDesc": "Invitations, sharing links and reports appear here.",
+      "time": "Time",
+      "to": "To",
+      "subject": "Subject",
+      "status": "Status",
+      "sent": "Sent",
+      "failed": "Failed"
+    }
+  },
+  "backups": {
+    "title": "Backups",
+    "desc": "Full and incremental backups of Portwell and your files to a remote location, with restore.",
+    "add": "New backup job",
+    "edit": "Edit backup job",
+    "modalDesc": "Where the backup goes, what it contains and when it runs.",
+    "deleteConfirm": "Delete job (backups stay)",
+    "tabs": {
+      "jobs": "Backup jobs",
+      "restore": "Restore",
+      "history": "History"
+    },
+    "progress": {
+      "running": "{{kind}} backup running",
+      "restoring": "Restore running"
+    },
+    "kind": {
+      "full": "Full",
+      "incremental": "Incremental",
+      "restore": "Restore",
+      "auto": "Automatic"
+    },
+    "phase": {
+      "connecting": "Connecting to the target",
+      "backing-up": "Backing up",
+      "finishing": "Finishing",
+      "restoring": "Restoring"
+    },
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "changed": "{{size}} new or changed",
+    "never": "Never run",
+    "status": {
+      "running": "Running",
+      "ok": "Succeeded",
+      "failed": "Failed"
+    },
+    "empty": "No backup jobs yet",
+    "emptyDesc": "Add a job to back up Portwell to FTP, FTPS, SFTP, SCP or a folder.",
+    "encrypted": "Encrypted",
+    "paused": "Paused",
+    "next": "next {{date}}",
+    "retentionText": "Keep {{keep}} full backups, a full one after {{every}} incremental",
+    "runNow": "Run now",
+    "runFull": "Full backup now",
+    "col": {
+      "what": "Contents",
+      "schedule": "Schedule",
+      "retention": "Retention",
+      "last": "Last run",
+      "date": "Date",
+      "type": "Type",
+      "contents": "Contents",
+      "size": "Size",
+      "started": "Started",
+      "job": "Job",
+      "result": "Result"
+    },
+    "types": {
+      "ftp": "FTP",
+      "ftps": "FTPS",
+      "sftp": "SFTP",
+      "scp": "SCP",
+      "local": "Folder"
+    },
+    "typeDesc": {
+      "ftp": "Plain FTP, for trusted networks",
+      "ftps": "FTP with TLS",
+      "sftp": "SSH file transfer (recommended)",
+      "scp": "SSH copy to a Linux server",
+      "local": "Disk, USB or mounted NAS"
+    },
+    "what": {
+      "system": "Portwell system",
+      "systemDesc": "Database (users, groups, shares, settings), encryption key, certificates, SSH host keys and the config file.",
+      "storage": "Files on storage",
+      "allStorage": "All storage",
+      "noStorage": "No storage connected yet.",
+      "exclude": "Exclude",
+      "excludeHint": "File name patterns to skip, one per line."
+    },
+    "section": {
+      "target": "Backup target",
+      "what": "What to back up",
+      "schedule": "Schedule and retention",
+      "security": "Encryption",
+      "notify": "Notifications"
+    },
+    "target": {
+      "folder": "Folder",
+      "folderHint": "A folder on this server: a second disk, USB disk or mounted network share.",
+      "passwordOrKey": "Or use a private key below.",
+      "privateKey": "Private key",
+      "privateKeyHint": "OpenSSH or PEM key. Optional when you use a password.",
+      "keyPassphrase": "Key passphrase",
+      "hostKey": "Server fingerprint",
+      "hostKeyUnknown": "Not verified yet. Test the connection and trust the fingerprint.",
+      "path": "Folder on the server",
+      "pathHint": "Created when it does not exist.",
+      "scpHint": "SCP needs a Unix shell on the server (Linux, NAS). For Windows servers use SFTP.",
+      "test": "Test connection",
+      "hostKeyNew": "First connection: check this fingerprint with the administrator of the server before you trust it.",
+      "hostKeyChanged": "The fingerprint of the server CHANGED. If the server was not reinstalled, this can be an attack.",
+      "trust": "Trust this fingerprint",
+      "ok_one": "Connected and writable. {{count}} backup found.",
+      "ok_other": "Connected and writable. {{count}} backups found."
+    },
+    "field": {
+      "name": "Name",
+      "namePlaceholder": "Nightly offsite backup",
+      "enabled": "Active",
+      "enabledDesc": "Runs on the schedule.",
+      "fullEvery": "Incrementals between full backups",
+      "fullEveryHint": "0 makes every backup a full one.",
+      "keepFull": "Full backups to keep",
+      "keepFullHint": "Older ones are deleted together with their incrementals.",
+      "passphrase": "Encryption passphrase",
+      "passphraseHint": "At least 12 characters. Backups are encrypted with age (scrypt + ChaCha20-Poly1305) before they leave the server.",
+      "passphraseWarn": "Store this passphrase somewhere safe, for example in your password manager. Without it, nobody can restore these backups.",
+      "noPassphrase": "Without a passphrase the backup is compressed but readable by anyone with access to the target."
+    },
+    "schedule": {
+      "mode": "Runs",
+      "modes": {
+        "manual": "Only manually",
+        "hourly": "Every few hours",
+        "daily": "Daily",
+        "weekly": "Weekly"
+      },
+      "every": "Interval",
+      "time": "Time",
+      "manual": "Manual",
+      "dailyAt": "Daily at {{time}}",
+      "weeklyAt": "{{days}} at {{time}}",
+      "everyHours_one": "Every hour",
+      "everyHours_other": "Every {{count}} hours"
+    },
+    "weekdays": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "weekdaysShort": {
+      "0": "Sun",
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat"
+    },
+    "notify": {
+      "on": "Send a report",
+      "failure": "Only when it fails",
+      "always": "After every run",
+      "never": "Never",
+      "emails": "To",
+      "emailsHint": "Needs the mail server. Separate addresses with commas."
+    },
+    "restore": {
+      "from": "Restore from",
+      "fromDesc": "A backup job, or any other location, for example after reinstalling Portwell.",
+      "source": "Location",
+      "other": "Other location",
+      "passphrase": "Passphrase",
+      "passphraseJob": "Leave empty to use the passphrase of the job.",
+      "passphraseHint": "Only needed for encrypted backups.",
+      "load": "Show backups",
+      "sets": "Backups on the target",
+      "setsDesc": "Newest first. An incremental backup is restored together with the backups it builds on.",
+      "notLoaded": "Choose a location",
+      "notLoadedDesc": "Then click Show backups.",
+      "none": "No backups found",
+      "noneDesc": "This location holds no Portwell backups yet.",
+      "restore": "Restore",
+      "deleteConfirm": "Delete this and newer",
+      "deleteChain": "Delete with its incrementals",
+      "title": "Restore backup",
+      "desc": "{{kind}} backup of {{date}}",
+      "chain_one": "This restore reads {{count}} backup.",
+      "chain_other": "This restore reads {{count}} backups (the full one and the incrementals after it).",
+      "into": "into",
+      "missing": "no longer exists",
+      "systemWarn": "Restoring the system replaces the database, keys and settings with those of the backup. The current files are kept in a pre-restore folder in the data folder. The restored config file is placed next to the current one as .restored.",
+      "restart": "Restart Portwell afterwards",
+      "restartDesc": "The system restore becomes active when Portwell starts again.",
+      "where": {
+        "folder": "Into a separate folder",
+        "original": "To the original location"
+      },
+      "whereDesc": {
+        "folder": "Safe: nothing is overwritten, you compare and move files yourself.",
+        "original": "Puts files back where they were."
+      },
+      "folder": "Folder",
+      "prefix": "Only this folder",
+      "prefixHint": "Optional. Restore only the files under this path.",
+      "overwrite": "Overwrite existing files",
+      "overwriteDesc": "When off, files that already exist are skipped.",
+      "start": "Start restore"
+    },
+    "history": {
+      "title": "History",
+      "desc": "Backup and restore runs.",
+      "empty": "Nothing has run yet",
+      "log": "Log"
+    }
   }
 }

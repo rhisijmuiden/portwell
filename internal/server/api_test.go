@@ -198,3 +198,16 @@ func TestClientIPBehindProxy(t *testing.T) {
 		t.Fatalf("spoofed header trusted: %s", ip)
 	}
 }
+
+func (c *client) list2(t *testing.T, path string, body any) []any {
+	t.Helper()
+	b, _ := json.Marshal(body)
+	resp, err := c.c.Post(c.ts+path, "application/json", bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var out []any
+	json.NewDecoder(resp.Body).Decode(&out)
+	return out
+}

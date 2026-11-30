@@ -66,7 +66,3 @@ export const userNavigation: NavGroup[] = [
   { key: 'personal', items: [{ key: 'account', path: '/account', icon: CircleUser }] },
   { key: 'system', items: [{ key: 'info', path: '/info', icon: Info }] },
 ]
-
-/** Pages that later phases fill in. */
-const later = new Set(['mail', 'backups'])
-export const placeholderPages = navigation.flatMap((g) => g.items).filter((i) => later.has(i.key))
