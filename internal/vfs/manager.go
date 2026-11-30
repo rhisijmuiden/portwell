@@ -22,9 +22,10 @@ import (
 // Manager opens storage backends on demand, keeps them connected and
 // builds each user's view of the shares they may use.
 type Manager struct {
-	st  *store.Store
-	box *secret.Box
-	log *slog.Logger
+	st    *store.Store
+	box   *secret.Box
+	log   *slog.Logger
+	guard Guard
 
 	mu       sync.Mutex
 	backends map[string]*backendEntry
@@ -44,6 +45,10 @@ const retryAfter = 20 * time.Second
 func NewManager(st *store.Store, box *secret.Box, log *slog.Logger) *Manager {
 	return &Manager{st: st, box: box, log: log, backends: map[string]*backendEntry{}}
 }
+
+// SetGuard adds data protection (recycle bin, versions, quotas, virus
+// scanning) to every view built from now on.
+func (m *Manager) SetGuard(g Guard) { m.guard = g }
 
 // DecodeConfig returns a backend's settings with secrets decrypted.
 func (m *Manager) DecodeConfig(b *store.Backend) (BackendConfig, error) {
@@ -280,12 +285,19 @@ func (m *Manager) View(ctx context.Context, u *store.User) (*UserFs, error) {
 	mounts := make([]*Mount, 0, len(access))
 	for _, a := range access {
 		sharePath, _ := ExpandSharePath(a.Share.Path, u)
-		var fsys afero.Fs = &lazyFs{m: m, id: a.Share.BackendID}
+		var fsys afero.Fs = hideReserved(&lazyFs{m: m, id: a.Share.BackendID})
 		// The share's folder (or personal folder) is created on first use.
 		fsys = &ensureDirFs{Fs: Sub(fsys, sharePath)}
-		mounts = append(mounts, &Mount{Name: a.Share.Name, ShareID: a.Share.ID, Fs: fsys, Perm: a.Perm})
+		mounts = append(mounts, &Mount{
+			Name: a.Share.Name, ShareID: a.Share.ID, Fs: fsys, Perm: a.Perm,
+			BackendID: a.Share.BackendID, Root: sharePath, Personal: a.Personal,
+		})
 	}
-	return NewUserFs(mounts), nil
+	v := NewUserFs(mounts)
+	if m.guard != nil {
+		v = v.WithGuard(m.guard, u)
+	}
+	return v, nil
 }
 
 // ExpandSharePath fills in {username} and {userid}; personal is true when

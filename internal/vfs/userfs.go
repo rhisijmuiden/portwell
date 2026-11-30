@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/spf13/afero"
+
+	"github.com/rhisijmuiden/portwell/internal/store"
 )
 
 // Mount is one share in a user's view.
@@ -20,6 +22,12 @@ type Mount struct {
 	ShareID string
 	Fs      afero.Fs
 	Perm    Perm
+	// BackendID and Root locate the share on its storage backend.
+	BackendID string
+	Root      string
+	// Personal is true for a folder of this user only (home folder or
+	// personal folder); storage quotas of the user apply to it.
+	Personal bool
 }
 
 // Event is reported for every file operation (activity log, live view).
@@ -48,6 +56,8 @@ type UserFs struct {
 	byName  map[string]*Mount
 	created time.Time
 	hooks   Hooks
+	guard   Guard
+	user    *store.User
 }
 
 // NewUserFs builds a view of the given mounts.
@@ -62,6 +72,25 @@ func NewUserFs(mounts []*Mount) *UserFs {
 	}
 	sort.Slice(u.mounts, func(i, j int) bool { return u.mounts[i].Name < u.mounts[j].Name })
 	return u
+}
+
+// WithGuard returns a copy of u protected by g on behalf of user.
+func (u *UserFs) WithGuard(g Guard, user *store.User) *UserFs {
+	c := *u
+	c.guard, c.user = g, user
+	return &c
+}
+
+// User returns the user this view belongs to (nil when unknown).
+func (u *UserFs) User() *store.User { return u.user }
+
+// Target describes a path of this view for the guard.
+func (u *UserFs) Target(name string) (Target, bool) {
+	m, rest, err := u.resolve("target", name)
+	if err != nil || m == nil {
+		return Target{}, false
+	}
+	return Target{User: u.user, Mount: m, Path: rest}, true
 }
 
 // WithHooks returns a copy of u that reports to h.
@@ -208,8 +237,41 @@ func (u *UserFs) OpenFile(name string, flag int, perm os.FileMode) (afero.File, 
 	} else if !m.Perm.Has(PermRead) {
 		return nil, errPerm("open", name)
 	}
+	t := Target{User: u.user, Mount: m, Path: rest}
+	var undo func()
+	limit := int64(-1)
+	if write && u.guard != nil {
+		var old fs.FileInfo
+		if fi, err := m.Fs.Stat(rest); err == nil && !fi.IsDir() {
+			old = fi
+		}
+		limit = u.guard.Allowance(t)
+		if old != nil && flag&os.O_TRUNC != 0 && flag&os.O_EXCL == 0 {
+			if limit >= 0 {
+				limit += old.Size()
+			}
+			if old.Size() > 0 {
+				undo = u.guard.Preserve(t)
+			}
+			if undo != nil {
+				flag |= os.O_CREATE // the old file was moved to the versions
+			} else {
+				t.Replaced = old.Size() // truncated in place
+			}
+		}
+		if limit == 0 {
+			if undo != nil {
+				undo()
+			}
+			u.event(Event{Action: "upload", Path: Clean(name), Err: ErrQuotaExceeded})
+			return nil, &fs.PathError{Op: "open", Path: name, Err: ErrQuotaExceeded}
+		}
+	}
 	f, err := m.Fs.OpenFile(rest, flag, perm)
 	if err != nil {
+		if undo != nil {
+			undo()
+		}
 		if write {
 			u.event(Event{Action: "upload", Path: Clean(name), Err: err})
 		}
@@ -223,7 +285,10 @@ func (u *UserFs) OpenFile(name string, flag int, perm os.FileMode) (afero.File, 
 		return f, nil
 	}
 	u.dir(path.Dir(Clean(name)))
-	return &trackedFile{File: f, fs: u, path: Clean(name), write: write}, nil
+	if limit > 0 {
+		f = &limitedFile{File: f, left: limit}
+	}
+	return &trackedFile{File: f, fs: u, path: Clean(name), write: write, target: t}, nil
 }
 
 // Mkdir implements afero.Fs.
@@ -281,13 +346,50 @@ func (u *UserFs) remove(name string, all bool) error {
 	if m == nil || rest == "/" || !m.Perm.Has(PermDelete) {
 		return errPerm("remove", name)
 	}
+	t := Target{User: u.user, Mount: m, Path: rest}
+	if u.guard != nil {
+		fi, serr := m.Fs.Stat(rest)
+		if serr != nil {
+			return serr
+		}
+		// An empty folder removed with Remove needs no recycle bin.
+		if all || !fi.IsDir() {
+			handled, terr := u.guard.Trash(t)
+			if handled {
+				u.event(Event{Action: "delete", Path: Clean(name), Err: terr})
+				return terr
+			}
+		}
+	}
 	if all {
 		err = m.Fs.RemoveAll(rest)
 	} else {
 		err = m.Fs.Remove(rest)
 	}
+	if err == nil && u.guard != nil {
+		u.guard.Removed(t)
+	}
 	u.event(Event{Action: "delete", Path: Clean(name), Err: err})
 	return err
+}
+
+// Discard deletes a file for good, without the recycle bin (used to clean
+// up an upload that failed).
+func (u *UserFs) Discard(name string) error {
+	m, rest, err := u.resolve("remove", name)
+	if err != nil {
+		return err
+	}
+	if m == nil || rest == "/" || !m.Perm.Has(PermWrite) {
+		return errPerm("remove", name)
+	}
+	if err := m.Fs.Remove(rest); err != nil {
+		return err
+	}
+	if u.guard != nil {
+		u.guard.Removed(Target{User: u.user, Mount: m, Path: rest})
+	}
+	return nil
 }
 
 // Rename implements afero.Fs; moves between shares are copied.
@@ -306,10 +408,25 @@ func (u *UserFs) Rename(oldname, newname string) error {
 	if !om.Perm.Has(PermDelete) || !nm.Perm.Has(PermWrite) {
 		return errPerm("rename", oldname)
 	}
+	from, to := Target{User: u.user, Mount: om, Path: orest}, Target{User: u.user, Mount: nm, Path: nrest}
+	var undo func()
+	if u.guard != nil && !(om == nm && strings.EqualFold(orest, nrest)) {
+		// Replacing a file keeps the old one as a version (safe-save
+		// clients write a temporary file and rename it over the original).
+		if fi, err := nm.Fs.Stat(nrest); err == nil && !fi.IsDir() && fi.Size() > 0 {
+			undo = u.guard.Preserve(to)
+		}
+	}
 	if om == nm {
 		err = om.Fs.Rename(orest, nrest)
 	} else {
 		err = moveAcross(om.Fs, orest, nm.Fs, nrest)
+	}
+	if err != nil && undo != nil {
+		undo()
+	}
+	if err == nil && u.guard != nil {
+		u.guard.Renamed(from, to)
 	}
 	u.event(Event{Action: "rename", Path: Clean(oldname), Target: Clean(newname), Err: err})
 	return err
@@ -374,6 +491,11 @@ func (u *UserFs) Free(name string) (int64, int64, error) {
 	if err != nil || m == nil {
 		return 0, 0, errors.ErrUnsupported
 	}
+	if u.guard != nil {
+		if free, total, ok := u.guard.Quota(u.user, m); ok {
+			return free, total, nil
+		}
+	}
 	if f, ok := m.Fs.(Freer); ok {
 		return f.Free()
 	}
@@ -401,6 +523,7 @@ type trackedFile struct {
 	fs     *UserFs
 	path   string
 	write  bool
+	target Target
 	in     atomic.Int64
 	out    atomic.Int64
 	closed atomic.Bool
@@ -452,6 +575,9 @@ func (t *trackedFile) Close() error {
 	}
 	switch {
 	case t.write:
+		if err == nil && t.fs.guard != nil {
+			err = t.fs.guard.Written(t.target, t.in.Load())
+		}
 		t.fs.event(Event{Action: "upload", Path: t.path, Bytes: t.in.Load(), Err: err})
 	case t.out.Load() > 0:
 		t.fs.event(Event{Action: "download", Path: t.path, Bytes: t.out.Load(), Err: err})
