@@ -10,7 +10,9 @@ import (
 
 	"github.com/rhisijmuiden/portwell/internal/audit"
 	"github.com/rhisijmuiden/portwell/internal/auth"
+	"github.com/rhisijmuiden/portwell/internal/bandwidth"
 	"github.com/rhisijmuiden/portwell/internal/presence"
+	"github.com/rhisijmuiden/portwell/internal/security"
 	"github.com/rhisijmuiden/portwell/internal/store"
 	"github.com/rhisijmuiden/portwell/internal/vfs"
 )
@@ -26,6 +28,19 @@ type Deps struct {
 	DataDir  string
 	// TrustedProxies may send PROXY protocol headers.
 	TrustedProxies []*net.IPNet
+	// Guard applies the IP access rules (nil: allow all).
+	Guard *security.Guard
+	// Bandwidth throttles transfers (nil: unlimited).
+	Bandwidth *bandwidth.Manager
+}
+
+// allowed reports whether the address may use protocol.
+func (d *Deps) allowed(protocol, remoteAddr string) bool {
+	if d.Guard.Allowed(protocol, hostOnly(remoteAddr)) {
+		return true
+	}
+	d.Log.Info("connection refused by IP access rules", "protocol", protocol, "remote", hostOnly(remoteAddr))
+	return false
 }
 
 // Session is an authenticated protocol session.
@@ -57,8 +72,9 @@ func OpenSession(ctx context.Context, d *Deps, u *store.User, o SessionOptions) 
 	})
 	ip := hostOnly(o.RemoteAddr)
 	view = view.WithHooks(vfs.Hooks{
-		OnDir:   func(p string) { conn.SetPath(p) },
-		OnBytes: conn.AddBytes,
+		OnDir:    func(p string) { conn.SetPath(p) },
+		OnBytes:  conn.AddBytes,
+		Throttle: d.Bandwidth.Throttle(u.ID, security.Normalize(o.Protocol)),
 		OnEvent: func(e vfs.Event) {
 			ev := store.AuditEvent{
 				UserID: u.ID, Username: u.Username, Protocol: o.Protocol, Action: e.Action,

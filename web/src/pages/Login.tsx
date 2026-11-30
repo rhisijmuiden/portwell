@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { LogoMark, Wordmark } from '../components/Logo'
 import { Button } from '../components/ui'
 import { languages } from '../i18n'
-import { api, ApiError } from '../lib/api'
+import { MfaStep } from '../components/TwoFactor'
+import { api, ApiError, type LoginStep } from '../lib/api'
 
 export function MicrosoftLogo({ className }: { className?: string }) {
   return (
@@ -72,13 +73,41 @@ export function Login() {
     if (window.location.search) window.history.replaceState(null, '', window.location.pathname)
     qc.invalidateQueries({ queryKey: ['session'] })
   }
-  const pwLogin = useMutation({ mutationFn: () => api.passwordLogin(username.trim(), password), onSuccess: done })
+  const [step, setStep] = useState<LoginStep | null>(null)
+  const pwLogin = useMutation({
+    mutationFn: () => api.passwordLogin(username.trim(), password),
+    onSuccess: (r) => (r.authenticated ? done() : setStep(r)),
+  })
   const tokenLogin = useMutation({ mutationFn: () => api.login(token.trim()), onSuccess: done })
   const m = methods.data
   const noAccounts = m && !m.entra && m.token
   const tokenOpen = showToken || !!noAccounts
 
-  const pwError = pwLogin.error instanceof ApiError && pwLogin.error.status === 429 ? t('login.locked') : pwLogin.error ? t('login.invalidPassword') : null
+  const pwError =
+    pwLogin.error instanceof ApiError && pwLogin.error.status === 429
+      ? t('login.locked')
+      : pwLogin.error instanceof ApiError && pwLogin.error.code === 'ip_denied'
+        ? pwLogin.error.message
+        : pwLogin.error
+          ? t('login.invalidPassword')
+          : null
+
+  if (step?.mfa && step.ticket) {
+    return (
+      <AuthFrame>
+        <MfaStep
+          ticket={step.ticket}
+          mode={step.mfa}
+          onDone={done}
+          onCancel={() => {
+            setStep(null)
+            setPassword('')
+            pwLogin.reset()
+          }}
+        />
+      </AuthFrame>
+    )
+  }
 
   return (
     <AuthFrame>

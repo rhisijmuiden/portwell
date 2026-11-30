@@ -113,6 +113,9 @@ func (f *ftpServer) GetTLSConfig() (*tls.Config, error) {
 
 // ClientConnected implements ftpserver.MainDriver.
 func (f *ftpServer) ClientConnected(cc ftpserver.ClientContext) (string, error) {
+	if !f.deps.allowed(auth.ProtoFTP, cc.RemoteAddr().String()) {
+		return "Access from your address is not allowed", errors.New("address not allowed")
+	}
 	f.mu.Lock()
 	f.clients[cc.ID()] = cc
 	f.mu.Unlock()

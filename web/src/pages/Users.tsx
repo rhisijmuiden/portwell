@@ -3,6 +3,9 @@ import { CheckCircle2, KeyRound, Link2, Pencil, Plus, Search, Send, ShieldCheck,
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Avatar, Checkbox, ConfirmButton, CopyField, EmptyState, ErrorNote, Field, Input, Modal, PermBadges, Select, StatusDot, Table, Td, Textarea, Th, Toggle } from '../components/form'
+import { BandwidthFields, rateLabel } from '../components/Bandwidth'
+import { UserTwoFactor } from '../components/TwoFactor'
+import { secApi, type Bandwidth } from '../lib/security'
 import { MicrosoftLogo } from './Login'
 import { Badge, Button, Card, PageHeader } from '../components/ui'
 import { api, mailApi, type Group, type ShareAccess, type UserFolderInput, type UserInput, type UserView } from '../lib/api'
@@ -80,7 +83,7 @@ export function Users() {
                     {u.source === 'entra' ? (
                       <span className="inline-flex items-center gap-1.5 text-[13px]"><MicrosoftLogo className="size-3.5" />Microsoft 365</span>
                     ) : (
-                      <span className="text-[13px]">{t('users.local')}{!u.hasPassword && <Badge tone="warning" className="ml-2">{t('users.noPassword')}</Badge>}</span>
+                      <span className="text-[13px]">{t('users.local')}{!u.hasPassword && <Badge tone="warning" className="ml-2">{t('users.noPassword')}</Badge>}{u.mfa && <Badge tone="success" className="ml-2">2FA</Badge>}</span>
                     )}
                   </Td>
                   <Td>
@@ -131,6 +134,7 @@ function UserModal({ user, groups, onClose }: { user: UserView | null; groups: G
   const set = (p: Partial<UserInput>) => setV((o) => ({ ...o, ...p }))
   const savedFolders = useQuery({ queryKey: ['user-folders', user?.id], queryFn: () => api.userFolders(user!.id), enabled: !!user })
   const [folders, setFolders] = useState<UserFolderInput[] | null>(null)
+  const [bw, setBw] = useState<Bandwidth | null>(null)
   useEffect(() => {
     if (folders === null && savedFolders.data) {
       setFolders(savedFolders.data.map((f) => ({ id: f.id, name: f.name, backendId: f.backendId, path: f.path, permissions: f.permissions })))
@@ -146,6 +150,7 @@ function UserModal({ user, groups, onClose }: { user: UserView | null; groups: G
     qc.invalidateQueries({ queryKey: ['groups'] })
     qc.invalidateQueries({ queryKey: ['user-access'] })
     qc.invalidateQueries({ queryKey: ['user-folders'] })
+    qc.invalidateQueries({ queryKey: ['user-bandwidth'] })
     onClose()
   }
   const save = useMutation({
@@ -162,12 +167,14 @@ function UserModal({ user, groups, onClose }: { user: UserView | null; groups: G
         if (newPassword) await api.setUserPassword(id, newPassword)
       }
       if (folders !== null) await api.setUserFolders(id, folderList)
+      if (bw !== null) await secApi.setUserBandwidth(id, bw)
       return r
     },
     onSuccess: done,
   })
   const del = useMutation({ mutationFn: () => api.deleteUser(user!.id), onSuccess: done })
   const access = useQuery({ queryKey: ['user-access', user?.id], queryFn: () => api.userAccess(user!.id), enabled: !!user })
+  const savedBw = useQuery({ queryKey: ['user-bandwidth', user?.id], queryFn: () => secApi.userBandwidth(user!.id), enabled: !!user })
 
   return (
     <Modal
@@ -243,6 +250,21 @@ function UserModal({ user, groups, onClose }: { user: UserView | null; groups: G
             </div>
           )}
         </Field>
+        {user && v.source === 'local' && (
+          <div className="sm:col-span-2">
+            <UserTwoFactor userId={user.id} enabled={!!user.mfa} onReset={() => qc.invalidateQueries({ queryKey: ['users'] })} />
+          </div>
+        )}
+        <div className="border-t border-border pt-4 sm:col-span-2">
+          <div className="mb-1.5 text-[13px] font-medium">{t('bandwidth.userTitle')}</div>
+          <p className="mb-3 text-[12.5px] text-muted">
+            {t('bandwidth.userHint')}
+            {savedBw.data && savedBw.data.source === 'group' && (bw === null || (!bw.upKBps && !bw.downKBps)) && (
+              <> {t('bandwidth.fromGroups', { up: rateLabel(savedBw.data.effective.upKBps, t), down: rateLabel(savedBw.data.effective.downKBps, t) })}</>
+            )}
+          </p>
+          <BandwidthFields value={bw ?? savedBw.data?.limit ?? { upKBps: 0, downKBps: 0 }} onChange={setBw} />
+        </div>
         <div className="border-t border-border pt-4 sm:col-span-2">
           <UserFoldersEditor username={v.username} value={folderList} onChange={setFolders} />
         </div>

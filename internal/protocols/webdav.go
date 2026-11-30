@@ -106,6 +106,10 @@ func challenge(rw http.ResponseWriter) {
 
 // ServeHTTP implements http.Handler.
 func (w *WebDAV) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
+	if !w.deps.allowed(auth.ProtoWebDAV, w.ClientIP(r)) {
+		http.Error(rw, "Access from your address is not allowed.", http.StatusForbidden)
+		return
+	}
 	user, pass, ok := r.BasicAuth()
 	if !ok {
 		if r.Method == http.MethodOptions {

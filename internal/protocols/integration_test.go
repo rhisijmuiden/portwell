@@ -21,9 +21,11 @@ import (
 
 	"github.com/rhisijmuiden/portwell/internal/audit"
 	"github.com/rhisijmuiden/portwell/internal/auth"
+	"github.com/rhisijmuiden/portwell/internal/bandwidth"
 	"github.com/rhisijmuiden/portwell/internal/presence"
 	"github.com/rhisijmuiden/portwell/internal/safety"
 	"github.com/rhisijmuiden/portwell/internal/secret"
+	"github.com/rhisijmuiden/portwell/internal/security"
 	"github.com/rhisijmuiden/portwell/internal/store"
 	"github.com/rhisijmuiden/portwell/internal/vfs"
 )
@@ -86,7 +88,8 @@ func setupEnv(t *testing.T) *env {
 	must(t, st.CreateAppPassword(ctx, &store.AppPassword{UserID: u.ID, Name: "test", Hash: hash, Protocols: auth.AllProtocols}))
 
 	authn := &auth.Authenticator{Store: st, Limiter: auth.NewLimiter(), Log: log}
-	d := &Deps{Auth: authn, VFS: vm, Presence: reg, Audit: act, Store: st, Log: log, DataDir: dir}
+	d := &Deps{Auth: authn, VFS: vm, Presence: reg, Audit: act, Store: st, Log: log, DataDir: dir,
+		Guard: security.NewGuard(security.Defaults()), Bandwidth: bandwidth.New(st)}
 	m := NewManager(d, func(r *http.Request) string { return hostOnly(r.RemoteAddr) })
 	set := Defaults(false)
 	set.FTP.Listen, set.SFTP.Listen = "127.0.0.1:0", "127.0.0.1:0"

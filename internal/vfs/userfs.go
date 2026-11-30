@@ -47,6 +47,9 @@ type Hooks struct {
 	OnEvent func(Event)
 	// OnBytes counts transferred bytes (in = uploaded).
 	OnBytes func(in, out int64)
+	// Throttle blocks until a transfer of in (uploaded) and out
+	// (downloaded) bytes fits the bandwidth limits.
+	Throttle func(in, out int)
 }
 
 // UserFs is a user's virtual root: one folder per share, permissions
@@ -537,25 +540,35 @@ func (t *trackedFile) count(in, out int) {
 	}
 }
 
+func (t *trackedFile) throttle(in, out int) {
+	if t.fs.hooks.Throttle != nil {
+		t.fs.hooks.Throttle(in, out)
+	}
+}
+
 func (t *trackedFile) Read(p []byte) (int, error) {
 	n, err := t.File.Read(p)
 	t.count(0, n)
+	t.throttle(0, n)
 	return n, err
 }
 
 func (t *trackedFile) ReadAt(p []byte, off int64) (int, error) {
 	n, err := t.File.ReadAt(p, off)
 	t.count(0, n)
+	t.throttle(0, n)
 	return n, err
 }
 
 func (t *trackedFile) Write(p []byte) (int, error) {
+	t.throttle(len(p), 0)
 	n, err := t.File.Write(p)
 	t.count(n, 0)
 	return n, err
 }
 
 func (t *trackedFile) WriteAt(p []byte, off int64) (int, error) {
+	t.throttle(len(p), 0)
 	n, err := t.File.WriteAt(p, off)
 	t.count(n, 0)
 	return n, err

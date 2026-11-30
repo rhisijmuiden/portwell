@@ -19,6 +19,7 @@ import { Links } from './pages/Links'
 import { Login } from './pages/Login'
 import { Protocols } from './pages/Protocols'
 import { PublicLink } from './pages/PublicLink'
+import { Security } from './pages/Security'
 import { Settings } from './pages/Settings'
 import { Shares } from './pages/Shares'
 import { Statistics } from './pages/Statistics'
@@ -43,6 +44,7 @@ function adminRouter() {
         { path: 'users', element: <Users /> },
         { path: 'groups', element: <Groups /> },
         { path: 'sign-in', element: <SignIn /> },
+        { path: 'security', element: <Security /> },
         { path: 'storage', element: <Storage /> },
         { path: 'shares', element: <Shares /> },
         { path: 'protocols', element: <Protocols /> },

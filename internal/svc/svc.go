@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/rhisijmuiden/portwell/internal/backup"
+	"github.com/rhisijmuiden/portwell/internal/bandwidth"
 	"github.com/rhisijmuiden/portwell/internal/mail"
 	"io"
 	"log/slog"
@@ -30,6 +31,7 @@ import (
 	"github.com/rhisijmuiden/portwell/internal/protocols"
 	"github.com/rhisijmuiden/portwell/internal/safety"
 	"github.com/rhisijmuiden/portwell/internal/secret"
+	"github.com/rhisijmuiden/portwell/internal/security"
 	"github.com/rhisijmuiden/portwell/internal/server"
 	"github.com/rhisijmuiden/portwell/internal/stats"
 	"github.com/rhisijmuiden/portwell/internal/store"
@@ -214,16 +216,32 @@ func run(ctx context.Context, cfgPath string, underService bool, ready chan<- er
 	entraSvc.OnUserDisabled = reg.KickUser
 	go entraSvc.Run(ctx)
 
+	secSet, err := security.Load(ctx, st)
+	if err != nil {
+		log.Error("security settings are invalid, using defaults", "err", err)
+	}
+	guard := security.NewGuard(secSet)
+	bw := bandwidth.New(st)
+	limiter := auth.NewLimiter()
+	limiter.OnBlock = func(proto, ip, user string, until time.Time) {
+		detail := "address blocked until " + until.Format(time.RFC3339)
+		if user != "" {
+			detail = "user name blocked from this address until " + until.Format(time.RFC3339)
+		}
+		log.Warn("brute-force protection blocked a client", "protocol", proto, "ip", ip, "user", user, "until", until)
+		activity.Add(store.AuditEvent{Username: user, Protocol: proto, Action: "blocked", RemoteAddr: ip, OK: false, Detail: detail})
+	}
+
 	var protoMgr *protocols.Manager
 	authn := &auth.Authenticator{
-		Store: st, Limiter: auth.NewLimiter(), Log: log,
+		Store: st, Limiter: limiter, Log: log,
 		AllowAccountPassword: func() bool { return protoMgr.Settings().AllowAccountPassword },
 		OnFailure: func(proto, user, ip, reason string) {
 			activity.Add(store.AuditEvent{Username: user, Protocol: proto, Action: "login", RemoteAddr: ip, OK: false, Detail: reason})
 		},
 	}
 	trusted := server.ParseCIDRs(cfg.HTTP.TrustedProxies)
-	deps := &protocols.Deps{Auth: authn, VFS: vfsMgr, Presence: reg, Audit: activity, Store: st, Log: log, DataDir: cfg.DataDir, TrustedProxies: trusted}
+	deps := &protocols.Deps{Auth: authn, VFS: vfsMgr, Presence: reg, Audit: activity, Store: st, Log: log, DataDir: cfg.DataDir, TrustedProxies: trusted, Guard: guard, Bandwidth: bw}
 	protoMgr = protocols.NewManager(deps, func(r *http.Request) string { return srv.ClientIP(r) })
 	backupSvc := backup.New(backup.Options{
 		Store: st, Box: box, VFS: vfsMgr, Mail: mailSvc, Log: log, DataDir: cfg.DataDir, ConfigPath: cfg.Path(),
@@ -245,8 +263,9 @@ func run(ctx context.Context, cfgPath string, underService bool, ready chan<- er
 	srv = server.New(server.Options{
 		Config: cfg, Store: st, Updates: upd, UI: webui.FS(), Log: log, Box: box, VFS: vfsMgr,
 		Presence: reg, Audit: activity, Auth: authn, Entra: entraSvc, Protocols: protoMgr, Docker: docker,
-		Mail: mailSvc, Backup: backupSvc, Safety: protect, Alerts: alertEngine, Stats: collector,
+		Mail: mailSvc, Backup: backupSvc, Safety: protect, Alerts: alertEngine, Stats: collector, Guard: guard, Bandwidth: bw,
 	})
+	srv.ApplySecurity(secSet)
 	protoSet, err := protocols.Load(ctx, st, docker)
 	if err != nil {
 		log.Error("protocol settings are invalid, using defaults", "err", err)
@@ -302,6 +321,32 @@ func ResetToken(cfgPath string) error {
 		return err
 	}
 	fmt.Printf("New admin token: %s\n(saved to %s)\n", token, path)
+	return nil
+}
+
+// ResetIPRules removes every IP access rule (recovery when an
+// administrator locked themselves out). The running server must be
+// restarted to pick it up.
+func ResetIPRules(cfgPath string) error {
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	st, err := store.Open(ctx, cfg.Database.Driver, cfg.Database.DSN, cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	set, err := security.Load(ctx, st)
+	if err != nil {
+		set = security.Defaults()
+	}
+	set.Rules, set.AllowlistOnly = []security.Rule{}, []string{}
+	if err := security.Save(ctx, st, &set); err != nil {
+		return err
+	}
+	fmt.Println("All IP access rules were removed. Restart Portwell to apply this.")
 	return nil
 }
 

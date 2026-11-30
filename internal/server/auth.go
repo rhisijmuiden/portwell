@@ -212,13 +212,13 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := s.clientIP(r)
-	if s.auth != nil && s.auth.Limiter.Blocked(ip, "admin-token") {
+	if s.auth != nil && s.auth.Limiter.Blocked("web", ip, "admin-token") {
 		writeError(w, http.StatusTooManyRequests, "locked", auth.ErrLocked.Error())
 		return
 	}
 	if !s.checkToken(r.Context(), body.Token) {
 		if s.auth != nil {
-			s.auth.Limiter.Fail(ip, "admin-token")
+			s.auth.Limiter.Fail("web", ip, "admin-token")
 		}
 		time.Sleep(500 * time.Millisecond) // slow down guessing
 		s.auditWeb(r, nil, "login", false, "admin token rejected")
@@ -250,13 +250,7 @@ func (s *Server) handlePasswordLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "invalid_credentials", "The user name or password is not correct.")
 		return
 	}
-	if err := s.startSession(w, r, u.ID, "password"); err != nil {
-		writeError(w, http.StatusInternalServerError, "session_failed", err.Error())
-		return
-	}
-	_ = s.store.TouchLogin(r.Context(), u.ID)
-	s.auditWeb(r, u, "login", true, "password")
-	writeJSON(w, http.StatusOK, map[string]bool{"authenticated": true})
+	s.finishPasswordStep(w, r, u, "password")
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {

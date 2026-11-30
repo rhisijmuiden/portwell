@@ -3,7 +3,8 @@ import { Lock } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../components/ui'
-import { api } from '../lib/api'
+import { MfaStep } from '../components/TwoFactor'
+import { api, type LoginStep } from '../lib/api'
 import { AuthFrame } from './Login'
 
 const inputCls =
@@ -16,13 +17,22 @@ export function Invite({ token }: { token: string }) {
   const info = useQuery({ queryKey: ['invite', token], queryFn: () => api.inviteInfo(token), retry: false })
   const [pw, setPw] = useState('')
   const [pw2, setPw2] = useState('')
+  const [step, setStep] = useState<LoginStep | null>(null)
+  const finish = () => {
+    window.history.replaceState(null, '', '/')
+    qc.invalidateQueries({ queryKey: ['session'] })
+  }
   const accept = useMutation({
     mutationFn: () => api.acceptInvite(token, pw),
-    onSuccess: () => {
-      window.history.replaceState(null, '', '/')
-      qc.invalidateQueries({ queryKey: ['session'] })
-    },
+    onSuccess: (r) => (r.authenticated || !r.mfa ? finish() : setStep(r)),
   })
+  if (step?.mfa && step.ticket) {
+    return (
+      <AuthFrame>
+        <MfaStep ticket={step.ticket} mode={step.mfa} onDone={finish} onCancel={() => (window.location.href = '/')} />
+      </AuthFrame>
+    )
+  }
   const mismatch = pw2 !== '' && pw !== pw2
   return (
     <AuthFrame>

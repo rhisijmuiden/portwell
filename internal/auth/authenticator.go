@@ -43,7 +43,7 @@ type Result struct {
 }
 
 func (a *Authenticator) fail(protocol, user, ip, reason string) {
-	a.Limiter.Fail(ip, user)
+	a.Limiter.Fail(protocol, ip, user)
 	if a.OnFailure != nil {
 		a.OnFailure(protocol, user, ip, reason)
 	}
@@ -54,7 +54,7 @@ func (a *Authenticator) fail(protocol, user, ip, reason string) {
 // accounts, their own password).
 func (a *Authenticator) Password(ctx context.Context, protocol, username, secret, ip string) (*Result, error) {
 	username = strings.TrimSpace(username)
-	if a.Limiter.Blocked(ip, username) {
+	if a.Limiter.Blocked(protocol, ip, username) {
 		return nil, ErrLocked
 	}
 	u, err := a.Store.GetUserByUsername(ctx, username)
@@ -85,6 +85,11 @@ func (a *Authenticator) Password(ctx context.Context, protocol, username, secret
 		}
 	}
 	allowPw := a.AllowAccountPassword == nil || a.AllowAccountPassword()
+	// With two-factor sign-in the account password alone must not open the
+	// file protocols: those users need an app password or an SSH key.
+	if allowPw && a.Store.MFAEnabled(ctx, u.ID) {
+		allowPw = false
+	}
 	if u.Source == "local" && u.HasPassword() && allowPw && VerifyPassword(u.PasswordHash, secret) {
 		a.Limiter.Success(ip, username)
 		_ = a.Store.TouchLogin(ctx, u.ID)
@@ -96,7 +101,7 @@ func (a *Authenticator) Password(ctx context.Context, protocol, username, secret
 
 // LocalPassword checks a local account's own password (web sign-in).
 func (a *Authenticator) LocalPassword(ctx context.Context, username, password, ip string) (*store.User, error) {
-	if a.Limiter.Blocked(ip, username) {
+	if a.Limiter.Blocked("web", ip, username) {
 		return nil, ErrLocked
 	}
 	u, err := a.Store.GetUserByUsername(ctx, username)
@@ -115,7 +120,7 @@ func (a *Authenticator) LocalPassword(ctx context.Context, username, password, i
 
 // PublicKey verifies an SSH key for SFTP/SCP.
 func (a *Authenticator) PublicKey(ctx context.Context, username string, key ssh.PublicKey, ip string) (*Result, error) {
-	if a.Limiter.Blocked(ip, username) {
+	if a.Limiter.Blocked(ProtoSFTP, ip, username) {
 		return nil, ErrLocked
 	}
 	u, err := a.Store.GetUserByUsername(ctx, username)

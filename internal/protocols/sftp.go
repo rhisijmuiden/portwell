@@ -131,6 +131,10 @@ func (c *idleConn) Write(b []byte) (int, error) {
 }
 
 func (s *sshServer) handle(nc net.Conn) {
+	if !s.deps.allowed(auth.ProtoSFTP, nc.RemoteAddr().String()) {
+		nc.Close()
+		return
+	}
 	timeout := time.Duration(s.set.IdleTimeout) * time.Second
 	if timeout <= 0 {
 		timeout = 15 * time.Minute

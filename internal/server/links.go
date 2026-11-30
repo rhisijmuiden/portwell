@@ -417,13 +417,13 @@ func (s *Server) handlePublicUnlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip, key := s.clientIP(r), "link:"+o.link.ID
-	if s.auth != nil && s.auth.Limiter.Blocked(ip, key) {
+	if s.auth != nil && s.auth.Limiter.Blocked("web", ip, key) {
 		writeError(w, http.StatusTooManyRequests, "locked", auth.ErrLocked.Error())
 		return
 	}
 	if !o.link.HasPassword() || !auth.VerifyPassword(o.link.PasswordHash, body.Password) {
 		if s.auth != nil {
-			s.auth.Limiter.Fail(ip, key)
+			s.auth.Limiter.Fail("web", ip, key)
 		}
 		time.Sleep(300 * time.Millisecond)
 		writeError(w, http.StatusUnauthorized, "wrong_password", "The password is not correct.")
