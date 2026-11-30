@@ -23,6 +23,9 @@ type Log struct {
 	closed bool
 	// Retention removes older events (0 keeps everything).
 	Retention time.Duration
+	// OnEvent, when set, sees every event as it is added (alert rules).
+	// It must not block. Set it before the first event is added.
+	OnEvent func(store.AuditEvent)
 }
 
 // New starts the writer.
@@ -39,6 +42,9 @@ func (l *Log) Add(e store.AuditEvent) {
 	}
 	if e.At.IsZero() {
 		e.At = time.Now().UTC()
+	}
+	if l.OnEvent != nil {
+		l.OnEvent(e)
 	}
 	l.mu.RLock()
 	defer l.mu.RUnlock()

@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
-  Activity, CircleUser, DatabaseBackup, FolderOpen, FolderTree, Link2, HardDrive, Info, KeyRound, LayoutDashboard, Mail, Network, ScrollText, Settings, Users, UsersRound,
+  Activity, BarChart3, BellRing, CircleUser, DatabaseBackup, FolderOpen, FolderTree, Link2, HardDrive, Info, KeyRound, LayoutDashboard, Mail, Network, ScrollText, Settings, Users, UsersRound,
 } from 'lucide-react'
 
 export interface NavItem {
@@ -20,6 +20,7 @@ export const navigation: NavGroup[] = [
     key: 'overview',
     items: [
       { key: 'dashboard', path: '/', icon: LayoutDashboard },
+      { key: 'statistics', path: '/statistics', icon: BarChart3 },
       { key: 'connections', path: '/connections', icon: Activity },
     ],
   },
@@ -47,6 +48,7 @@ export const navigation: NavGroup[] = [
       { key: 'mail', path: '/mail', icon: Mail },
       { key: 'backups', path: '/backups', icon: DatabaseBackup },
       { key: 'activity', path: '/activity', icon: ScrollText },
+      { key: 'alerts', path: '/alerts', icon: BellRing },
       { key: 'settings', path: '/settings', icon: Settings },
       { key: 'info', path: '/info', icon: Info },
     ],

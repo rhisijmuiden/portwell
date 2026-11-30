@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/rhisijmuiden/portwell/internal/alerts"
 	"github.com/rhisijmuiden/portwell/internal/audit"
 	"github.com/rhisijmuiden/portwell/internal/auth"
 	"github.com/rhisijmuiden/portwell/internal/backup"
@@ -22,6 +23,7 @@ import (
 	"github.com/rhisijmuiden/portwell/internal/presence"
 	"github.com/rhisijmuiden/portwell/internal/protocols"
 	"github.com/rhisijmuiden/portwell/internal/secret"
+	"github.com/rhisijmuiden/portwell/internal/stats"
 	"github.com/rhisijmuiden/portwell/internal/store"
 	"github.com/rhisijmuiden/portwell/internal/updater"
 	"github.com/rhisijmuiden/portwell/internal/version"
@@ -46,6 +48,8 @@ type Options struct {
 	Protocols *protocols.Manager
 	Mail      *pmail.Service
 	Backup    *backup.Service
+	Alerts    *alerts.Engine
+	Stats     *stats.Collector
 	Docker    bool
 }
 
@@ -71,6 +75,10 @@ type Server struct {
 	docker    bool
 	trusted   []*net.IPNet
 	web       *webPresence
+	alerts    *alerts.Engine
+	stats     *stats.Collector
+	// storageCache keeps the free space of the backends for a minute.
+	storageCache storageCache
 }
 
 // New builds the server.
@@ -81,6 +89,7 @@ func New(o Options) *Server {
 		entra: o.Entra, protocols: o.Protocols, mail: o.Mail, backup: o.Backup, docker: o.Docker, trusted: ParseCIDRs(o.Config.HTTP.TrustedProxies),
 	}
 	s.web = newWebPresence(s)
+	s.alerts, s.stats = o.Alerts, o.Stats
 	return s
 }
 
@@ -248,6 +257,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/connections", admin(s.handleConnections))
 	mux.HandleFunc("DELETE /api/v1/connections/{id}", admin(s.handleKick))
 	mux.HandleFunc("GET /api/v1/activity", admin(s.handleActivity))
+	mux.HandleFunc("GET /api/v1/activity/export", admin(s.handleActivityExport))
+
+	// Alert rules and statistics.
+	mux.HandleFunc("GET /api/v1/alerts", admin(s.handleListAlerts))
+	mux.HandleFunc("POST /api/v1/alerts", admin(s.handleCreateAlert))
+	mux.HandleFunc("POST /api/v1/alerts/test", admin(s.handleTestAlert))
+	mux.HandleFunc("PUT /api/v1/alerts/{id}", admin(s.handleUpdateAlert))
+	mux.HandleFunc("DELETE /api/v1/alerts/{id}", admin(s.handleDeleteAlert))
+	mux.HandleFunc("GET /api/v1/stats", admin(s.handleStats))
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "Unknown API endpoint.")

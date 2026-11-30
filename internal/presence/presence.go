@@ -54,6 +54,35 @@ type Registry struct {
 	conns map[string]*Conn
 	subs  map[chan Event]struct{}
 	stop  chan struct{}
+	// totals counts every byte transferred since start, per protocol,
+	// including connections that have closed (used for statistics).
+	totals sync.Map // protocol -> *counter
+}
+
+type counter struct{ in, out atomic.Int64 }
+
+// Traffic is the number of bytes moved by one protocol.
+type Traffic struct{ In, Out int64 }
+
+// Totals returns the bytes transferred since start, per protocol.
+func (r *Registry) Totals() map[string]Traffic {
+	out := map[string]Traffic{}
+	r.totals.Range(func(k, v any) bool {
+		c := v.(*counter)
+		out[k.(string)] = Traffic{In: c.in.Load(), Out: c.out.Load()}
+		return true
+	})
+	return out
+}
+
+func (r *Registry) count(protocol string, in, out int64) {
+	v, ok := r.totals.Load(protocol)
+	if !ok {
+		v, _ = r.totals.LoadOrStore(protocol, &counter{})
+	}
+	c := v.(*counter)
+	c.in.Add(in)
+	c.out.Add(out)
 }
 
 // New starts a registry; Close stops its background poller.
@@ -139,6 +168,7 @@ func (c *Conn) AddBytes(in, out int64) {
 	}
 	c.in.Add(in)
 	c.out.Add(out)
+	c.r.count(c.Protocol, in, out)
 	c.touch()
 }
 

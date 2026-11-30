@@ -31,7 +31,9 @@
     "account": "Mijn account",
     "files": "Bestanden",
     "links": "Deellinks",
-    "myLinks": "Mijn links"
+    "myLinks": "Mijn links",
+    "statistics": "Statistieken",
+    "alerts": "Meldingen"
   },
   "topbar": {
     "info": "Info",
@@ -605,7 +607,36 @@
       "share_access_changed": "Toegang share gewijzigd",
       "protocols_changed": "Protocollen gewijzigd",
       "entra_settings_changed": "Microsoft 365-instellingen gewijzigd",
-      "auth_settings_changed": "Aanmeldinstellingen gewijzigd"
+      "auth_settings_changed": "Aanmeldinstellingen gewijzigd",
+      "activity_exported": "Activiteitenlog geëxporteerd",
+      "alert_created": "Meldingsregel gemaakt",
+      "alert_updated": "Meldingsregel gewijzigd",
+      "alert_deleted": "Meldingsregel verwijderd"
+    },
+    "noMatch": "Geen activiteit gevonden met deze filters",
+    "export": {
+      "csv": "Exporteer CSV",
+      "json": "Exporteer JSON"
+    },
+    "filter": {
+      "search": "Zoek op pad, gebruiker, adres…",
+      "action": "Actie",
+      "allActions": "Alle acties",
+      "protocol": "Protocol",
+      "allProtocols": "Alle protocollen",
+      "user": "Gebruikersnaam",
+      "from": "Vanaf datum",
+      "to": "Tot en met datum",
+      "failed": "Alleen mislukt",
+      "clear": "Wissen",
+      "actions": {
+        "changes": "Bestandswijzigingen",
+        "upload": "Uploads",
+        "download": "Downloads",
+        "delete": "Verwijderingen",
+        "rename": "Hernoemingen",
+        "login": "Aanmeldingen"
+      }
     }
   },
   "account": {
@@ -1038,7 +1069,8 @@
       "password_reset": "Link nieuw wachtwoord",
       "share_link": "Deellink",
       "backup_report": "Backuprapport",
-      "test": "Testmail"
+      "test": "Testmail",
+      "alert": "Melding"
     },
     "templateUse": {
       "invite": "Verstuurd via Gebruikers > Uitnodigen.",
@@ -1046,7 +1078,8 @@
       "password_reset": "Verstuurd via Gebruikers > Uitnodigen.",
       "share_link": "Verstuurd vanuit bestandsbeheer en Mijn links.",
       "backup_report": "Verstuurd na een backup.",
-      "test": "Verstuurd met Testmail versturen."
+      "test": "Verstuurd met Testmail versturen.",
+      "alert": "Verstuurd door meldingsregels onder Systeem > Meldingen."
     },
     "log": {
       "title": "Verstuurde mail",
@@ -1272,5 +1305,118 @@
       "empty": "Er is nog niets gedraaid",
       "log": "Log"
     }
+  },
+  "alerts": {
+    "title": "Meldingen",
+    "desc": "Krijg een e-mail als er iets gebeurt, zoals wijzigingen in een map of herhaald mislukte aanmeldingen.",
+    "new": "Nieuwe melding",
+    "edit": "Melding bewerken",
+    "editorDesc": "Gebeurtenissen worden per periode gebundeld in één mail.",
+    "off": "Uit",
+    "empty": "Nog geen meldingen",
+    "emptyDesc": "Begin met een sjabloon, bijvoorbeeld een mail als bestanden in een map wijzigen.",
+    "noMail": "Meldingen gaan per e-mail, maar de mailserver is nog niet ingesteld.",
+    "setupMail": "Mailserver instellen",
+    "lastFired": "Laatst verstuurd {{when}} · {{count}} mails",
+    "neverFired": "Nog niet verstuurd",
+    "anyAction": "Elke actie",
+    "onlyFailuresShort": "alleen mislukt",
+    "thresholdShort": "≥ {{count}} in {{minutes}} min",
+    "sendTest": "Testmail versturen",
+    "testOk": "Testmail verstuurd naar de ontvangers.",
+    "presets": {
+      "folder": {
+        "title": "Wijzigingen in map",
+        "desc": "Uploads, verwijderingen en hernoemingen in een map.",
+        "name": "Wijzigingen in map"
+      },
+      "failedLogins": {
+        "title": "Mislukte aanmeldingen",
+        "desc": "5 of meer mislukte aanmeldingen binnen 15 minuten.",
+        "name": "Mislukte aanmeldingen"
+      },
+      "downloads": {
+        "title": "Downloads",
+        "desc": "Iemand downloadt uit een gevoelige map.",
+        "name": "Downloads uit map"
+      },
+      "custom": {
+        "title": "Zelf instellen",
+        "desc": "Kies alle filters zelf.",
+        "name": ""
+      }
+    },
+    "f": {
+      "name": "Naam",
+      "recipients": "Versturen naar",
+      "recipientsHint": "E-mailadressen, gescheiden door komma's.",
+      "paths": "Mappen",
+      "pathsHint": "Eén per regel, zoals gebruikers ze zien. Submappen tellen mee. * staat voor elke naam, / betekent overal. Laat leeg om ook gebeurtenissen zonder map mee te nemen, zoals aanmeldingen.",
+      "actions": "Acties",
+      "actionsHint": "Niets gekozen betekent elke actie, ook beheerwijzigingen.",
+      "users": "Alleen deze gebruikers",
+      "usersHint": "Gebruikersnamen, gescheiden door komma's. Leeg betekent iedereen.",
+      "protocols": "Alleen deze protocollen",
+      "window": "Gebeurtenissen bundelen per",
+      "windowHint": "Eén mail per periode in plaats van één per gebeurtenis.",
+      "threshold": "Minimum aantal",
+      "thresholdHint": "Alleen mailen als er minstens zoveel in de periode gebeuren.",
+      "lang": "Taal van de mail",
+      "langDefault": "Standaard van de mailserver",
+      "onlyFailures": "Alleen mislukte gebeurtenissen",
+      "onlyFailuresHint": "Bijvoorbeeld mislukte aanmeldingen of geweigerde uploads.",
+      "enabled": "Melding staat aan"
+    },
+    "windows": {
+      "0": "Direct versturen",
+      "5": "5 minuten",
+      "15": "15 minuten",
+      "60": "1 uur",
+      "1440": "1 dag"
+    }
+  },
+  "stats": {
+    "title": "Statistieken",
+    "desc": "Live sessies, dataverkeer en opslaggebruik.",
+    "refresh": "Vernieuwen",
+    "ranges": {
+      "24h": "24 uur",
+      "7d": "7 dagen",
+      "30d": "30 dagen"
+    },
+    "live": "Live sessies",
+    "liveUsers_one": "{{count}} gebruiker",
+    "liveUsers_other": "{{count}} gebruikers",
+    "throughput": "Huidige doorvoer",
+    "uploaded": "Geüpload",
+    "downloaded": "Gedownload",
+    "files_one": "{{count}} bestand",
+    "files_other": "{{count}} bestanden",
+    "failedLogins": "Mislukte aanmeldingen",
+    "changes_one": "{{count}} bestandswijziging",
+    "changes_other": "{{count}} bestandswijzigingen",
+    "traffic": "Dataverkeer",
+    "trafficDesc": {
+      "24h": "Per uur, afgelopen 24 uur.",
+      "7d": "Per dag, afgelopen 7 dagen.",
+      "30d": "Per dag, afgelopen 30 dagen."
+    },
+    "peak_one": "piek {{count}} sessie",
+    "peak_other": "piek {{count}} sessies",
+    "storage": "Opslaggebruik",
+    "storageDesc": "Vrije ruimte per opslaglocatie.",
+    "noStorage": "Nog geen opslag toegevoegd",
+    "freeOf": "{{free}} vrij van {{total}}",
+    "unknownSize": "Grootte niet beschikbaar",
+    "disabled": "Uitgeschakeld",
+    "database": "Database ({{driver}})",
+    "byProtocol": "Verkeer per protocol",
+    "byProtocolDesc": "Geüpload en gedownload in deze periode.",
+    "noTraffic": "Geen verkeer in deze periode.",
+    "open_one": "{{count}} open",
+    "open_other": "{{count}} open",
+    "topUsers": "Actiefste gebruikers",
+    "topUsersDesc": "Op hoeveelheid data in deze periode.",
+    "transfers": "Overdrachten"
   }
 }

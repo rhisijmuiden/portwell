@@ -59,5 +59,21 @@
   "backup.files": "Bestanden",
   "backup.size": "Grootte",
   "backup.error": "Fout",
-  "backup.button": "Backups openen"
+  "backup.button": "Backups openen",
+
+  "alert.subject": "Melding \"{rule}\": {count} nieuwe gebeurtenissen op {org}",
+  "alert.preheader": "{count} gebeurtenissen vallen onder je meldingsregel.",
+  "alert.heading": "Melding: {rule}",
+  "alert.body": "Tussen {from} en {until} vielen {count} gebeurtenissen op {org} onder deze meldingsregel.",
+  "alert.bodyOne": "Op {date} viel een gebeurtenis op {org} onder deze meldingsregel.",
+  "alert.failed": "mislukt",
+  "alert.truncated": "Alleen de eerste {count} gebeurtenissen staan hierboven. Het activiteitenlog bevat ze allemaal.",
+  "alert.button": "Activiteitenlog openen",
+  "alert.actions.login": "Aanmelding",
+  "alert.actions.upload": "Geüpload",
+  "alert.actions.download": "Gedownload",
+  "alert.actions.delete": "Verwijderd",
+  "alert.actions.mkdir": "Map gemaakt",
+  "alert.actions.rename": "Hernoemd",
+  "alert.actions.copy": "Gekopieerd"
 }

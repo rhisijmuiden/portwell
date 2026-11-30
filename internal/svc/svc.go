@@ -21,6 +21,7 @@ import (
 
 	"github.com/kardianos/service"
 
+	"github.com/rhisijmuiden/portwell/internal/alerts"
 	"github.com/rhisijmuiden/portwell/internal/audit"
 	"github.com/rhisijmuiden/portwell/internal/auth"
 	"github.com/rhisijmuiden/portwell/internal/config"
@@ -29,6 +30,7 @@ import (
 	"github.com/rhisijmuiden/portwell/internal/protocols"
 	"github.com/rhisijmuiden/portwell/internal/secret"
 	"github.com/rhisijmuiden/portwell/internal/server"
+	"github.com/rhisijmuiden/portwell/internal/stats"
 	"github.com/rhisijmuiden/portwell/internal/store"
 	"github.com/rhisijmuiden/portwell/internal/updater"
 	"github.com/rhisijmuiden/portwell/internal/version"
@@ -200,6 +202,13 @@ func run(ctx context.Context, cfgPath string, underService bool, ready chan<- er
 	defer reg.Close()
 	activity := audit.New(st, log)
 	defer activity.Close()
+	var srv *server.Server
+	mailSvc := mail.New(st, box, log)
+	mailSvc.BaseURL = func() string { return srv.BaseURL() }
+	// Alert rules see every activity event; set the hook before anything
+	// can log one.
+	alertEngine := alerts.New(st, mailSvc, log, func() string { return srv.BaseURL() })
+	activity.OnEvent = alertEngine.Observe
 	entraSvc := entra.New(st, box, log)
 	entraSvc.OnUserDisabled = reg.KickUser
 	go entraSvc.Run(ctx)
@@ -214,19 +223,25 @@ func run(ctx context.Context, cfgPath string, underService bool, ready chan<- er
 	}
 	trusted := server.ParseCIDRs(cfg.HTTP.TrustedProxies)
 	deps := &protocols.Deps{Auth: authn, VFS: vfsMgr, Presence: reg, Audit: activity, Store: st, Log: log, DataDir: cfg.DataDir, TrustedProxies: trusted}
-	var srv *server.Server
 	protoMgr = protocols.NewManager(deps, func(r *http.Request) string { return srv.ClientIP(r) })
-	mailSvc := mail.New(st, box, log)
-	mailSvc.BaseURL = func() string { return srv.BaseURL() }
 	backupSvc := backup.New(backup.Options{
 		Store: st, Box: box, VFS: vfsMgr, Mail: mailSvc, Log: log, DataDir: cfg.DataDir, ConfigPath: cfg.Path(),
 		DBDriver: cfg.Database.Driver, DSN: cfg.Database.DSN, BaseURL: func() string { return srv.BaseURL() }, Restart: restart,
 	})
 	go backupSvc.Run(ctx)
+	collector := stats.New(st, reg, log)
+	// The alert engine and statistics collector write to the database when
+	// they stop, so wait for them before the database closes.
+	bgCtx, bgCancel := context.WithCancel(ctx)
+	var bg sync.WaitGroup
+	bg.Add(2)
+	go func() { defer bg.Done(); alertEngine.Run(bgCtx) }()
+	go func() { defer bg.Done(); collector.Run(bgCtx) }()
+	defer func() { bgCancel(); bg.Wait() }()
 	srv = server.New(server.Options{
 		Config: cfg, Store: st, Updates: upd, UI: webui.FS(), Log: log, Box: box, VFS: vfsMgr,
 		Presence: reg, Audit: activity, Auth: authn, Entra: entraSvc, Protocols: protoMgr, Docker: docker,
-		Mail: mailSvc, Backup: backupSvc,
+		Mail: mailSvc, Backup: backupSvc, Alerts: alertEngine, Stats: collector,
 	})
 	protoSet, err := protocols.Load(ctx, st, docker)
 	if err != nil {

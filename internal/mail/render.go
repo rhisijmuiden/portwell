@@ -40,10 +40,11 @@ const (
 	TplPasswordLink = "password_reset"
 	TplShareLink    = "share_link"
 	TplBackupReport = "backup_report"
+	TplAlert        = "alert"
 )
 
 // Templates lists every template, in the order the UI shows them.
-var Templates = []string{TplInvite, TplInviteEntra, TplPasswordLink, TplShareLink, TplBackupReport, TplTest}
+var Templates = []string{TplInvite, TplInviteEntra, TplPasswordLink, TplShareLink, TplBackupReport, TplAlert, TplTest}
 
 // Template data.
 type (
@@ -85,6 +86,30 @@ type (
 		URL      string
 	}
 )
+
+// AlertEvent is one event listed in an alert mail.
+type AlertEvent struct {
+	At       time.Time
+	User     string
+	Action   string
+	Path     string
+	Target   string
+	Protocol string
+	Address  string
+	OK       bool
+	Detail   string
+}
+
+// AlertData is for TplAlert.
+type AlertData struct {
+	Rule          string
+	Count         int
+	From, Until   time.Time
+	WindowMinutes int
+	Events        []AlertEvent
+	Truncated     bool
+	URL           string
+}
 
 // Rendered is a mail ready to send.
 type Rendered struct {
@@ -253,6 +278,54 @@ func build(b Branding, name string, t translator, data any) (content, error) {
 		if d.URL != "" {
 			c.Button, c.URL = t.T("backup.button"), d.URL
 		}
+	case TplAlert:
+		d, _ := data.(AlertData)
+		n := fmt.Sprint(d.Count)
+		c.Subject = t.T("alert.subject", "rule", d.Rule, "count", n, "org", org)
+		c.Preheader = t.T("alert.preheader", "count", n)
+		c.Heading = t.T("alert.heading", "rule", d.Rule)
+		if d.Count == 1 {
+			c.Paragraphs = []string{t.T("alert.bodyOne", "org", org, "date", t.date(d.From))}
+		} else {
+			c.Paragraphs = []string{t.T("alert.body", "count", n, "org", org, "from", t.date(d.From), "until", t.date(d.Until))}
+		}
+		failed := 0
+		for _, e := range d.Events {
+			if !e.OK {
+				failed++
+			}
+			label := e.At.Local().Format("2006-01-02 15:04:05")
+			if e.User != "" {
+				label += " · " + e.User
+			}
+			action := t.T("alert.actions." + e.Action)
+			if action == "alert.actions."+e.Action {
+				action = e.Action
+			}
+			v := action
+			if e.Path != "" {
+				v += " " + e.Path
+			}
+			if e.Target != "" {
+				v += " → " + e.Target
+			}
+			if !e.OK {
+				v += " (" + t.T("alert.failed") + ")"
+			}
+			if e.Protocol != "" || e.Address != "" {
+				v += " · " + strings.TrimSpace(strings.ToUpper(e.Protocol)+" "+e.Address)
+			}
+			c.Details = append(c.Details, detail{label, v})
+		}
+		if len(d.Events) > 0 && failed == len(d.Events) {
+			c.Tone = "danger"
+		}
+		if d.Truncated {
+			c.Note = t.T("alert.truncated", "count", fmt.Sprint(len(d.Events)))
+		}
+		if d.URL != "" {
+			c.Button, c.URL = t.T("alert.button"), d.URL
+		}
 	default:
 		return c, fmt.Errorf("unknown mail template %q", name)
 	}
@@ -346,6 +419,12 @@ func Sample(name, lang string) any {
 		return InviteData{Name: "Alex de Vries", Username: "alex@example.com", URL: "https://files.example.com/", InvitedBy: "Sam Jansen"}
 	case TplShareLink:
 		return ShareData{Sender: "Sam Jansen", ItemName: "Campaign 2027", IsDir: true, URL: "https://files.example.com/s/…", ExpiresAt: &exp, PasswordProtected: true, Message: share}
+	case TplAlert:
+		return AlertData{Rule: "Contracts folder", Count: 3, From: now.Add(-4 * time.Minute), Until: now, WindowMinutes: 5, URL: "https://files.example.com/activity", Events: []AlertEvent{
+			{At: now.Add(-4 * time.Minute), User: "alex", Action: "upload", Path: "/Contracts/Offer 2027.pdf", Protocol: "sftp", Address: "203.0.113.24", OK: true},
+			{At: now.Add(-2 * time.Minute), User: "alex", Action: "rename", Path: "/Contracts/Draft.docx", Target: "/Contracts/Final.docx", Protocol: "web", Address: "203.0.113.24", OK: true},
+			{At: now, User: "sam", Action: "delete", Path: "/Contracts/Old.pdf", Protocol: "ftps", Address: "198.51.100.7", OK: true},
+		}}
 	case TplBackupReport:
 		return BackupData{JobName: "Nightly offsite", OK: false, Kind: "incremental", Started: now.Add(-3 * time.Minute), Duration: 3 * time.Minute, Error: "connect ftp.example.com:21: connection refused", URL: "https://files.example.com/backups"}
 	}
