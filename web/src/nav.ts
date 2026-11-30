@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
-  Activity, CircleUser, DatabaseBackup, FolderOpen, FolderTree, Link2, HardDrive, Info, KeyRound, LayoutDashboard, Mail, Network, ScrollText, Settings, Users, UsersRound,
+  Activity, CircleUser, ShieldCheck, DatabaseBackup, FolderOpen, FolderTree, Link2, HardDrive, Info, KeyRound, LayoutDashboard, Mail, Network, ScrollText, Settings, Users, UsersRound,
 } from 'lucide-react'
 
 export interface NavItem {
@@ -29,6 +29,7 @@ export const navigation: NavGroup[] = [
       { key: 'users', path: '/users', icon: Users },
       { key: 'groups', path: '/groups', icon: UsersRound },
       { key: 'signIn', path: '/sign-in', icon: KeyRound },
+      { key: 'security', path: '/security', icon: ShieldCheck },
     ],
   },
   {

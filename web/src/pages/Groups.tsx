@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Search, ShieldCheck, Trash2, UsersRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { BandwidthFields } from '../components/Bandwidth'
+import { secApi, type Bandwidth } from '../lib/security'
 import { Avatar, Checkbox, ConfirmButton, EmptyState, ErrorNote, Field, Input, Modal, PermBadges, PermPicker, Toggle } from '../components/form'
 import { Badge, Button, Card, PageHeader } from '../components/ui'
 import { api, type Group, type GroupInput } from '../lib/api'
@@ -67,17 +69,22 @@ function GroupModal({ group, onClose }: { group: Group | null; onClose: () => vo
     if (detail.data && members === null) setMembers((detail.data.members ?? []).filter((m) => m.source === 'manual').map((m) => m.userId))
   }, [detail.data, members])
   const synced = (detail.data?.members ?? []).filter((m) => m.source === 'entra')
+  const savedBw = useQuery({ queryKey: ['group-bandwidth', group?.id], queryFn: () => secApi.groupBandwidth(group!.id), enabled: !!group })
+  const [bw, setBw] = useState<Bandwidth | null>(null)
 
   const done = () => {
     qc.invalidateQueries({ queryKey: ['groups'] })
     qc.invalidateQueries({ queryKey: ['users'] })
     qc.invalidateQueries({ queryKey: ['group'] })
+    qc.invalidateQueries({ queryKey: ['group-bandwidth'] })
+    qc.invalidateQueries({ queryKey: ['user-bandwidth'] })
     onClose()
   }
   const save = useMutation({
     mutationFn: async () => {
       const g = group ? await api.updateGroup(group.id, v) : await api.createGroup(v)
       if (members !== null || !group) await api.setGroupMembers(g.id, members ?? [])
+      if (bw !== null) await secApi.setGroupBandwidth(g.id, bw)
       return g
     },
     onSuccess: done,
@@ -117,6 +124,11 @@ function GroupModal({ group, onClose }: { group: Group | null; onClose: () => vo
         </Field>
         <div className="sm:col-span-2">
           <Toggle checked={v.isAdmin} onChange={(isAdmin) => set({ isAdmin })} label={t('groups.field.admin')} description={t('groups.field.adminDesc')} />
+        </div>
+        <div className="sm:col-span-2">
+          <div className="mb-1.5 text-[13px] font-medium">{t('bandwidth.groupTitle')}</div>
+          <p className="mb-3 text-[12.5px] text-muted">{t('bandwidth.groupHint')}</p>
+          <BandwidthFields value={bw ?? savedBw.data?.limit ?? { upKBps: 0, downKBps: 0 }} onChange={setBw} />
         </div>
         <Field label={t('groups.field.entra')} hint={t('groups.field.entraHint')} className="sm:col-span-2">
           <Input value={v.entraGroupId} onChange={(e) => set({ entraGroupId: e.target.value })} placeholder="00000000-0000-0000-0000-000000000000" className="font-mono text-[12.5px]" />

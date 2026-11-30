@@ -16,12 +16,14 @@ import (
 	"github.com/rhisijmuiden/portwell/internal/audit"
 	"github.com/rhisijmuiden/portwell/internal/auth"
 	"github.com/rhisijmuiden/portwell/internal/backup"
+	"github.com/rhisijmuiden/portwell/internal/bandwidth"
 	"github.com/rhisijmuiden/portwell/internal/config"
 	"github.com/rhisijmuiden/portwell/internal/entra"
 	pmail "github.com/rhisijmuiden/portwell/internal/mail"
 	"github.com/rhisijmuiden/portwell/internal/presence"
 	"github.com/rhisijmuiden/portwell/internal/protocols"
 	"github.com/rhisijmuiden/portwell/internal/secret"
+	"github.com/rhisijmuiden/portwell/internal/security"
 	"github.com/rhisijmuiden/portwell/internal/store"
 	"github.com/rhisijmuiden/portwell/internal/updater"
 	"github.com/rhisijmuiden/portwell/internal/version"
@@ -47,6 +49,10 @@ type Options struct {
 	Mail      *pmail.Service
 	Backup    *backup.Service
 	Docker    bool
+	// Guard applies IP access rules; Bandwidth throttles transfers. Both
+	// are created when nil.
+	Guard     *security.Guard
+	Bandwidth *bandwidth.Manager
 }
 
 // Server is the HTTP application.
@@ -71,6 +77,9 @@ type Server struct {
 	docker    bool
 	trusted   []*net.IPNet
 	web       *webPresence
+	guard     *security.Guard
+	bandwidth *bandwidth.Manager
+	mfa       *mfaTickets
 }
 
 // New builds the server.
@@ -81,6 +90,13 @@ func New(o Options) *Server {
 		entra: o.Entra, protocols: o.Protocols, mail: o.Mail, backup: o.Backup, docker: o.Docker, trusted: ParseCIDRs(o.Config.HTTP.TrustedProxies),
 	}
 	s.web = newWebPresence(s)
+	s.guard, s.bandwidth, s.mfa = o.Guard, o.Bandwidth, newMFATickets()
+	if s.guard == nil {
+		s.guard = security.NewGuard(security.Defaults())
+	}
+	if s.bandwidth == nil {
+		s.bandwidth = bandwidth.New(o.Store)
+	}
 	return s
 }
 
@@ -107,6 +123,9 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /api/v1/auth/methods", s.handleAuthMethods)
 	mux.HandleFunc("POST /api/v1/auth/login/password", s.handlePasswordLogin)
+	mux.HandleFunc("POST /api/v1/auth/login/mfa", s.handleMFALogin)
+	mux.HandleFunc("POST /api/v1/auth/login/mfa/setup", s.handleMFALoginSetup)
+	mux.HandleFunc("POST /api/v1/auth/login/mfa/enroll", s.handleMFALoginEnroll)
 	mux.HandleFunc("GET /api/v1/auth/entra/login", s.handleEntraLogin)
 	mux.HandleFunc("GET "+entra.RedirectPath, s.handleEntraCallback)
 	mux.HandleFunc("GET /api/v1/auth/invite/{token}", s.handleInviteInfo)
@@ -129,6 +148,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/me/ssh-keys", user(s.handleListSSHKeys))
 	mux.HandleFunc("POST /api/v1/me/ssh-keys", user(s.handleCreateSSHKey))
 	mux.HandleFunc("DELETE /api/v1/me/ssh-keys/{id}", user(s.handleDeleteSSHKey))
+	mux.HandleFunc("GET /api/v1/me/mfa", user(s.handleMyMFA))
+	mux.HandleFunc("POST /api/v1/me/mfa/setup", user(s.handleMyMFASetup))
+	mux.HandleFunc("POST /api/v1/me/mfa/enable", user(s.handleMyMFAEnable))
+	mux.HandleFunc("POST /api/v1/me/mfa/disable", user(s.handleMyMFADisable))
+	mux.HandleFunc("POST /api/v1/me/mfa/recovery-codes", user(s.handleMyRecoveryCodes))
 	mux.HandleFunc("GET /api/v1/me/shares", user(s.handleMyShares))
 	mux.HandleFunc("GET /api/v1/me/connection", user(s.handleConnectionInfo))
 	mux.HandleFunc("GET /api/v1/me/activity", user(s.handleMyActivity))
@@ -169,6 +193,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/users/{id}/access", admin(s.handleUserAccess))
 	mux.HandleFunc("GET /api/v1/users/{id}/folders", admin(s.handleUserFolders))
 	mux.HandleFunc("PUT /api/v1/users/{id}/folders", admin(s.handleSetUserFolders))
+	mux.HandleFunc("DELETE /api/v1/users/{id}/mfa", admin(s.handleAdminResetMFA))
+	mux.HandleFunc("GET /api/v1/users/{id}/bandwidth", admin(s.handleGetUserBandwidth))
+	mux.HandleFunc("PUT /api/v1/users/{id}/bandwidth", admin(s.handlePutUserBandwidth))
 
 	mux.HandleFunc("GET /api/v1/groups", admin(s.handleListGroups))
 	mux.HandleFunc("POST /api/v1/groups", admin(s.handleCreateGroup))
@@ -176,6 +203,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/groups/{id}", admin(s.handleUpdateGroup))
 	mux.HandleFunc("DELETE /api/v1/groups/{id}", admin(s.handleDeleteGroup))
 	mux.HandleFunc("PUT /api/v1/groups/{id}/members", admin(s.handleSetGroupMembers))
+	mux.HandleFunc("GET /api/v1/groups/{id}/bandwidth", admin(s.handleGetGroupBandwidth))
+	mux.HandleFunc("PUT /api/v1/groups/{id}/bandwidth", admin(s.handlePutGroupBandwidth))
+
+	mux.HandleFunc("GET /api/v1/security", admin(s.handleGetSecurity))
+	mux.HandleFunc("PUT /api/v1/security", admin(s.handlePutSecurity))
+	mux.HandleFunc("POST /api/v1/security/unblock", admin(s.handleUnblock))
 
 	mux.HandleFunc("GET /api/v1/storage/types", admin(s.handleStorageTypes))
 	mux.HandleFunc("GET /api/v1/storage/backends", admin(s.handleListBackends))
@@ -267,7 +300,7 @@ func (s *Server) Handler() http.Handler {
 		}
 		spa.ServeHTTP(w, r)
 	}))
-	return securityHeaders(logRequests(s.log, mux))
+	return securityHeaders(logRequests(s.log, s.guardWeb(mux)))
 }
 
 func (s *Server) channel(ctx context.Context) string {

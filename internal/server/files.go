@@ -69,7 +69,8 @@ func (s *Server) webView(w http.ResponseWriter, r *http.Request) (*vfs.UserFs, *
 	conn := s.web.get(r, s.principal(r))
 	ip := s.clientIP(r)
 	return view.WithHooks(vfs.Hooks{
-		OnBytes: conn.AddBytes,
+		OnBytes:  conn.AddBytes,
+		Throttle: s.bandwidth.Throttle(u.ID, "web"),
 		OnEvent: func(e vfs.Event) {
 			ev := store.AuditEvent{UserID: u.ID, Username: u.Username, Protocol: "web", Action: e.Action, Path: e.Path, Target: e.Target, RemoteAddr: ip, Bytes: e.Bytes, OK: e.Err == nil}
 			if e.Err != nil {

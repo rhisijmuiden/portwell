@@ -23,6 +23,8 @@ Usage:
                                        Manage the system service: install, uninstall,
                                        start, stop, restart, status
   portwell reset-token [--config FILE] Generate a new admin sign-in token
+  portwell reset-ip-rules [--config FILE]
+                                       Remove all IP access rules (if you locked yourself out)
   portwell healthcheck [--url URL]     Exit 0 when the server answers (Docker HEALTHCHECK)
   portwell version                     Print version information
 
@@ -66,6 +68,11 @@ func main() {
 		cfg := fs.String("config", config.DefaultPath(), "config file")
 		fs.Parse(args)
 		exitOn(svc.ResetToken(*cfg))
+	case "reset-ip-rules":
+		fs := flag.NewFlagSet("reset-ip-rules", flag.ExitOnError)
+		cfg := fs.String("config", config.DefaultPath(), "config file")
+		fs.Parse(args)
+		exitOn(svc.ResetIPRules(*cfg))
 	case "healthcheck":
 		fs := flag.NewFlagSet("healthcheck", flag.ExitOnError)
 		url := fs.String("url", "http://127.0.0.1:8080/api/v1/health", "health URL")

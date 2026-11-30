@@ -101,6 +101,8 @@ export interface UserView extends User {
   effectiveAdmin: boolean
   groups: GroupRef[]
   online: number
+  /** Two-factor sign-in is on for this (local) account. */
+  mfa?: boolean
 }
 
 export interface Session {
@@ -108,6 +110,13 @@ export interface Session {
   admin: boolean
   method?: string
   user?: User
+}
+
+/** Result of a password step: a session, or a second step (two-factor). */
+export interface LoginStep {
+  authenticated: boolean
+  mfa?: 'verify' | 'enroll'
+  ticket?: string
 }
 
 export interface AuthMethods { token: boolean; password: boolean; entra: boolean }
@@ -442,9 +451,9 @@ export const api = {
 
   session: () => request<Session>('GET', '/auth/session'),
   methods: () => request<AuthMethods>('GET', '/auth/methods'),
-  passwordLogin: (username: string, password: string) => request<{ authenticated: boolean }>('POST', '/auth/login/password', { username, password }),
+  passwordLogin: (username: string, password: string) => request<LoginStep>('POST', '/auth/login/password', { username, password }),
   inviteInfo: (token: string) => request<{ username: string; displayName: string }>('GET', `/auth/invite/${enc(token)}`),
-  acceptInvite: (token: string, password: string) => request<{ authenticated: boolean }>('POST', `/auth/invite/${enc(token)}`, { password }),
+  acceptInvite: (token: string, password: string) => request<LoginStep>('POST', `/auth/invite/${enc(token)}`, { password }),
   overview: () => request<Overview>('GET', '/system/overview'),
 
   me: () => request<Me>('GET', '/me'),

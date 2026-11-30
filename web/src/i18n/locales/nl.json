@@ -31,7 +31,8 @@
     "account": "Mijn account",
     "files": "Bestanden",
     "links": "Deellinks",
-    "myLinks": "Mijn links"
+    "myLinks": "Mijn links",
+    "security": "Beveiliging"
   },
   "topbar": {
     "info": "Info",
@@ -1271,6 +1272,157 @@
       "desc": "Backup- en restoreruns.",
       "empty": "Er is nog niets gedraaid",
       "log": "Log"
+    }
+  },
+  "mfa": {
+    "code": "Code uit je authenticator-app",
+    "recoveryCode": "Herstelcode",
+    "qrAlt": "QR-code voor je authenticator-app",
+    "manual": "Lukt scannen niet? Voer deze sleutel in de app in:",
+    "secret": "Geheime sleutel",
+    "recoveryIntro": "Bewaar deze herstelcodes op een veilige plek. Met elke code kun je één keer inloggen als je je telefoon kwijt bent. Ze worden alleen nu getoond.",
+    "download": "Downloaden",
+    "enabledTitle": "Inloggen in twee stappen staat aan",
+    "continue": "Doorgaan",
+    "verifyTitle": "Inloggen in twee stappen",
+    "enrollTitle": "Inloggen in twee stappen instellen",
+    "verifyDesc": "Voer de 6-cijferige code uit je authenticator-app in.",
+    "recoveryDesc": "Voer een van je herstelcodes in.",
+    "enrollDesc": "Je beheerder vereist inloggen in twee stappen. Scan de QR-code met een authenticator-app (Microsoft Authenticator, Google Authenticator, 1Password…) en voer de code in die de app toont.",
+    "wrongCode": "De code klopt niet. Controleer of de tijd op je telefoon goed staat en probeer het opnieuw.",
+    "expired": "Deze aanmelding is verlopen. Ga terug en voer je wachtwoord opnieuw in.",
+    "verify": "Controleren",
+    "activate": "Inschakelen",
+    "back": "Terug naar inloggen",
+    "useApp": "Authenticator-app gebruiken",
+    "useRecovery": "Herstelcode gebruiken",
+    "cardTitle": "Inloggen in twee stappen",
+    "cardDesc": "Beveilig je account met een code uit een authenticator-app op je telefoon.",
+    "on": "Aan",
+    "off": "Uit",
+    "requiredNote": "Je beheerder vereist inloggen in twee stappen voor je account.",
+    "codesLeft_one": "Nog {{count}} herstelcode over.",
+    "codesLeft_other": "Nog {{count}} herstelcodes over.",
+    "newCodes": "Nieuwe herstelcodes",
+    "disable": "Uitschakelen",
+    "offDesc": "Na je wachtwoord voer je ook een code van je telefoon in. FTP, SFTP en WebDAV accepteren dan alleen app-wachtwoorden en SSH-sleutels, niet je accountwachtwoord.",
+    "enable": "Inloggen in twee stappen instellen",
+    "newCodesTitle": "Nieuwe herstelcodes",
+    "saved": "Ik heb ze bewaard",
+    "setupTitle": "Inloggen in twee stappen instellen",
+    "setupDesc": "Scan de QR-code met je authenticator-app en voer daarna de 6-cijferige code in.",
+    "enterCode": "Code uit de app",
+    "disableTitle": "Inloggen in twee stappen uitschakelen",
+    "proofDesc": "Voer ter bevestiging een code uit je authenticator-app (of een herstelcode) in.",
+    "resetHint": "Is de gebruiker zijn telefoon kwijt? Reset het dan. Na het inloggen kan het opnieuw worden ingesteld.",
+    "adminOffHint": "De gebruiker zet dit aan onder Mijn account.",
+    "reset": "Resetten",
+    "resetConfirm": "Klik nogmaals om te resetten"
+  },
+  "bandwidth": {
+    "up": "Uploadlimiet (KB/s)",
+    "down": "Downloadlimiet (KB/s)",
+    "unlimited": "Geen limiet",
+    "userTitle": "Bandbreedte",
+    "userHint": "Gedeeld door alle sessies van deze gebruiker. Laat leeg voor geen limiet; dan geldt de limiet van de groepen van de gebruiker.",
+    "fromGroups": "Nu begrensd door groepen: upload {{up}}, download {{down}}.",
+    "groupTitle": "Bandbreedte voor leden",
+    "groupHint": "Geldt voor leden zonder eigen limiet. Bij meerdere groepen telt de ruimste limiet."
+  },
+  "security": {
+    "title": "Beveiliging",
+    "desc": "IP-toegangsregels, bescherming tegen het raden van wachtwoorden, inloggen in twee stappen en bandbreedtelimieten.",
+    "unsaved": "Je hebt niet-opgeslagen wijzigingen.",
+    "proto": {
+      "web": "Webinterface",
+      "ftp": "FTP / FTPS",
+      "sftp": "SFTP / SCP",
+      "webdav": "WebDAV"
+    },
+    "tabs": {
+      "access": "IP-toegang",
+      "bruteForce": "Brute-force bescherming",
+      "twoFactor": "Inloggen in twee stappen",
+      "bandwidth": "Bandbreedte"
+    },
+    "rules": {
+      "title": "IP-regels",
+      "desc": "Sta adressen en netwerken toe of blokkeer ze per protocol. Een blokkeerregel wint altijd.",
+      "add": "Regel toevoegen",
+      "yourIp": "Jouw adres:",
+      "addMine": "Voeg er een toestaanregel voor toe",
+      "myAddress": "Mijn adres",
+      "empty": "Geen IP-regels",
+      "emptyDesc": "Elk adres kan verbinden. Voeg regels toe om netwerken te blokkeren of een protocol te beperken tot bekende adressen.",
+      "col": {
+        "address": "Adres of netwerk",
+        "action": "Actie",
+        "protocols": "Protocollen",
+        "note": "Notitie"
+      },
+      "allow": "Toestaan",
+      "deny": "Blokkeren",
+      "allProtocols": "alle protocollen",
+      "notePlaceholder": "bijv. Kantoor"
+    },
+    "allowlist": {
+      "title": "Alleen toegestane adressen",
+      "desc": "Voor deze protocollen kunnen alleen adressen verbinden die bij een toestaanregel passen.",
+      "web": "Webinterface, deellinks en de API.",
+      "ftp": "FTP en FTPS (expliciet en impliciet).",
+      "sftp": "SFTP en SCP.",
+      "webdav": "WebDAV-schijfkoppeling.",
+      "recovery": "Jezelf buitengesloten? Voer \"portwell reset-ip-rules\" uit op de server en herstart Portwell."
+    },
+    "bf": {
+      "title": "Automatisch blokkeren",
+      "desc": "Blokkeer een client na herhaalde mislukte inlogpogingen.",
+      "attempts": "Mislukte pogingen",
+      "attemptsHint": "Per gebruikersnaam en adres; na 3× wordt het adres voor alle gebruikers geblokkeerd.",
+      "window": "Binnen (minuten)",
+      "block": "Blokkeren voor (minuten)",
+      "protocols": "Beschermde protocollen",
+      "exempt": "Nooit blokkeren",
+      "exemptHint": "Eén adres of netwerk per regel, zoals je kantoornetwerk."
+    },
+    "blocks": {
+      "title": "Nu geblokkeerd",
+      "desc": "Clients die na mislukte inlogpogingen geblokkeerd zijn.",
+      "unblockAll": "Alles deblokkeren",
+      "empty": "Niemand is geblokkeerd",
+      "emptyDesc": "Geblokkeerde adressen verschijnen hier met het tijdstip waarop de blokkade afloopt.",
+      "col": {
+        "address": "Adres",
+        "user": "Gebruikersnaam",
+        "protocol": "Protocol",
+        "until": "Geblokkeerd tot"
+      },
+      "allUsers": "Alle gebruikersnamen",
+      "unblock": "Deblokkeren"
+    },
+    "mfa": {
+      "title": "Inloggen in twee stappen (TOTP)",
+      "desc": "Lokale accounts kunnen naast hun wachtwoord een code uit een authenticator-app gebruiken.",
+      "policy": {
+        "optional": "Optioneel",
+        "optionalDesc": "Gebruikers kiezen zelf onder Mijn account.",
+        "admins": "Verplicht voor beheerders",
+        "adminsDesc": "Lokale beheerdersaccounts moeten het bij de volgende keer inloggen instellen.",
+        "all": "Verplicht voor iedereen",
+        "allDesc": "Elk lokaal account moet het bij de volgende keer inloggen instellen."
+      },
+      "noteEntra": "Microsoft 365-accounts gebruiken de meervoudige verificatie van Microsoft (Entra ID) en vallen hier niet onder.",
+      "noteProtocols": "Met inloggen in twee stappen accepteren FTP, SFTP en WebDAV het accountwachtwoord niet meer, alleen app-wachtwoorden en SSH-sleutels.",
+      "noteReset": "Telefoon kwijt? Reset inloggen in twee stappen in het gebruikersvenster onder Gebruikers."
+    },
+    "bw": {
+      "title": "Totale bandbreedte per protocol",
+      "desc": "Begrenst de gezamenlijke snelheid van alle verbindingen van een protocol. 0 of leeg is geen limiet.",
+      "web": "Uploads en downloads in het webbestandsbeheer.",
+      "ftp": "FTP- en FTPS-overdrachten.",
+      "sftp": "SFTP- en SCP-overdrachten.",
+      "webdav": "WebDAV (Verkenner-schijfkoppeling).",
+      "perUser": "Limieten per gebruiker en per groep stel je in bij de gebruikers- en groepsvensters. Een overdracht krijgt de laagste van de gebruikerslimiet en de protocollimiet."
     }
   }
 }

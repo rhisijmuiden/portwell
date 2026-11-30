@@ -31,7 +31,8 @@
     "account": "My account",
     "files": "Files",
     "links": "Sharing links",
-    "myLinks": "My links"
+    "myLinks": "My links",
+    "security": "Security"
   },
   "topbar": {
     "info": "Info",
@@ -1271,6 +1272,157 @@
       "desc": "Backup and restore runs.",
       "empty": "Nothing has run yet",
       "log": "Log"
+    }
+  },
+  "mfa": {
+    "code": "Code from your authenticator app",
+    "recoveryCode": "Recovery code",
+    "qrAlt": "QR code for your authenticator app",
+    "manual": "Can't scan? Enter this key in the app:",
+    "secret": "Secret key",
+    "recoveryIntro": "Keep these recovery codes somewhere safe. Each code signs you in once if you lose your phone. They are shown only now.",
+    "download": "Download",
+    "enabledTitle": "Two-factor sign-in is on",
+    "continue": "Continue",
+    "verifyTitle": "Two-factor sign-in",
+    "enrollTitle": "Set up two-factor sign-in",
+    "verifyDesc": "Enter the 6-digit code from your authenticator app.",
+    "recoveryDesc": "Enter one of your recovery codes.",
+    "enrollDesc": "Your administrator requires two-factor sign-in. Scan the QR code with an authenticator app (Microsoft Authenticator, Google Authenticator, 1Password…) and enter the code it shows.",
+    "wrongCode": "The code is not correct. Check that the time on your phone is right and try again.",
+    "expired": "This sign-in has expired. Go back and enter your password again.",
+    "verify": "Verify",
+    "activate": "Turn on",
+    "back": "Back to sign-in",
+    "useApp": "Use the authenticator app",
+    "useRecovery": "Use a recovery code",
+    "cardTitle": "Two-factor sign-in",
+    "cardDesc": "Protect your account with a code from an authenticator app on your phone.",
+    "on": "On",
+    "off": "Off",
+    "requiredNote": "Your administrator requires two-factor sign-in for your account.",
+    "codesLeft_one": "{{count}} recovery code left.",
+    "codesLeft_other": "{{count}} recovery codes left.",
+    "newCodes": "New recovery codes",
+    "disable": "Turn off",
+    "offDesc": "After your password you also enter a code from your phone. FTP, SFTP and WebDAV then accept only app passwords and SSH keys, not your account password.",
+    "enable": "Set up two-factor sign-in",
+    "newCodesTitle": "New recovery codes",
+    "saved": "I have saved them",
+    "setupTitle": "Set up two-factor sign-in",
+    "setupDesc": "Scan the QR code with your authenticator app, then enter the 6-digit code it shows.",
+    "enterCode": "Code from the app",
+    "disableTitle": "Turn off two-factor sign-in",
+    "proofDesc": "Enter a code from your authenticator app (or a recovery code) to confirm.",
+    "resetHint": "If the user lost their phone, reset it. They can set it up again after signing in.",
+    "adminOffHint": "The user turns this on under My account.",
+    "reset": "Reset",
+    "resetConfirm": "Click again to reset"
+  },
+  "bandwidth": {
+    "up": "Upload limit (KB/s)",
+    "down": "Download limit (KB/s)",
+    "unlimited": "No limit",
+    "userTitle": "Bandwidth",
+    "userHint": "Shared by all sessions of this user. Leave empty for no limit; the limit of the user's groups then applies.",
+    "fromGroups": "Now limited by groups: upload {{up}}, download {{down}}.",
+    "groupTitle": "Bandwidth for members",
+    "groupHint": "Applies to members without their own limit. With several groups the most generous limit counts."
+  },
+  "security": {
+    "title": "Security",
+    "desc": "IP access rules, protection against password guessing, two-factor sign-in and bandwidth limits.",
+    "unsaved": "You have unsaved changes.",
+    "proto": {
+      "web": "Web interface",
+      "ftp": "FTP / FTPS",
+      "sftp": "SFTP / SCP",
+      "webdav": "WebDAV"
+    },
+    "tabs": {
+      "access": "IP access",
+      "bruteForce": "Brute-force protection",
+      "twoFactor": "Two-factor sign-in",
+      "bandwidth": "Bandwidth"
+    },
+    "rules": {
+      "title": "IP rules",
+      "desc": "Allow or deny addresses and networks per protocol. A deny rule always wins.",
+      "add": "Add rule",
+      "yourIp": "Your address:",
+      "addMine": "Add an allow rule for it",
+      "myAddress": "My address",
+      "empty": "No IP rules",
+      "emptyDesc": "Every address can connect. Add rules to block networks or to limit a protocol to known addresses.",
+      "col": {
+        "address": "Address or network",
+        "action": "Action",
+        "protocols": "Protocols",
+        "note": "Note"
+      },
+      "allow": "Allow",
+      "deny": "Deny",
+      "allProtocols": "all protocols",
+      "notePlaceholder": "e.g. Office"
+    },
+    "allowlist": {
+      "title": "Only allowed addresses",
+      "desc": "For these protocols only addresses that match an allow rule can connect.",
+      "web": "Web interface, sharing links and the API.",
+      "ftp": "FTP and FTPS (explicit and implicit).",
+      "sftp": "SFTP and SCP.",
+      "webdav": "WebDAV drive mapping.",
+      "recovery": "Locked yourself out? Run \"portwell reset-ip-rules\" on the server and restart Portwell."
+    },
+    "bf": {
+      "title": "Automatic blocking",
+      "desc": "Block a client after repeated failed sign-ins.",
+      "attempts": "Failed attempts",
+      "attemptsHint": "Per user name and address; an address is blocked for every user after 3×.",
+      "window": "Within (minutes)",
+      "block": "Block for (minutes)",
+      "protocols": "Protected protocols",
+      "exempt": "Never block",
+      "exemptHint": "One address or network per line, such as your office network."
+    },
+    "blocks": {
+      "title": "Blocked now",
+      "desc": "Clients that are blocked after failed sign-ins.",
+      "unblockAll": "Unblock all",
+      "empty": "Nobody is blocked",
+      "emptyDesc": "Blocked addresses appear here with the time the block ends.",
+      "col": {
+        "address": "Address",
+        "user": "User name",
+        "protocol": "Protocol",
+        "until": "Blocked until"
+      },
+      "allUsers": "All user names",
+      "unblock": "Unblock"
+    },
+    "mfa": {
+      "title": "Two-factor sign-in (TOTP)",
+      "desc": "Local accounts can add a code from an authenticator app to their password.",
+      "policy": {
+        "optional": "Optional",
+        "optionalDesc": "Users choose for themselves under My account.",
+        "admins": "Required for administrators",
+        "adminsDesc": "Local administrator accounts must set it up at their next sign-in.",
+        "all": "Required for everyone",
+        "allDesc": "Every local account must set it up at their next sign-in."
+      },
+      "noteEntra": "Microsoft 365 accounts use the multi-factor authentication of Microsoft (Entra ID) and are not affected.",
+      "noteProtocols": "With two-factor sign-in, FTP, SFTP and WebDAV no longer accept the account password, only app passwords and SSH keys.",
+      "noteReset": "Lost phone? Reset two-factor sign-in in the user dialog under Users."
+    },
+    "bw": {
+      "title": "Total bandwidth per protocol",
+      "desc": "Caps the combined speed of all connections of a protocol. 0 or empty is no limit.",
+      "web": "Uploads and downloads in the web file manager.",
+      "ftp": "FTP and FTPS transfers.",
+      "sftp": "SFTP and SCP transfers.",
+      "webdav": "WebDAV (Explorer drive mapping).",
+      "perUser": "Limits per user and per group are set in the user and group dialogs. A transfer gets the lowest of the user limit and the protocol limit."
     }
   }
 }

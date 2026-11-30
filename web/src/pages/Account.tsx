@@ -8,6 +8,7 @@ import { api } from '../lib/api'
 import { formatDate, relativeTime } from '../lib/format'
 import { MicrosoftLogo } from './Login'
 import { DriveDialog } from '../files/DriveDialog'
+import { TwoFactorCard } from '../components/TwoFactor'
 
 export function Account() {
   const { t } = useTranslation()
@@ -61,6 +62,7 @@ export function Account() {
           <div className="space-y-6 xl:col-span-2">
             <MyShares />
             {u.source === 'local' && <ChangePassword hasPassword={!!me.data.hasPassword} />}
+            {u.source === 'local' && <TwoFactorCard />}
           </div>
         </div>
       )}

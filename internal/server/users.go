@@ -292,11 +292,12 @@ type userView struct {
 	EffectiveAdmin bool       `json:"effectiveAdmin"`
 	Groups         []groupRef `json:"groups"`
 	Online         int        `json:"online"`
+	MFA            bool       `json:"mfa"`
 }
 
 func (s *Server) userView(r *http.Request, u *store.User) userView {
 	gs, _ := s.store.UserGroups(r.Context(), u.ID)
-	v := userView{User: u, HasPassword: u.HasPassword(), Groups: groupRefs(gs), EffectiveAdmin: u.IsAdmin}
+	v := userView{User: u, HasPassword: u.HasPassword(), Groups: groupRefs(gs), EffectiveAdmin: u.IsAdmin, MFA: s.store.MFAEnabled(r.Context(), u.ID)}
 	for _, g := range gs {
 		v.EffectiveAdmin = v.EffectiveAdmin || g.IsAdmin
 	}
@@ -655,12 +656,8 @@ func (s *Server) handleInviteAccept(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]bool{"authenticated": false})
 		return
 	}
-	if err := s.startSession(w, r, u.ID, "password"); err != nil {
-		storeError(w, err)
-		return
-	}
 	s.auditWeb(r, u, "invite_accepted", true, "")
-	writeJSON(w, http.StatusOK, map[string]bool{"authenticated": true})
+	s.finishPasswordStep(w, r, u, "invitation")
 }
 
 func (s *Server) handleUserCredentials(w http.ResponseWriter, r *http.Request) {
