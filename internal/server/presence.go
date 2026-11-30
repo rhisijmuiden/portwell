@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -170,21 +169,6 @@ func (s *Server) handleKick(w http.ResponseWriter, r *http.Request) {
 	}
 	s.auditWeb(r, nil, "connection_closed", true, c.Username+" "+c.Protocol)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
-}
-
-func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	limit, _ := strconv.Atoi(q.Get("limit"))
-	var before time.Time
-	if b := q.Get("before"); b != "" {
-		before, _ = time.Parse(time.RFC3339Nano, b)
-	}
-	list, err := s.store.ListAudit(r.Context(), limit, before, q.Get("user"))
-	if err != nil {
-		storeError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, list)
 }
 
 func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {

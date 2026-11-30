@@ -560,7 +560,7 @@ export const api = {
 
 export type MailSecurity = 'starttls' | 'tls' | 'none'
 export type MailAuth = 'auto' | 'none' | 'plain' | 'login' | 'cram-md5' | 'scram-sha-256' | 'xoauth2'
-export type MailTemplate = 'invite' | 'invite_entra' | 'password_reset' | 'share_link' | 'uploads_received' | 'quota_warning' | 'virus_found' | 'backup_report' | 'test'
+export type MailTemplate = 'invite' | 'invite_entra' | 'password_reset' | 'share_link' | 'uploads_received' | 'quota_warning' | 'virus_found' | 'backup_report' | 'alert' | 'test'
 
 export interface Branding {
   orgName: string
@@ -781,4 +781,101 @@ export const backupApi = {
   restore: (r: RestoreRequest) => request<{ runId: string }>('POST', '/backups/restore', r),
   runs: (job?: string) => request<{ runs: BackupRun[]; progress: BackupProgress | null }>('GET', `/backups/runs${job ? `?job=${encodeURIComponent(job)}` : ''}`),
   getRun: (id: string) => request<BackupRun>('GET', `/backups/runs/${encodeURIComponent(id)}`),
+}
+
+// ---------------------------------------------------------------- activity filters, alerts and statistics
+
+export interface ActivityFilter {
+  q?: string
+  action?: string
+  protocol?: string
+  username?: string
+  from?: string // YYYY-MM-DD
+  to?: string // YYYY-MM-DD (inclusive)
+  failed?: boolean
+}
+
+export function activityQuery(f: ActivityFilter): string {
+  const p = new URLSearchParams()
+  if (f.q?.trim()) p.set('q', f.q.trim())
+  if (f.action) p.set('action', f.action)
+  if (f.protocol) p.set('protocol', f.protocol)
+  if (f.username?.trim()) p.set('username', f.username.trim())
+  if (f.from) p.set('from', f.from)
+  if (f.to) p.set('to', f.to)
+  if (f.failed) p.set('failed', '1')
+  return p.toString()
+}
+
+export interface AlertConfig {
+  actions: string[]
+  paths: string[]
+  users: string[]
+  protocols: string[]
+  onlyFailures: boolean
+  recipients: string[]
+  lang: '' | 'en' | 'nl'
+  windowMinutes: number
+  threshold: number
+}
+
+export interface AlertRule {
+  id: string
+  name: string
+  enabled: boolean
+  config: AlertConfig
+  lastFiredAt: string | null
+  firedCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AlertInput {
+  name: string
+  enabled: boolean
+  config: AlertConfig
+}
+
+export type StatsRange = '24h' | '7d' | '30d'
+
+export interface TrafficPoint {
+  t: string
+  in: number
+  out: number
+  peak: number
+}
+
+export interface StorageStat {
+  id: string
+  name: string
+  type: string
+  enabled: boolean
+  free: number
+  total: number
+  supported: boolean
+  error?: string
+}
+
+export interface Stats {
+  range: StatsRange
+  from: string
+  generatedAt: string
+  live: { connections: number; byProtocol: Record<string, number>; users: number; rate?: { in: number; out: number } }
+  traffic: { series: TrafficPoint[]; totalIn: number; totalOut: number; byProtocol: { protocol: string; in: number; out: number }[] }
+  storage: { backends: StorageStat[]; database: { driver: string; size: number } }
+  topUsers: { username: string; uploaded: number; downloaded: number; transfers: number }[]
+  actions: { action: string; count: number; failed: number }[]
+  summary: { uploads: number; downloads: number; changes: number; failedLogins: number }
+}
+
+export const insightsApi = {
+  activity: (f: ActivityFilter, limit: number, before?: string) =>
+    request<AuditEntry[]>('GET', `/activity?limit=${limit}${before ? `&before=${encodeURIComponent(before)}` : ''}&${activityQuery(f)}`),
+  exportUrl: (f: ActivityFilter, format: 'csv' | 'json') => `/api/v1/activity/export?format=${format}&${activityQuery(f)}`,
+  alerts: () => request<{ rules: AlertRule[]; mailEnabled: boolean }>('GET', '/alerts'),
+  createAlert: (a: AlertInput) => request<AlertRule>('POST', '/alerts', a),
+  updateAlert: (id: string, a: AlertInput) => request<AlertRule>('PUT', `/alerts/${encodeURIComponent(id)}`, a),
+  deleteAlert: (id: string) => request<{ ok: boolean }>('DELETE', `/alerts/${encodeURIComponent(id)}`),
+  testAlert: (a: AlertInput) => request<{ ok: boolean; error?: string }>('POST', '/alerts/test', a),
+  stats: (range: StatsRange, refresh = false) => request<Stats>('GET', `/stats?range=${range}${refresh ? '&refresh=1' : ''}`),
 }
