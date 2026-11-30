@@ -270,7 +270,8 @@
       "noGroups": "Er zijn nog geen groepen.",
       "entraGroupsHint": "Groepen gekoppeld aan Entra ID krijgen hun leden uit Microsoft 365.",
       "access": "Effectieve toegang",
-      "noAccess": "Deze gebruiker heeft geen toegang tot een share."
+      "noAccess": "Deze gebruiker heeft geen toegang tot een share.",
+      "accessHint": "Rechten die op een share rechtstreeks voor deze gebruiker zijn ingesteld, vervangen wat deze gebruiker via groepen krijgt. Persoonlijke mappen gebruiken precies de rechten die hier staan."
     },
     "inviteEntraTitle": "Toegangsgegevens sturen",
     "invitePurpose": "Soort mail",
@@ -284,7 +285,26 @@
     "noEmail": "Deze gebruiker heeft geen e-mailadres. Voeg er een toe om de uitnodiging te mailen, of kopieer de link.",
     "mailOff": "Stel de mailserver in om uitnodigingen per e-mail te sturen. Voor nu kun je de link kopiëren.",
     "inviteSent": "Mail verstuurd naar {{email}}.",
-    "inviteMailFailed": "De link is aangemaakt, maar de mail kon niet worden verstuurd: {{error}}"
+    "inviteMailFailed": "De link is aangemaakt, maar de mail kon niet worden verstuurd: {{error}}",
+    "via": {
+      "folder": "Persoonlijke map",
+      "user": "Voor deze gebruiker ingesteld",
+      "group": "Via {{groups}}"
+    },
+    "folders": {
+      "title": "Persoonlijke mappen",
+      "desc": "Geef deze gebruiker een eigen map op een opslaglocatie, bijvoorbeeld een fileshare, zonder een groep aan te maken.",
+      "add": "Map toevoegen",
+      "empty": "Geen persoonlijke mappen. Voeg er een toe om deze gebruiker een eigen map te geven.",
+      "needBackend": "Koppel eerst opslag en voeg daarna mappen toe.",
+      "defaultName": "Home",
+      "name": "Naam",
+      "nameHint": "De mapnaam die de gebruiker ziet.",
+      "path": "Map op de opslag",
+      "pathHint": "Bestaat de map nog niet, dan wordt hij bij opslaan aangemaakt.",
+      "permissions": "Rechten",
+      "needRead": "Minimaal Lezen is nodig."
+    }
   },
   "groups": {
     "title": "Groepen",
@@ -449,7 +469,7 @@
     "useFolder": "Deze map gebruiken",
     "noFolders": "Geen submappen.",
     "grants": "Toegang",
-    "grantsDesc": "Wie deze share mag gebruiken, en wat ze mogen doen.",
+    "grantsDesc": "Wie deze share mag gebruiken en wat ze mogen doen. Rechten die voor een gebruiker zijn ingesteld, vervangen wat die gebruiker via groepen krijgt.",
     "addGrant": "Gebruiker of groep toevoegen",
     "useDefault": "Groepsstandaard",
     "field": {

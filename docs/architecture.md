@@ -52,8 +52,14 @@ binary runs on Windows (as a service), Linux (systemd) and in Docker.
   15 minutes blocked).
 - **Permissions:** a share grants users or groups `read`, `write` and/or
   `delete`. A group grant without its own permissions uses the group's
-  default permissions. A user's rights on a share are the union of all
-  grants that apply to them.
+  default permissions. Precedence, most specific first:
+  1. **Personal folders** (Users → edit user → Personal folders): a path on
+     a storage backend assigned directly to one user, with exactly the
+     permissions set there. No share or group needed; the folder is created
+     on the storage when the admin saves.
+  2. **User grant on a share** replaces what the user gets through groups,
+     so an admin can widen or narrow one person's access.
+  3. **Group grants** on a share are combined (union).
 
 ## Users' view of storage
 

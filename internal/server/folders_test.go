@@ -1,0 +1,124 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func (c *client) putList(path string, body any, want int) []any {
+	c.t.Helper()
+	b, _ := json.Marshal(body)
+	req, _ := http.NewRequest("PUT", c.ts+path, bytes.NewReader(b))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.c.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != want {
+		c.t.Fatalf("PUT %s: want %d, got %d: %s", path, want, resp.StatusCode, raw)
+	}
+	var out []any
+	json.Unmarshal(raw, &out)
+	return out
+}
+
+func TestUserFoldersAndPrecedence(t *testing.T) {
+	ts, token := setup(t)
+	admin := newClient(t, ts.URL)
+	admin.do("POST", "/api/v1/auth/login", map[string]string{"token": token}, 200)
+
+	root := filepath.Join(t.TempDir(), "data")
+	b := admin.do("POST", "/api/v1/storage/backends", map[string]any{"name": "Fileshare", "type": "local", "config": map[string]any{"path": root}}, 201)
+	backendID := b["id"].(string)
+	g := admin.do("POST", "/api/v1/groups", map[string]any{"name": "Staff", "defaultPerms": []string{"read", "write", "delete"}}, 201)
+	groupID := g["id"].(string)
+	u := admin.do("POST", "/api/v1/users", map[string]any{"username": "jan", "password": "Sterk-wachtwoord-1", "groupIds": []string{groupID}}, 201)
+	userID := u["id"].(string)
+
+	// A share for the group, where Jan personally only gets read.
+	sh := admin.do("POST", "/api/v1/shares", map[string]any{
+		"name": "Team", "backendId": backendID, "path": "/team",
+		"grants": []map[string]any{{"subjectType": "group", "subjectId": groupID, "permissions": nil}},
+	}, 201)
+	shareID := sh["id"].(string)
+
+	// Personal folder: validation.
+	admin.putList("/api/v1/users/"+userID+"/folders", []map[string]any{{"name": "Team", "backendId": backendID, "path": "/x", "permissions": []string{"read"}}}, 400)
+	admin.putList("/api/v1/users/"+userID+"/folders", []map[string]any{{"name": "Home", "backendId": backendID, "path": "/../x", "permissions": []string{"read"}}}, 400)
+	admin.putList("/api/v1/users/"+userID+"/folders", []map[string]any{{"name": "Home", "backendId": backendID, "path": "/x", "permissions": []string{"write"}}}, 400)
+	admin.putList("/api/v1/users/"+userID+"/folders", []map[string]any{
+		{"name": "Home", "backendId": backendID, "path": "/a", "permissions": []string{"read"}},
+		{"name": "home", "backendId": backendID, "path": "/b", "permissions": []string{"read"}},
+	}, 400)
+
+	// Saving creates the folder on the storage right away.
+	fs := admin.putList("/api/v1/users/"+userID+"/folders", []map[string]any{{"name": "Home", "backendId": backendID, "path": "/users/jan", "permissions": []string{"read", "write", "delete"}}}, 200)
+	if len(fs) != 1 || fs[0].(map[string]any)["backendName"] != "Fileshare" {
+		t.Fatalf("folders: %v", fs)
+	}
+	folderID := fs[0].(map[string]any)["id"].(string)
+	if fi, err := os.Stat(filepath.Join(root, "users", "jan")); err != nil || !fi.IsDir() {
+		t.Fatalf("folder not created: %v", err)
+	}
+	// Saving again keeps the id.
+	fs = admin.putList("/api/v1/users/"+userID+"/folders", []map[string]any{{"id": folderID, "name": "Home", "backendId": backendID, "path": "/users/jan", "permissions": []string{"read", "write"}}}, 200)
+	if fs[0].(map[string]any)["id"] != folderID {
+		t.Fatalf("id changed: %v", fs)
+	}
+
+	// Direct permission on a share replaces the group permissions.
+	admin.putList("/api/v1/shares/"+shareID+"/grants", []map[string]any{
+		{"subjectType": "group", "subjectId": groupID, "permissions": nil},
+		{"subjectType": "user", "subjectId": userID, "permissions": []string{"read"}},
+	}, 200)
+
+	access := admin.list("/api/v1/users/" + userID + "/access")
+	got := map[string]map[string]any{}
+	for _, a := range access {
+		m := a.(map[string]any)
+		got[m["name"].(string)] = m
+	}
+	if got["Home"]["source"] != "folder" || len(got["Home"]["permissions"].([]any)) != 2 {
+		t.Fatalf("home access: %v", got["Home"])
+	}
+	if got["Team"]["source"] != "user" || len(got["Team"]["permissions"].([]any)) != 1 {
+		t.Fatalf("team access: %v", got["Team"])
+	}
+
+	// Jan works in his folder through the file API and cannot write to Team.
+	jan := newClient(t, ts.URL)
+	jan.do("POST", "/api/v1/auth/login/password", map[string]string{"username": "jan", "password": "Sterk-wachtwoord-1"}, 200)
+	req, _ := http.NewRequest("PUT", ts.URL+"/api/v1/files/upload?path=/Home/cv.txt", strings.NewReader("hello"))
+	resp, _ := jan.c.Do(req)
+	if resp.StatusCode != 201 {
+		t.Fatalf("upload home: %d", resp.StatusCode)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "users", "jan", "cv.txt")); string(b) != "hello" {
+		t.Fatalf("file on storage: %q", b)
+	}
+	jan.do("POST", "/api/v1/files/delete", map[string]any{"paths": []string{"/Home/cv.txt"}}, 403)
+	jan.do("POST", "/api/v1/files/mkdir", map[string]any{"path": "/Team/new"}, 403)
+
+	// Without the direct grant the group permissions apply again.
+	admin.putList("/api/v1/shares/"+shareID+"/grants", []map[string]any{{"subjectType": "group", "subjectId": groupID, "permissions": nil}}, 200)
+	jan.do("POST", "/api/v1/files/mkdir", map[string]any{"path": "/Team/new"}, 201)
+	for _, a := range admin.list("/api/v1/users/" + userID + "/access") {
+		if m := a.(map[string]any); m["name"] == "Team" && (m["source"] != "group" || m["groups"].([]any)[0] != "Staff") {
+			t.Fatalf("team via group: %v", m)
+		}
+	}
+
+	// The backend cannot be deleted while a personal folder uses it.
+	admin.do("DELETE", "/api/v1/shares/"+shareID, nil, 200)
+	admin.do("DELETE", "/api/v1/storage/backends/"+backendID, nil, 409)
+	admin.putList("/api/v1/users/"+userID+"/folders", []map[string]any{}, 200)
+	admin.do("DELETE", "/api/v1/storage/backends/"+backendID, nil, 200)
+}

@@ -167,6 +167,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/users/{id}/app-passwords/{pid}", admin(s.handleAdminDeleteAppPassword))
 	mux.HandleFunc("DELETE /api/v1/users/{id}/ssh-keys/{kid}", admin(s.handleAdminDeleteSSHKey))
 	mux.HandleFunc("GET /api/v1/users/{id}/access", admin(s.handleUserAccess))
+	mux.HandleFunc("GET /api/v1/users/{id}/folders", admin(s.handleUserFolders))
+	mux.HandleFunc("PUT /api/v1/users/{id}/folders", admin(s.handleSetUserFolders))
 
 	mux.HandleFunc("GET /api/v1/groups", admin(s.handleListGroups))
 	mux.HandleFunc("POST /api/v1/groups", admin(s.handleCreateGroup))

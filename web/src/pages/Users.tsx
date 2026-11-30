@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { Avatar, Checkbox, ConfirmButton, CopyField, EmptyState, ErrorNote, Field, Input, Modal, PermBadges, Select, StatusDot, Table, Td, Textarea, Th, Toggle } from '../components/form'
 import { MicrosoftLogo } from './Login'
 import { Badge, Button, Card, PageHeader } from '../components/ui'
-import { api, mailApi, type Group, type UserInput, type UserView } from '../lib/api'
+import { api, mailApi, type Group, type ShareAccess, type UserFolderInput, type UserInput, type UserView } from '../lib/api'
+import { UserFoldersEditor } from './UserFolders'
 import { formatDate, relativeTime } from '../lib/format'
 
 const empty: UserInput = { username: '', email: '', displayName: '', source: 'local', isAdmin: false, disabled: false, password: '', groupIds: [] }
@@ -128,17 +129,39 @@ function UserModal({ user, groups, onClose }: { user: UserView | null; groups: G
   )
   const [newPassword, setNewPassword] = useState('')
   const set = (p: Partial<UserInput>) => setV((o) => ({ ...o, ...p }))
+  const savedFolders = useQuery({ queryKey: ['user-folders', user?.id], queryFn: () => api.userFolders(user!.id), enabled: !!user })
+  const [folders, setFolders] = useState<UserFolderInput[] | null>(null)
+  useEffect(() => {
+    if (folders === null && savedFolders.data) {
+      setFolders(savedFolders.data.map((f) => ({ id: f.id, name: f.name, backendId: f.backendId, path: f.path, permissions: f.permissions })))
+    }
+  }, [folders, savedFolders.data])
+  const folderList = folders ?? []
+  const foldersValid = folderList.every((f) => f.name.trim() && f.path.trim() && f.backendId && f.permissions.includes('read'))
+  // When a new user was created but saving the folders failed, the next
+  // save updates that user instead of creating it again.
+  const [createdId, setCreatedId] = useState<string | null>(null)
   const done = () => {
     qc.invalidateQueries({ queryKey: ['users'] })
     qc.invalidateQueries({ queryKey: ['groups'] })
+    qc.invalidateQueries({ queryKey: ['user-access'] })
+    qc.invalidateQueries({ queryKey: ['user-folders'] })
     onClose()
   }
   const save = useMutation({
     mutationFn: async () => {
       const body = { ...v, password: v.source === 'local' ? v.password : '' }
-      if (!user) return api.createUser(body)
-      const r = await api.updateUser(user.id, { ...body, password: undefined })
-      if (newPassword) await api.setUserPassword(user.id, newPassword)
+      let id = user?.id ?? createdId
+      let r: UserView
+      if (!id) {
+        r = await api.createUser(body)
+        id = r.id
+        setCreatedId(id)
+      } else {
+        r = await api.updateUser(id, { ...body, password: undefined })
+        if (newPassword) await api.setUserPassword(id, newPassword)
+      }
+      if (folders !== null) await api.setUserFolders(id, folderList)
       return r
     },
     onSuccess: done,
@@ -157,7 +180,7 @@ function UserModal({ user, groups, onClose }: { user: UserView | null; groups: G
         <>
           {user && <div className="mr-auto"><ConfirmButton icon={<Trash2 className="size-4" />} loading={del.isPending} onConfirm={() => del.mutate()}>{t('common.delete')}</ConfirmButton></div>}
           <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" loading={save.isPending} disabled={!v.username.trim()} onClick={() => save.mutate()}>{t('common.save')}</Button>
+          <Button variant="primary" loading={save.isPending} disabled={!v.username.trim() || !foldersValid} onClick={() => save.mutate()}>{t('common.save')}</Button>
         </>
       }
     >
@@ -220,6 +243,9 @@ function UserModal({ user, groups, onClose }: { user: UserView | null; groups: G
             </div>
           )}
         </Field>
+        <div className="border-t border-border pt-4 sm:col-span-2">
+          <UserFoldersEditor username={v.username} value={folderList} onChange={setFolders} />
+        </div>
         {user && access.data && (
           <div className="sm:col-span-2">
             <div className="mb-1.5 text-[13px] font-medium">{t('users.field.access')}</div>
@@ -228,19 +254,30 @@ function UserModal({ user, groups, onClose }: { user: UserView | null; groups: G
             ) : (
               <ul className="divide-y divide-border rounded-md border border-border">
                 {access.data.map((a) => (
-                  <li key={a.id} className="flex items-center justify-between px-3 py-2 text-[13px]">
-                    <span className="font-medium">{a.name}</span>
+                  <li key={a.id} className="flex items-center justify-between gap-3 px-3 py-2 text-[13px]">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate font-medium">{a.name}</span>
+                      <AccessSource access={a} />
+                    </span>
                     <PermBadges perms={a.permissions} />
                   </li>
                 ))}
               </ul>
             )}
+            <p className="mt-1.5 text-[12px] text-muted">{t('users.field.accessHint')}</p>
           </div>
         )}
       </div>
       <div className="mt-4"><ErrorNote error={save.error ?? del.error} /></div>
     </Modal>
   )
+}
+
+function AccessSource({ access }: { access: ShareAccess }) {
+  const { t } = useTranslation()
+  if (access.source === 'folder') return <Badge tone="accent">{t('users.via.folder')}</Badge>
+  if (access.source === 'user') return <Badge>{t('users.via.user')}</Badge>
+  return <span className="truncate text-[12px] text-muted">{t('users.via.group', { groups: (access.groups ?? []).join(', ') })}</span>
 }
 
 function InviteModal({ user, onClose }: { user: UserView; onClose: () => void }) {

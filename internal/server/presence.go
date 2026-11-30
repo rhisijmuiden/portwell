@@ -33,8 +33,7 @@ func (s *Server) presenceScope(r *http.Request) presenceScope {
 		return sc
 	}
 	for _, a := range list {
-		_, personal := vfs.ExpandSharePath(a.Share.Path, p.User)
-		sc.shares[strings.ToLower(a.Share.Name)] = personal
+		sc.shares[strings.ToLower(a.Share.Name)] = a.Personal
 	}
 	return sc
 }

@@ -78,10 +78,17 @@ func (s *Store) UpdateBackend(ctx context.Context, b *Backend) error {
 	return affected(res, err)
 }
 
-// DeleteBackend removes a backend that no share uses.
+// DeleteBackend removes a backend that no share or personal folder uses.
 func (s *Store) DeleteBackend(ctx context.Context, id string) error {
 	var n int
 	if err := s.db.QueryRowContext(ctx, s.q(`SELECT COUNT(*) FROM shares WHERE backend_id = ?`), id).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return ErrInUse
+	}
+	n, err := s.BackendFolderCount(ctx, id)
+	if err != nil {
 		return err
 	}
 	if n > 0 {
