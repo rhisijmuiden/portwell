@@ -13,6 +13,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/rhisijmuiden/portwell/internal/alerts"
 	"github.com/rhisijmuiden/portwell/internal/audit"
 	"github.com/rhisijmuiden/portwell/internal/auth"
 	"github.com/rhisijmuiden/portwell/internal/config"
@@ -20,6 +21,7 @@ import (
 	"github.com/rhisijmuiden/portwell/internal/presence"
 	"github.com/rhisijmuiden/portwell/internal/safety"
 	"github.com/rhisijmuiden/portwell/internal/secret"
+	"github.com/rhisijmuiden/portwell/internal/stats"
 	"github.com/rhisijmuiden/portwell/internal/store"
 	"github.com/rhisijmuiden/portwell/internal/updater"
 	"github.com/rhisijmuiden/portwell/internal/vfs"
@@ -66,9 +68,18 @@ func newTestServer(t *testing.T, cfg config.Config, st *store.Store, ui fstest.M
 	bs := backup.New(backup.Options{Store: st, Box: box, VFS: mgr, Mail: ms, Log: log, DataDir: cfg.DataDir, DBDriver: "sqlite"})
 	prot := safety.New(context.Background(), safety.Options{Store: st, VFS: mgr, Audit: act, Mail: ms, Log: log})
 	mgr.SetGuard(prot)
+	eng := alerts.New(st, ms, log, nil)
+	act.OnEvent = eng.Observe
+	col := stats.New(st, reg, log)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{}, 2)
+	go func() { eng.Run(ctx); done <- struct{}{} }()
+	go func() { col.Run(ctx); done <- struct{}{} }()
+	t.Cleanup(func() { cancel(); <-done; <-done })
 	return New(Options{
 		Config: cfg, Store: st, Updates: &updater.Manager{Source: noReleases{}, InstallMode: updater.ModeManual}, UI: ui, Log: log,
 		Box: box, VFS: mgr, Presence: reg, Audit: act, Auth: authn, Entra: entra.New(st, box, log), Mail: ms, Backup: bs, Safety: prot,
+		Alerts: eng, Stats: col,
 	})
 }
 

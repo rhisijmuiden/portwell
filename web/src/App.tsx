@@ -6,6 +6,7 @@ import { LogoMark } from './components/Logo'
 import { api } from './lib/api'
 import { Account } from './pages/Account'
 import { ActivityPage } from './pages/Activity'
+import { Alerts } from './pages/Alerts'
 import { Backups } from './pages/Backups'
 import { Mail } from './pages/Mail'
 import { Connections } from './pages/Connections'
@@ -21,6 +22,7 @@ import { PublicLink } from './pages/PublicLink'
 import { Security } from './pages/Security'
 import { Settings } from './pages/Settings'
 import { Shares } from './pages/Shares'
+import { Statistics } from './pages/Statistics'
 import { SignIn } from './pages/SignIn'
 import { Storage } from './pages/Storage'
 import { Users } from './pages/Users'
@@ -47,6 +49,8 @@ function adminRouter() {
         { path: 'shares', element: <Shares /> },
         { path: 'protocols', element: <Protocols /> },
         { path: 'activity', element: <ActivityPage /> },
+        { path: 'alerts', element: <Alerts /> },
+        { path: 'statistics', element: <Statistics /> },
         { path: 'account', element: <Account /> },
         { path: 'info', element: <InfoPage /> },
         { path: 'mail', element: <Mail /> },

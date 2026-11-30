@@ -32,6 +32,8 @@
     "files": "Files",
     "links": "Sharing links",
     "myLinks": "My links",
+    "statistics": "Statistics",
+    "alerts": "Alerts",
     "security": "Security"
   },
   "topbar": {
@@ -606,7 +608,36 @@
       "share_access_changed": "Changed share access",
       "protocols_changed": "Changed protocols",
       "entra_settings_changed": "Changed Microsoft 365 settings",
-      "auth_settings_changed": "Changed sign-in settings"
+      "auth_settings_changed": "Changed sign-in settings",
+      "activity_exported": "Exported activity log",
+      "alert_created": "Created alert rule",
+      "alert_updated": "Changed alert rule",
+      "alert_deleted": "Deleted alert rule"
+    },
+    "noMatch": "No activity matches these filters",
+    "export": {
+      "csv": "Export CSV",
+      "json": "Export JSON"
+    },
+    "filter": {
+      "search": "Search path, user, address…",
+      "action": "Action",
+      "allActions": "All actions",
+      "protocol": "Protocol",
+      "allProtocols": "All protocols",
+      "user": "User name",
+      "from": "From date",
+      "to": "To date",
+      "failed": "Only failures",
+      "clear": "Clear",
+      "actions": {
+        "changes": "File changes",
+        "upload": "Uploads",
+        "download": "Downloads",
+        "delete": "Deletions",
+        "rename": "Renames",
+        "login": "Sign-ins"
+      }
     }
   },
   "account": {
@@ -1039,7 +1070,8 @@
       "password_reset": "New password link",
       "share_link": "Sharing link",
       "backup_report": "Backup report",
-      "test": "Test mail"
+      "test": "Test mail",
+      "alert": "Alert"
     },
     "templateUse": {
       "invite": "Sent from Users > Invite.",
@@ -1047,7 +1079,8 @@
       "password_reset": "Sent from Users > Invite.",
       "share_link": "Sent from the file manager and My links.",
       "backup_report": "Sent after a backup run.",
-      "test": "Sent with Send test mail."
+      "test": "Sent with Send test mail.",
+      "alert": "Sent by alert rules under System > Alerts."
     },
     "log": {
       "title": "Sent mail",
@@ -1273,6 +1306,119 @@
       "empty": "Nothing has run yet",
       "log": "Log"
     }
+  },
+  "alerts": {
+    "title": "Alerts",
+    "desc": "Get an e-mail when something happens, such as changes in a folder or repeated failed sign-ins.",
+    "new": "New alert",
+    "edit": "Edit alert",
+    "editorDesc": "Matching events are bundled into one mail per window.",
+    "off": "Off",
+    "empty": "No alerts yet",
+    "emptyDesc": "Start with a template, for example a mail when files in a folder change.",
+    "noMail": "Alerts are sent by e-mail, but the mail server is not set up yet.",
+    "setupMail": "Set up the mail server",
+    "lastFired": "Last sent {{when}} · {{count}} mails",
+    "neverFired": "Not sent yet",
+    "anyAction": "Any action",
+    "onlyFailuresShort": "failures only",
+    "thresholdShort": "≥ {{count}} in {{minutes}} min",
+    "sendTest": "Send test mail",
+    "testOk": "Test mail sent to the recipients.",
+    "presets": {
+      "folder": {
+        "title": "Folder changes",
+        "desc": "Uploads, deletes and renames in a folder.",
+        "name": "Changes in folder"
+      },
+      "failedLogins": {
+        "title": "Failed sign-ins",
+        "desc": "5 or more failed sign-ins within 15 minutes.",
+        "name": "Failed sign-ins"
+      },
+      "downloads": {
+        "title": "Downloads",
+        "desc": "Someone downloads from a sensitive folder.",
+        "name": "Downloads from folder"
+      },
+      "custom": {
+        "title": "Custom",
+        "desc": "Choose every filter yourself.",
+        "name": ""
+      }
+    },
+    "f": {
+      "name": "Name",
+      "recipients": "Send to",
+      "recipientsHint": "E-mail addresses, separated by commas.",
+      "paths": "Folders",
+      "pathsHint": "One per line, as users see them. Subfolders are included. * matches any name, / means everywhere. Leave empty to include events without a folder, such as sign-ins.",
+      "actions": "Actions",
+      "actionsHint": "Nothing selected means every action, including admin changes.",
+      "users": "Only these users",
+      "usersHint": "User names, separated by commas. Empty means everyone.",
+      "protocols": "Only these protocols",
+      "window": "Bundle events for",
+      "windowHint": "One mail per period instead of one per event.",
+      "threshold": "Minimum events",
+      "thresholdHint": "Only mail when at least this many happen in the period.",
+      "lang": "Mail language",
+      "langDefault": "Mail server default",
+      "onlyFailures": "Only failed events",
+      "onlyFailuresHint": "For example failed sign-ins or uploads that were refused.",
+      "enabled": "Alert is on"
+    },
+    "windows": {
+      "0": "Send right away",
+      "5": "5 minutes",
+      "15": "15 minutes",
+      "60": "1 hour",
+      "1440": "1 day"
+    }
+  },
+  "stats": {
+    "title": "Statistics",
+    "desc": "Live sessions, data traffic and storage use.",
+    "refresh": "Refresh",
+    "ranges": {
+      "24h": "24 hours",
+      "7d": "7 days",
+      "30d": "30 days"
+    },
+    "live": "Live sessions",
+    "liveUsers_one": "{{count}} user",
+    "liveUsers_other": "{{count}} users",
+    "throughput": "Current throughput",
+    "uploaded": "Uploaded",
+    "downloaded": "Downloaded",
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "failedLogins": "Failed sign-ins",
+    "changes_one": "{{count}} file change",
+    "changes_other": "{{count}} file changes",
+    "traffic": "Data traffic",
+    "trafficDesc": {
+      "24h": "Per hour, last 24 hours.",
+      "7d": "Per day, last 7 days.",
+      "30d": "Per day, last 30 days."
+    },
+    "peak_one": "peak {{count}} session",
+    "peak_other": "peak {{count}} sessions",
+    "storage": "Storage use",
+    "storageDesc": "Free space on each storage location.",
+    "noStorage": "No storage added yet",
+    "freeOf": "{{free}} free of {{total}}",
+    "unknownSize": "Size not available",
+    "disabled": "Disabled",
+    "database": "Database ({{driver}})",
+    "byProtocol": "Traffic per protocol",
+    "byProtocolDesc": "Uploaded and downloaded in this period.",
+    "noTraffic": "No traffic in this period.",
+    "open_one": "{{count}} open",
+    "open_other": "{{count}} open",
+    "topUsers": "Most active users",
+    "topUsersDesc": "By data transferred in this period.",
+    "transfers": "Transfers"
   },
   "mfa": {
     "code": "Code from your authenticator app",
