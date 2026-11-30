@@ -92,6 +92,11 @@ func newSetID(kind string, t time.Time) string {
 
 // ---------------------------------------------------------------- encryption
 
+// ScryptWorkFactor overrides age's scrypt work factor (log2 N) for new
+// encrypted backups. Zero keeps age's default (18, about one second per
+// file). Tests lower it, because the race detector makes scrypt very slow.
+var ScryptWorkFactor int
+
 func encrypter(w io.Writer, passphrase string) (io.WriteCloser, error) {
 	if passphrase == "" {
 		return nopWriteCloser{w}, nil
@@ -99,6 +104,9 @@ func encrypter(w io.Writer, passphrase string) (io.WriteCloser, error) {
 	r, err := age.NewScryptRecipient(passphrase)
 	if err != nil {
 		return nil, err
+	}
+	if ScryptWorkFactor > 0 {
+		r.SetWorkFactor(ScryptWorkFactor)
 	}
 	return age.Encrypt(w, r)
 }

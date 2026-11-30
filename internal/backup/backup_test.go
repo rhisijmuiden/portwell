@@ -230,3 +230,5 @@ func must(id string, err error) string {
 	}
 	return id
 }
+
+func init() { ScryptWorkFactor = 10 }

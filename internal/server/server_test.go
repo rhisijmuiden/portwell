@@ -112,3 +112,6 @@ func TestSPAFallback(t *testing.T) {
 		t.Fatalf("unknown api: %d", resp.StatusCode)
 	}
 }
+
+// Fast scrypt for encrypted test backups (the race detector makes it slow).
+func init() { backup.ScryptWorkFactor = 10 }
