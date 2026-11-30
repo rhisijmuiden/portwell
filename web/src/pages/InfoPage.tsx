@@ -8,6 +8,8 @@ import { api } from '../lib/api'
 export function InfoPage() {
   const { t } = useTranslation()
   const info = useQuery({ queryKey: ['info'], queryFn: api.info })
+  const session = useQuery({ queryKey: ['session'], queryFn: api.session })
+  const admin = !!session.data?.admin
   return (
     <>
       <PageHeader title={t('info.title')} description={t('info.subtitle')} />
@@ -17,14 +19,14 @@ export function InfoPage() {
             <CardHeader title={t('info.version')} icon={<Info className="size-4" />} />
             <div className="p-5"><VersionFacts info={info.data} /></div>
           </Card>
-          <div className="space-y-6 lg:col-span-3">
+          {admin && <div className="space-y-6 lg:col-span-3">
             <Card>
               <div className="p-5"><UpdateBox info={info.data} /></div>
             </Card>
             <Card>
               <div className="p-5"><ChannelSwitch info={info.data} /></div>
             </Card>
-          </div>
+          </div>}
         </div>
       )}
     </>

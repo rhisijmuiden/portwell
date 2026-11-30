@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
-  DatabaseBackup, FolderTree, HardDrive, Info, KeyRound, LayoutDashboard, Mail, Network, ScrollText, Settings, Users, UsersRound,
+  Activity, CircleUser, DatabaseBackup, FolderOpen, FolderTree, Link2, HardDrive, Info, KeyRound, LayoutDashboard, Mail, Network, ScrollText, Settings, Users, UsersRound,
 } from 'lucide-react'
 
 export interface NavItem {
@@ -14,9 +14,15 @@ export interface NavGroup {
   items: NavItem[]
 }
 
-/** Admin menu (left sidebar). Pages under pages.* in the locale files. */
+/** Admin menu (left sidebar). */
 export const navigation: NavGroup[] = [
-  { key: 'overview', items: [{ key: 'dashboard', path: '/', icon: LayoutDashboard }] },
+  {
+    key: 'overview',
+    items: [
+      { key: 'dashboard', path: '/', icon: LayoutDashboard },
+      { key: 'connections', path: '/connections', icon: Activity },
+    ],
+  },
   {
     key: 'access',
     items: [
@@ -28,8 +34,10 @@ export const navigation: NavGroup[] = [
   {
     key: 'files',
     items: [
+      { key: 'files', path: '/files', icon: FolderOpen },
       { key: 'storage', path: '/storage', icon: HardDrive },
       { key: 'shares', path: '/shares', icon: FolderTree },
+      { key: 'links', path: '/links', icon: Link2 },
     ],
   },
   { key: 'services', items: [{ key: 'protocols', path: '/protocols', icon: Network }] },
@@ -43,8 +51,18 @@ export const navigation: NavGroup[] = [
       { key: 'info', path: '/info', icon: Info },
     ],
   },
+  { key: 'personal', items: [{ key: 'account', path: '/account', icon: CircleUser }] },
 ]
 
-export const placeholderPages = navigation
-  .flatMap((g) => g.items)
-  .filter((i) => i.key !== 'dashboard' && i.key !== 'info')
+/** Menu for users without admin rights. */
+export const userNavigation: NavGroup[] = [
+  {
+    key: 'files',
+    items: [
+      { key: 'files', path: '/files', icon: FolderOpen },
+      { key: 'myLinks', path: '/links', icon: Link2 },
+    ],
+  },
+  { key: 'personal', items: [{ key: 'account', path: '/account', icon: CircleUser }] },
+  { key: 'system', items: [{ key: 'info', path: '/info', icon: Info }] },
+]

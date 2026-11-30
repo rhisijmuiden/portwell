@@ -7,33 +7,95 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
+	"github.com/rhisijmuiden/portwell/internal/audit"
+	"github.com/rhisijmuiden/portwell/internal/auth"
+	"github.com/rhisijmuiden/portwell/internal/backup"
 	"github.com/rhisijmuiden/portwell/internal/config"
+	"github.com/rhisijmuiden/portwell/internal/entra"
+	pmail "github.com/rhisijmuiden/portwell/internal/mail"
+	"github.com/rhisijmuiden/portwell/internal/presence"
+	"github.com/rhisijmuiden/portwell/internal/protocols"
+	"github.com/rhisijmuiden/portwell/internal/secret"
 	"github.com/rhisijmuiden/portwell/internal/store"
 	"github.com/rhisijmuiden/portwell/internal/updater"
 	"github.com/rhisijmuiden/portwell/internal/version"
+	"github.com/rhisijmuiden/portwell/internal/vfs"
 )
 
 const channelKey = "update.channel"
 
-// Server is the HTTP application.
-type Server struct {
-	cfg      config.Config
-	store    *store.Store
-	updates  *updater.Manager
-	ui       fs.FS
-	log      *slog.Logger
-	sessions *sessions
-	started  time.Time
+// Options are the components the server uses.
+type Options struct {
+	Config    config.Config
+	Store     *store.Store
+	Updates   *updater.Manager
+	UI        fs.FS // nil when the web UI is not embedded
+	Log       *slog.Logger
+	Box       *secret.Box
+	VFS       *vfs.Manager
+	Presence  *presence.Registry
+	Audit     *audit.Log
+	Auth      *auth.Authenticator
+	Entra     *entra.Service
+	Protocols *protocols.Manager
+	Mail      *pmail.Service
+	Backup    *backup.Service
+	Docker    bool
 }
 
-// New builds the server. ui may be nil when the web UI is not embedded.
-func New(cfg config.Config, st *store.Store, upd *updater.Manager, ui fs.FS, log *slog.Logger) *Server {
-	return &Server{cfg: cfg, store: st, updates: upd, ui: ui, log: log, sessions: newSessions(st), started: time.Now()}
+// Server is the HTTP application.
+type Server struct {
+	cfg       config.Config
+	store     *store.Store
+	updates   *updater.Manager
+	ui        fs.FS
+	log       *slog.Logger
+	sessions  *sessions
+	started   time.Time
+	box       *secret.Box
+	vfs       *vfs.Manager
+	presence  *presence.Registry
+	audit     *audit.Log
+	auth      *auth.Authenticator
+	entra     *entra.Service
+	protocols *protocols.Manager
+	mail      *pmail.Service
+	backup    *backup.Service
+	lastBase  atomic.Value // string: the external URL last seen on a request
+	docker    bool
+	trusted   []*net.IPNet
+	web       *webPresence
 }
+
+// New builds the server.
+func New(o Options) *Server {
+	s := &Server{
+		cfg: o.Config, store: o.Store, updates: o.Updates, ui: o.UI, log: o.Log, sessions: newSessions(o.Store),
+		started: time.Now(), box: o.Box, vfs: o.VFS, presence: o.Presence, audit: o.Audit, auth: o.Auth,
+		entra: o.Entra, protocols: o.Protocols, mail: o.Mail, backup: o.Backup, docker: o.Docker, trusted: ParseCIDRs(o.Config.HTTP.TrustedProxies),
+	}
+	s.web = newWebPresence(s)
+	return s
+}
+
+// BaseURL is the external URL for mails sent outside a request: the
+// configured public URL, or the one an administrator last used.
+func (s *Server) BaseURL() string {
+	if u := strings.TrimRight(s.cfg.HTTP.PublicURL, "/"); u != "" {
+		return u
+	}
+	v, _ := s.lastBase.Load().(string)
+	return v
+}
+
+// ClientIP returns the client's address, honouring trusted proxies.
+func (s *Server) ClientIP(r *http.Request) string { return s.clientIP(r) }
 
 // Handler returns the root HTTP handler.
 func (s *Server) Handler() http.Handler {
@@ -43,15 +105,166 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
 	mux.HandleFunc("POST /api/v1/auth/logout", s.handleLogout)
 
-	mux.HandleFunc("GET /api/v1/system/info", s.requireAuth(s.handleInfo))
-	mux.HandleFunc("GET /api/v1/system/update", s.requireAuth(s.handleCheckUpdate))
-	mux.HandleFunc("POST /api/v1/system/update", s.requireAuth(s.handleApplyUpdate))
-	mux.HandleFunc("GET /api/v1/system/update/status", s.requireAuth(s.handleUpdateStatus))
-	mux.HandleFunc("PUT /api/v1/system/update/channel", s.requireAuth(s.handleSetChannel))
+	mux.HandleFunc("GET /api/v1/auth/methods", s.handleAuthMethods)
+	mux.HandleFunc("POST /api/v1/auth/login/password", s.handlePasswordLogin)
+	mux.HandleFunc("GET /api/v1/auth/entra/login", s.handleEntraLogin)
+	mux.HandleFunc("GET "+entra.RedirectPath, s.handleEntraCallback)
+	mux.HandleFunc("GET /api/v1/auth/invite/{token}", s.handleInviteInfo)
+	mux.HandleFunc("POST /api/v1/auth/invite/{token}", s.handleInviteAccept)
+
+	admin, user := s.requireAdmin, s.requireUser
+	mux.HandleFunc("GET /api/v1/system/info", user(s.handleInfo))
+	mux.HandleFunc("GET /api/v1/system/update", admin(s.handleCheckUpdate))
+	mux.HandleFunc("POST /api/v1/system/update", admin(s.handleApplyUpdate))
+	mux.HandleFunc("GET /api/v1/system/update/status", admin(s.handleUpdateStatus))
+	mux.HandleFunc("PUT /api/v1/system/update/channel", admin(s.handleSetChannel))
+	mux.HandleFunc("GET /api/v1/system/overview", admin(s.handleOverview))
+
+	// The signed-in user's own account.
+	mux.HandleFunc("GET /api/v1/me", user(s.handleMe))
+	mux.HandleFunc("PUT /api/v1/me/password", user(s.handleMePassword))
+	mux.HandleFunc("GET /api/v1/me/app-passwords", user(s.handleListAppPasswords))
+	mux.HandleFunc("POST /api/v1/me/app-passwords", user(s.handleCreateAppPassword))
+	mux.HandleFunc("DELETE /api/v1/me/app-passwords/{id}", user(s.handleDeleteAppPassword))
+	mux.HandleFunc("GET /api/v1/me/ssh-keys", user(s.handleListSSHKeys))
+	mux.HandleFunc("POST /api/v1/me/ssh-keys", user(s.handleCreateSSHKey))
+	mux.HandleFunc("DELETE /api/v1/me/ssh-keys/{id}", user(s.handleDeleteSSHKey))
+	mux.HandleFunc("GET /api/v1/me/shares", user(s.handleMyShares))
+	mux.HandleFunc("GET /api/v1/me/connection", user(s.handleConnectionInfo))
+	mux.HandleFunc("GET /api/v1/me/activity", user(s.handleMyActivity))
+	mux.HandleFunc("GET /api/v1/me/drive-script", user(s.handleDriveScript))
+	mux.HandleFunc("GET /api/v1/me/links", user(s.handleMyLinks))
+	mux.HandleFunc("POST /api/v1/me/links", user(s.handleCreateLink))
+	mux.HandleFunc("PUT /api/v1/me/links/{id}", user(s.handleUpdateLink))
+	mux.HandleFunc("DELETE /api/v1/me/links/{id}", user(s.handleDeleteLink))
+	mux.HandleFunc("GET /api/v1/links/settings", user(s.handleGetLinkSettings))
+
+	// Web file manager (phase 3 UI) and live presence.
+	mux.HandleFunc("GET /api/v1/files", user(s.handleFilesList))
+	mux.HandleFunc("GET /api/v1/files/download", user(s.handleFilesDownload))
+	mux.HandleFunc("PUT /api/v1/files/upload", user(s.handleFilesUpload))
+	mux.HandleFunc("POST /api/v1/files/upload", user(s.handleFilesUploadMultipart))
+	mux.HandleFunc("POST /api/v1/files/mkdir", user(s.handleFilesMkdir))
+	mux.HandleFunc("POST /api/v1/files/move", user(s.handleFilesMove))
+	mux.HandleFunc("POST /api/v1/files/copy", user(s.handleFilesCopy))
+	mux.HandleFunc("POST /api/v1/files/delete", user(s.handleFilesDelete))
+	mux.HandleFunc("GET /api/v1/files/zip", user(s.handleFilesZip))
+	mux.HandleFunc("GET /api/v1/files/search", user(s.handleFilesSearch))
+	mux.HandleFunc("GET /api/v1/files/stat", user(s.handleFilesStat))
+	mux.HandleFunc("GET /api/v1/presence", user(s.handlePresence))
+	mux.HandleFunc("POST /api/v1/presence/heartbeat", user(s.handlePresenceHeartbeat))
+	mux.HandleFunc("GET /api/v1/presence/stream", user(s.handlePresenceStream))
+
+	// Administration.
+	mux.HandleFunc("GET /api/v1/users", admin(s.handleListUsers))
+	mux.HandleFunc("POST /api/v1/users", admin(s.handleCreateUser))
+	mux.HandleFunc("GET /api/v1/users/{id}", admin(s.handleGetUser))
+	mux.HandleFunc("PUT /api/v1/users/{id}", admin(s.handleUpdateUser))
+	mux.HandleFunc("DELETE /api/v1/users/{id}", admin(s.handleDeleteUser))
+	mux.HandleFunc("PUT /api/v1/users/{id}/password", admin(s.handleSetUserPassword))
+	mux.HandleFunc("POST /api/v1/users/{id}/invite", admin(s.handleCreateInvite))
+	mux.HandleFunc("GET /api/v1/users/{id}/credentials", admin(s.handleUserCredentials))
+	mux.HandleFunc("DELETE /api/v1/users/{id}/app-passwords/{pid}", admin(s.handleAdminDeleteAppPassword))
+	mux.HandleFunc("DELETE /api/v1/users/{id}/ssh-keys/{kid}", admin(s.handleAdminDeleteSSHKey))
+	mux.HandleFunc("GET /api/v1/users/{id}/access", admin(s.handleUserAccess))
+
+	mux.HandleFunc("GET /api/v1/groups", admin(s.handleListGroups))
+	mux.HandleFunc("POST /api/v1/groups", admin(s.handleCreateGroup))
+	mux.HandleFunc("GET /api/v1/groups/{id}", admin(s.handleGetGroup))
+	mux.HandleFunc("PUT /api/v1/groups/{id}", admin(s.handleUpdateGroup))
+	mux.HandleFunc("DELETE /api/v1/groups/{id}", admin(s.handleDeleteGroup))
+	mux.HandleFunc("PUT /api/v1/groups/{id}/members", admin(s.handleSetGroupMembers))
+
+	mux.HandleFunc("GET /api/v1/storage/types", admin(s.handleStorageTypes))
+	mux.HandleFunc("GET /api/v1/storage/backends", admin(s.handleListBackends))
+	mux.HandleFunc("POST /api/v1/storage/backends", admin(s.handleCreateBackend))
+	mux.HandleFunc("POST /api/v1/storage/test", admin(s.handleTestBackend))
+	mux.HandleFunc("GET /api/v1/storage/backends/{id}", admin(s.handleGetBackend))
+	mux.HandleFunc("PUT /api/v1/storage/backends/{id}", admin(s.handleUpdateBackend))
+	mux.HandleFunc("DELETE /api/v1/storage/backends/{id}", admin(s.handleDeleteBackend))
+	mux.HandleFunc("POST /api/v1/storage/backends/{id}/test", admin(s.handleTestSavedBackend))
+	mux.HandleFunc("GET /api/v1/storage/backends/{id}/browse", admin(s.handleBrowseBackend))
+
+	mux.HandleFunc("GET /api/v1/shares", admin(s.handleListShares))
+	mux.HandleFunc("POST /api/v1/shares", admin(s.handleCreateShare))
+	mux.HandleFunc("GET /api/v1/shares/{id}", admin(s.handleGetShare))
+	mux.HandleFunc("PUT /api/v1/shares/{id}", admin(s.handleUpdateShare))
+	mux.HandleFunc("DELETE /api/v1/shares/{id}", admin(s.handleDeleteShare))
+	mux.HandleFunc("PUT /api/v1/shares/{id}/grants", admin(s.handleSetGrants))
+
+	mux.HandleFunc("GET /api/v1/settings/protocols", admin(s.handleGetProtocols))
+	mux.HandleFunc("PUT /api/v1/settings/protocols", admin(s.handlePutProtocols))
+	mux.HandleFunc("GET /api/v1/settings/entra", admin(s.handleGetEntra))
+	mux.HandleFunc("PUT /api/v1/settings/entra", admin(s.handlePutEntra))
+	mux.HandleFunc("POST /api/v1/settings/entra/test", admin(s.handleTestEntra))
+	mux.HandleFunc("POST /api/v1/settings/entra/sync", admin(s.handleSyncEntra))
+	mux.HandleFunc("GET /api/v1/settings/entra/groups", admin(s.handleSearchEntraGroups))
+	mux.HandleFunc("GET /api/v1/settings/auth", admin(s.handleGetAuthSettings))
+	mux.HandleFunc("PUT /api/v1/settings/auth", admin(s.handlePutAuthSettings))
+
+	mux.HandleFunc("GET /api/v1/settings/links", admin(s.handleGetLinkSettings))
+	mux.HandleFunc("PUT /api/v1/settings/links", admin(s.handlePutLinkSettings))
+	mux.HandleFunc("GET /api/v1/links", admin(s.handleAllLinks))
+	mux.HandleFunc("DELETE /api/v1/links/{id}", admin(s.handleDeleteLink))
+
+	// Public sharing links (no sign-in).
+	mux.HandleFunc("GET /api/v1/public/links/{token}", s.handlePublicLink)
+	mux.HandleFunc("POST /api/v1/public/links/{token}/unlock", s.handlePublicUnlock)
+	mux.HandleFunc("GET /api/v1/public/links/{token}/list", s.handlePublicList)
+	mux.HandleFunc("GET /api/v1/public/links/{token}/download", s.handlePublicDownload)
+	mux.HandleFunc("GET /api/v1/public/links/{token}/zip", s.handlePublicZip)
+	mux.HandleFunc("PUT /api/v1/public/links/{token}/upload", s.handlePublicUpload)
+
+	// Mail (SMTP) and templates.
+	mux.HandleFunc("GET /api/v1/settings/mail", admin(s.handleGetMail))
+	mux.HandleFunc("PUT /api/v1/settings/mail", admin(s.handlePutMail))
+	mux.HandleFunc("POST /api/v1/settings/mail/test", admin(s.handleTestMail))
+	mux.HandleFunc("POST /api/v1/settings/mail/dkim", admin(s.handleGenerateDKIM))
+	mux.HandleFunc("POST /api/v1/settings/mail/preview", admin(s.handleMailPreview))
+	mux.HandleFunc("PUT /api/v1/settings/mail/logo", admin(s.handlePutLogo))
+	mux.HandleFunc("DELETE /api/v1/settings/mail/logo", admin(s.handleDeleteLogo))
+	mux.HandleFunc("GET /api/v1/mail/log", admin(s.handleMailLog))
+	mux.HandleFunc("GET /api/v1/mail/status", user(s.handleMailStatus))
+	mux.HandleFunc("POST /api/v1/me/links/{id}/send", user(s.handleSendLink))
+	mux.HandleFunc("GET /api/v1/public/brand/logo", s.handlePublicLogo)
+
+	// Backups and restore.
+	mux.HandleFunc("GET /api/v1/backups/jobs", admin(s.handleListJobs))
+	mux.HandleFunc("POST /api/v1/backups/jobs", admin(s.handleCreateJob))
+	mux.HandleFunc("GET /api/v1/backups/jobs/{id}", admin(s.handleGetJob))
+	mux.HandleFunc("PUT /api/v1/backups/jobs/{id}", admin(s.handleUpdateJob))
+	mux.HandleFunc("DELETE /api/v1/backups/jobs/{id}", admin(s.handleDeleteJob))
+	mux.HandleFunc("POST /api/v1/backups/jobs/{id}/run", admin(s.handleRunJob))
+	mux.HandleFunc("POST /api/v1/backups/test", admin(s.handleTestTarget))
+	mux.HandleFunc("POST /api/v1/backups/sets", admin(s.handleListSets))
+	mux.HandleFunc("POST /api/v1/backups/sets/summary", admin(s.handleSetSummary))
+	mux.HandleFunc("POST /api/v1/backups/sets/delete", admin(s.handleDeleteSet))
+	mux.HandleFunc("POST /api/v1/backups/restore", admin(s.handleRestore))
+	mux.HandleFunc("GET /api/v1/backups/runs", admin(s.handleListRuns))
+	mux.HandleFunc("GET /api/v1/backups/runs/{id}", admin(s.handleGetRun))
+
+	mux.HandleFunc("GET /api/v1/connections", admin(s.handleConnections))
+	mux.HandleFunc("DELETE /api/v1/connections/{id}", admin(s.handleKick))
+	mux.HandleFunc("GET /api/v1/activity", admin(s.handleActivity))
+
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "Unknown API endpoint.")
 	})
-	mux.Handle("/", s.spa())
+	spa := s.spa()
+	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if dav := s.davHandler(); dav != nil {
+			p := dav.Prefix()
+			if r.URL.Path == p || strings.HasPrefix(r.URL.Path, p+"/") {
+				dav.ServeHTTP(w, r)
+				return
+			}
+			if r.URL.Path == "/" && r.Method == http.MethodOptions {
+				protocols.DAVOptions(w) // Windows WebClient probes the root
+				return
+			}
+		}
+		spa.ServeHTTP(w, r)
+	}))
 	return securityHeaders(logRequests(s.log, mux))
 }
 
@@ -204,6 +417,16 @@ type statusWriter struct {
 
 func (s *statusWriter) WriteHeader(c int) { s.code = c; s.ResponseWriter.WriteHeader(c) }
 
+// Flush keeps Server-Sent Events (live presence) working through the logger.
+func (s *statusWriter) Flush() {
+	if f, ok := s.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+// Unwrap lets http.ResponseController reach the real writer.
+func (s *statusWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
 func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -213,4 +436,12 @@ func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 			log.Debug("http", "method", r.Method, "path", r.URL.Path, "status", sw.code, "dur", time.Since(start))
 		}
 	})
+}
+
+// decodeOptionalJSON decodes a JSON body if one was sent.
+func decodeOptionalJSON(r *http.Request, v any) error {
+	if r.ContentLength == 0 || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		return nil
+	}
+	return json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20)).Decode(v)
 }

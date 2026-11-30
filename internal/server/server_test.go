@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"github.com/rhisijmuiden/portwell/internal/backup"
+	"github.com/rhisijmuiden/portwell/internal/mail"
 	"io"
 	"log/slog"
 	"net/http"
@@ -11,9 +13,15 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/rhisijmuiden/portwell/internal/audit"
+	"github.com/rhisijmuiden/portwell/internal/auth"
 	"github.com/rhisijmuiden/portwell/internal/config"
+	"github.com/rhisijmuiden/portwell/internal/entra"
+	"github.com/rhisijmuiden/portwell/internal/presence"
+	"github.com/rhisijmuiden/portwell/internal/secret"
 	"github.com/rhisijmuiden/portwell/internal/store"
 	"github.com/rhisijmuiden/portwell/internal/updater"
+	"github.com/rhisijmuiden/portwell/internal/vfs"
 )
 
 type noReleases struct{}
@@ -34,10 +42,31 @@ func setup(t *testing.T) (*httptest.Server, string) {
 	cfg := config.Default()
 	cfg.DataDir = dir
 	ui := fstest.MapFS{"index.html": {Data: []byte("<html>portwell</html>")}, "assets/app.js": {Data: []byte("x")}}
-	srv := New(cfg, st, &updater.Manager{Source: noReleases{}, InstallMode: updater.ModeManual}, ui, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	srv := newTestServer(t, cfg, st, ui)
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 	return ts, token
+}
+
+func newTestServer(t *testing.T, cfg config.Config, st *store.Store, ui fstest.MapFS) *Server {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	box, err := secret.Load(cfg.DataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := presence.New()
+	t.Cleanup(reg.Close)
+	act := audit.New(st, log)
+	t.Cleanup(act.Close)
+	mgr := vfs.NewManager(st, box, log)
+	t.Cleanup(mgr.Close)
+	authn := &auth.Authenticator{Store: st, Limiter: auth.NewLimiter(), Log: log}
+	ms := mail.New(st, box, log)
+	bs := backup.New(backup.Options{Store: st, Box: box, VFS: mgr, Mail: ms, Log: log, DataDir: cfg.DataDir, DBDriver: "sqlite"})
+	return New(Options{
+		Config: cfg, Store: st, Updates: &updater.Manager{Source: noReleases{}, InstallMode: updater.ModeManual}, UI: ui, Log: log,
+		Box: box, VFS: mgr, Presence: reg, Audit: act, Auth: authn, Entra: entra.New(st, box, log), Mail: ms, Backup: bs,
+	})
 }
 
 func TestAuthFlowAndChannel(t *testing.T) {
@@ -83,3 +112,6 @@ func TestSPAFallback(t *testing.T) {
 		t.Fatalf("unknown api: %d", resp.StatusCode)
 	}
 }
+
+// Fast scrypt for encrypted test backups (the race detector makes it slow).
+func init() { backup.ScryptWorkFactor = 10 }

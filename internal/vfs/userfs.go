@@ -1,0 +1,513 @@
+package vfs
+
+import (
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"sort"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/spf13/afero"
+)
+
+// Mount is one share in a user's view.
+type Mount struct {
+	Name    string
+	ShareID string
+	Fs      afero.Fs
+	Perm    Perm
+}
+
+// Event is reported for every file operation (activity log, live view).
+type Event struct {
+	Action string // download, upload, mkdir, delete, rename
+	Path   string
+	Target string
+	Bytes  int64
+	Err    error
+}
+
+// Hooks lets protocols observe a user's activity.
+type Hooks struct {
+	// OnDir is called with the folder the user is looking at or working in.
+	OnDir func(dir string)
+	// OnEvent is called after an operation finished.
+	OnEvent func(Event)
+	// OnBytes counts transferred bytes (in = uploaded).
+	OnBytes func(in, out int64)
+}
+
+// UserFs is a user's virtual root: one folder per share, permissions
+// enforced on every call. It implements afero.Fs.
+type UserFs struct {
+	mounts  []*Mount
+	byName  map[string]*Mount
+	created time.Time
+	hooks   Hooks
+}
+
+// NewUserFs builds a view of the given mounts.
+func NewUserFs(mounts []*Mount) *UserFs {
+	u := &UserFs{byName: map[string]*Mount{}, created: time.Now()}
+	for _, m := range mounts {
+		if m.Perm == 0 {
+			continue
+		}
+		u.mounts = append(u.mounts, m)
+		u.byName[m.Name] = m
+	}
+	sort.Slice(u.mounts, func(i, j int) bool { return u.mounts[i].Name < u.mounts[j].Name })
+	return u
+}
+
+// WithHooks returns a copy of u that reports to h.
+func (u *UserFs) WithHooks(h Hooks) *UserFs {
+	c := *u
+	c.hooks = h
+	return &c
+}
+
+// Mounts returns the shares in this view.
+func (u *UserFs) Mounts() []*Mount { return u.mounts }
+
+func (u *UserFs) mount(name string) *Mount {
+	if m, ok := u.byName[name]; ok {
+		return m
+	}
+	for _, m := range u.mounts { // Windows clients may change the case
+		if strings.EqualFold(m.Name, name) {
+			return m
+		}
+	}
+	return nil
+}
+
+// resolve finds the mount for a path; rest is the path inside the share.
+func (u *UserFs) resolve(op, name string) (*Mount, string, error) {
+	share, rest := split(name)
+	if share == "" {
+		return nil, "/", nil
+	}
+	m := u.mount(share)
+	if m == nil {
+		return nil, "", errNotExist(op, name)
+	}
+	return m, rest, nil
+}
+
+// PermAt returns the user's permissions at a path (root: read only).
+func (u *UserFs) PermAt(name string) Perm {
+	m, _, err := u.resolve("perm", name)
+	if err != nil {
+		return 0
+	}
+	if m == nil {
+		return PermRead
+	}
+	return m.Perm
+}
+
+func (u *UserFs) event(e Event) {
+	if u.hooks.OnEvent != nil {
+		u.hooks.OnEvent(e)
+	}
+}
+
+func (u *UserFs) dir(p string) {
+	if u.hooks.OnDir != nil {
+		u.hooks.OnDir(Clean(p))
+	}
+}
+
+func (u *UserFs) rootInfos() []fs.FileInfo {
+	out := make([]fs.FileInfo, 0, len(u.mounts))
+	for _, m := range u.mounts {
+		out = append(out, dirInfo(m.Name, u.created))
+	}
+	return out
+}
+
+// Name implements afero.Fs.
+func (u *UserFs) Name() string { return "portwell" }
+
+// Stat implements afero.Fs.
+func (u *UserFs) Stat(name string) (fs.FileInfo, error) {
+	m, rest, err := u.resolve("stat", name)
+	if err != nil {
+		return nil, err
+	}
+	if m == nil {
+		return dirInfo("/", u.created), nil
+	}
+	fi, err := m.Fs.Stat(rest)
+	if rest == "/" {
+		if err != nil {
+			// Keep the share visible when its backend is offline.
+			return dirInfo(m.Name, u.created), nil
+		}
+		return withName(fi, m.Name), nil
+	}
+	return fi, err
+}
+
+// ReadDir lists a folder (also used by the FTP server as a fast path).
+func (u *UserFs) ReadDir(name string) ([]fs.FileInfo, error) {
+	m, rest, err := u.resolve("readdir", name)
+	if err != nil {
+		return nil, err
+	}
+	u.dir(name)
+	if m == nil {
+		return u.rootInfos(), nil
+	}
+	if !m.Perm.Has(PermRead) {
+		return nil, errPerm("readdir", name)
+	}
+	return ReadDir(m.Fs, rest)
+}
+
+// Open implements afero.Fs.
+func (u *UserFs) Open(name string) (afero.File, error) { return u.OpenFile(name, os.O_RDONLY, 0) }
+
+// Create implements afero.Fs.
+func (u *UserFs) Create(name string) (afero.File, error) {
+	return u.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o666)
+}
+
+// OpenFile implements afero.Fs.
+func (u *UserFs) OpenFile(name string, flag int, perm os.FileMode) (afero.File, error) {
+	m, rest, err := u.resolve("open", name)
+	if err != nil {
+		return nil, err
+	}
+	write := isWrite(flag)
+	if m == nil {
+		if write {
+			return nil, errPerm("open", name)
+		}
+		u.dir("/")
+		return newDirFile("/", dirInfo("/", u.created), u.rootInfos()), nil
+	}
+	if rest == "/" && write {
+		return nil, errPerm("open", name)
+	}
+	if write {
+		if !m.Perm.Has(PermWrite) {
+			return nil, errPerm("open", name)
+		}
+		// Replacing existing content needs delete rights (upload-only shares).
+		if !m.Perm.Has(PermDelete) {
+			if fi, err := m.Fs.Stat(rest); err == nil && fi.Size() > 0 && flag&(os.O_TRUNC|os.O_APPEND) != 0 {
+				return nil, errPerm("overwrite", name)
+			}
+		}
+	} else if !m.Perm.Has(PermRead) {
+		return nil, errPerm("open", name)
+	}
+	f, err := m.Fs.OpenFile(rest, flag, perm)
+	if err != nil {
+		if write {
+			u.event(Event{Action: "upload", Path: Clean(name), Err: err})
+		}
+		return nil, err
+	}
+	if fi, err := f.Stat(); err == nil && fi.IsDir() {
+		u.dir(name)
+		if rest == "/" {
+			return &namedFile{File: f, name: m.Name}, nil
+		}
+		return f, nil
+	}
+	u.dir(path.Dir(Clean(name)))
+	return &trackedFile{File: f, fs: u, path: Clean(name), write: write}, nil
+}
+
+// Mkdir implements afero.Fs.
+func (u *UserFs) Mkdir(name string, perm os.FileMode) error {
+	m, rest, err := u.resolve("mkdir", name)
+	if err != nil {
+		return err
+	}
+	if m == nil || rest == "/" {
+		return &fs.PathError{Op: "mkdir", Path: name, Err: fs.ErrExist}
+	}
+	if !m.Perm.Has(PermWrite) {
+		return errPerm("mkdir", name)
+	}
+	if perm == 0 {
+		perm = 0o755
+	}
+	err = m.Fs.Mkdir(rest, perm)
+	u.event(Event{Action: "mkdir", Path: Clean(name), Err: err})
+	return err
+}
+
+// MkdirAll implements afero.Fs.
+func (u *UserFs) MkdirAll(name string, perm os.FileMode) error {
+	m, rest, err := u.resolve("mkdir", name)
+	if err != nil {
+		return err
+	}
+	if m == nil || rest == "/" {
+		return nil
+	}
+	if !m.Perm.Has(PermWrite) {
+		return errPerm("mkdir", name)
+	}
+	if perm == 0 {
+		perm = 0o755
+	}
+	return m.Fs.MkdirAll(rest, perm)
+}
+
+// Remove implements afero.Fs.
+func (u *UserFs) Remove(name string) error { return u.remove(name, false) }
+
+// RemoveAll implements afero.Fs.
+func (u *UserFs) RemoveAll(name string) error { return u.remove(name, true) }
+
+// RemoveDir is used by the FTP server for RMD.
+func (u *UserFs) RemoveDir(name string) error { return u.remove(name, false) }
+
+func (u *UserFs) remove(name string, all bool) error {
+	m, rest, err := u.resolve("remove", name)
+	if err != nil {
+		return err
+	}
+	if m == nil || rest == "/" || !m.Perm.Has(PermDelete) {
+		return errPerm("remove", name)
+	}
+	if all {
+		err = m.Fs.RemoveAll(rest)
+	} else {
+		err = m.Fs.Remove(rest)
+	}
+	u.event(Event{Action: "delete", Path: Clean(name), Err: err})
+	return err
+}
+
+// Rename implements afero.Fs; moves between shares are copied.
+func (u *UserFs) Rename(oldname, newname string) error {
+	om, orest, err := u.resolve("rename", oldname)
+	if err != nil {
+		return err
+	}
+	nm, nrest, err := u.resolve("rename", newname)
+	if err != nil {
+		return err
+	}
+	if om == nil || nm == nil || orest == "/" || nrest == "/" {
+		return errPerm("rename", oldname)
+	}
+	if !om.Perm.Has(PermDelete) || !nm.Perm.Has(PermWrite) {
+		return errPerm("rename", oldname)
+	}
+	if om == nm {
+		err = om.Fs.Rename(orest, nrest)
+	} else {
+		err = moveAcross(om.Fs, orest, nm.Fs, nrest)
+	}
+	u.event(Event{Action: "rename", Path: Clean(oldname), Target: Clean(newname), Err: err})
+	return err
+}
+
+// Copy copies a file or folder inside the view.
+func (u *UserFs) Copy(src, dst string) error {
+	sm, srest, err := u.resolve("copy", src)
+	if err != nil {
+		return err
+	}
+	dm, drest, err := u.resolve("copy", dst)
+	if err != nil {
+		return err
+	}
+	if sm == nil || dm == nil || drest == "/" || !sm.Perm.Has(PermRead) || !dm.Perm.Has(PermWrite) {
+		return errPerm("copy", src)
+	}
+	if _, err := dm.Fs.Stat(drest); err == nil {
+		return &fs.PathError{Op: "copy", Path: dst, Err: fs.ErrExist}
+	}
+	err = copyTree(sm.Fs, srest, dm.Fs, drest)
+	u.event(Event{Action: "copy", Path: Clean(src), Target: Clean(dst), Err: err})
+	return err
+}
+
+// Chmod implements afero.Fs.
+func (u *UserFs) Chmod(name string, mode os.FileMode) error {
+	m, rest, err := u.writable("chmod", name)
+	if err != nil {
+		return err
+	}
+	return m.Fs.Chmod(rest, mode)
+}
+
+// Chown implements afero.Fs (ignored).
+func (u *UserFs) Chown(string, int, int) error { return nil }
+
+// Chtimes implements afero.Fs.
+func (u *UserFs) Chtimes(name string, a, mt time.Time) error {
+	m, rest, err := u.writable("chtimes", name)
+	if err != nil {
+		return err
+	}
+	return m.Fs.Chtimes(rest, a, mt)
+}
+
+func (u *UserFs) writable(op, name string) (*Mount, string, error) {
+	m, rest, err := u.resolve(op, name)
+	if err != nil {
+		return nil, "", err
+	}
+	if m == nil || rest == "/" || !m.Perm.Has(PermWrite) {
+		return nil, "", errPerm(op, name)
+	}
+	return m, rest, nil
+}
+
+// Free returns free space of the share holding name, when known.
+func (u *UserFs) Free(name string) (int64, int64, error) {
+	m, _, err := u.resolve("statfs", name)
+	if err != nil || m == nil {
+		return 0, 0, errors.ErrUnsupported
+	}
+	if f, ok := m.Fs.(Freer); ok {
+		return f.Free()
+	}
+	return 0, 0, errors.ErrUnsupported
+}
+
+// ---------------------------------------------------------------- files
+
+type namedFile struct {
+	afero.File
+	name string
+}
+
+func (n *namedFile) Stat() (fs.FileInfo, error) {
+	fi, err := n.File.Stat()
+	if err != nil {
+		return nil, err
+	}
+	return withName(fi, n.name), nil
+}
+
+// trackedFile counts bytes and reports a download/upload when closed.
+type trackedFile struct {
+	afero.File
+	fs     *UserFs
+	path   string
+	write  bool
+	in     atomic.Int64
+	out    atomic.Int64
+	closed atomic.Bool
+}
+
+func (t *trackedFile) count(in, out int) {
+	t.in.Add(int64(in))
+	t.out.Add(int64(out))
+	if t.fs.hooks.OnBytes != nil {
+		t.fs.hooks.OnBytes(int64(in), int64(out))
+	}
+}
+
+func (t *trackedFile) Read(p []byte) (int, error) {
+	n, err := t.File.Read(p)
+	t.count(0, n)
+	return n, err
+}
+
+func (t *trackedFile) ReadAt(p []byte, off int64) (int, error) {
+	n, err := t.File.ReadAt(p, off)
+	t.count(0, n)
+	return n, err
+}
+
+func (t *trackedFile) Write(p []byte) (int, error) {
+	n, err := t.File.Write(p)
+	t.count(n, 0)
+	return n, err
+}
+
+func (t *trackedFile) WriteAt(p []byte, off int64) (int, error) {
+	n, err := t.File.WriteAt(p, off)
+	t.count(n, 0)
+	return n, err
+}
+
+func (t *trackedFile) WriteString(s string) (int, error) { return t.Write([]byte(s)) }
+
+// ReadFrom keeps io.Copy on the counted path.
+func (t *trackedFile) ReadFrom(r io.Reader) (int64, error) {
+	return io.Copy(struct{ io.Writer }{t}, r)
+}
+
+func (t *trackedFile) Close() error {
+	err := t.File.Close()
+	if t.closed.Swap(true) {
+		return err
+	}
+	switch {
+	case t.write:
+		t.fs.event(Event{Action: "upload", Path: t.path, Bytes: t.in.Load(), Err: err})
+	case t.out.Load() > 0:
+		t.fs.event(Event{Action: "download", Path: t.path, Bytes: t.out.Load(), Err: err})
+	}
+	return err
+}
+
+// ---------------------------------------------------------------- copy
+
+func copyFile(src afero.Fs, sp string, dst afero.Fs, dp string) error {
+	in, err := src.Open(sp)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := dst.OpenFile(dp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		dst.Remove(dp)
+		return err
+	}
+	return out.Close()
+}
+
+func copyTree(src afero.Fs, sp string, dst afero.Fs, dp string) error {
+	fi, err := src.Stat(sp)
+	if err != nil {
+		return err
+	}
+	if !fi.IsDir() {
+		return copyFile(src, sp, dst, dp)
+	}
+	if err := dst.Mkdir(dp, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	ents, err := ReadDir(src, sp)
+	if err != nil {
+		return err
+	}
+	for _, e := range ents {
+		if err := copyTree(src, path.Join(sp, e.Name()), dst, path.Join(dp, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func moveAcross(src afero.Fs, sp string, dst afero.Fs, dp string) error {
+	if _, err := dst.Stat(dp); err == nil {
+		return &fs.PathError{Op: "rename", Path: dp, Err: fs.ErrExist}
+	}
+	if err := copyTree(src, sp, dst, dp); err != nil {
+		return err
+	}
+	return src.RemoveAll(sp)
+}

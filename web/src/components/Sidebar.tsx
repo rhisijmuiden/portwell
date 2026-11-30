@@ -2,10 +2,10 @@ import clsx from 'clsx'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink } from 'react-router'
-import { navigation } from '../nav'
+import type { NavGroup } from '../nav'
 import { LogoMark, Wordmark } from './Logo'
 
-export function Sidebar({ open, onClose, version }: { open: boolean; onClose: () => void; version?: string }) {
+export function Sidebar({ open, onClose, version, navigation }: { open: boolean; onClose: () => void; version?: string; navigation: NavGroup[] }) {
   const { t } = useTranslation()
   return (
     <>

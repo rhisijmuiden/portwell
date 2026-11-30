@@ -70,3 +70,13 @@ body {
 
 @keyframes pw-fade-in { from { opacity: 0; transform: translateY(4px) scale(0.99); } to { opacity: 1; transform: none; } }
 .pw-animate-in { animation: pw-fade-in 180ms var(--pw-ease) both; }
+
+/* File manager: drag ghost and presence pulse. */
+.pw-drag-ghost {
+  position: fixed; top: -100px; left: -100px; padding: 6px 12px; border-radius: 8px;
+  background: var(--pw-primary); color: var(--pw-primary-fg); font: 600 13px var(--pw-font-sans);
+  box-shadow: var(--pw-shadow-md);
+}
+@keyframes pw-presence-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes pw-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+.pw-presence { animation: pw-presence-in 260ms var(--pw-ease) both; }

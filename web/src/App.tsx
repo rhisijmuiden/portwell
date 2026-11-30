@@ -1,29 +1,88 @@
 import { useQuery } from '@tanstack/react-query'
-import { createBrowserRouter, RouterProvider } from 'react-router'
+import { useMemo } from 'react'
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { Layout } from './components/Layout'
 import { LogoMark } from './components/Logo'
 import { api } from './lib/api'
-import { placeholderPages } from './nav'
+import { Account } from './pages/Account'
+import { ActivityPage } from './pages/Activity'
+import { Backups } from './pages/Backups'
+import { Mail } from './pages/Mail'
+import { Connections } from './pages/Connections'
 import { Dashboard } from './pages/Dashboard'
+import { Files } from './pages/Files'
+import { Groups } from './pages/Groups'
 import { InfoPage } from './pages/InfoPage'
+import { Invite } from './pages/Invite'
+import { Links } from './pages/Links'
 import { Login } from './pages/Login'
-import { Placeholder } from './pages/Placeholder'
+import { Protocols } from './pages/Protocols'
+import { PublicLink } from './pages/PublicLink'
+import { Settings } from './pages/Settings'
+import { Shares } from './pages/Shares'
+import { SignIn } from './pages/SignIn'
+import { Storage } from './pages/Storage'
+import { Users } from './pages/Users'
 
-const router = createBrowserRouter([
-  {
-    path: '/',
-    element: <Layout />,
-    children: [
-      { index: true, element: <Dashboard /> },
-      { path: 'info', element: <InfoPage /> },
-      ...placeholderPages.map((item) => ({ path: item.path.slice(1), element: <Placeholder item={item} /> })),
-      { path: '*', element: <Dashboard /> },
-    ],
-  },
-])
+function adminRouter() {
+  return createBrowserRouter([
+    {
+      path: '/',
+      element: <Layout />,
+      children: [
+        { index: true, element: <Dashboard /> },
+        { path: 'connections', element: <Connections /> },
+        { path: 'files', element: <Files /> },
+        { path: 'links', element: <Links admin /> },
+        { path: 'settings', element: <Settings /> },
+        { path: 'users', element: <Users /> },
+        { path: 'groups', element: <Groups /> },
+        { path: 'sign-in', element: <SignIn /> },
+        { path: 'storage', element: <Storage /> },
+        { path: 'shares', element: <Shares /> },
+        { path: 'protocols', element: <Protocols /> },
+        { path: 'activity', element: <ActivityPage /> },
+        { path: 'account', element: <Account /> },
+        { path: 'info', element: <InfoPage /> },
+        { path: 'mail', element: <Mail /> },
+        { path: 'backups', element: <Backups /> },
+        { path: '*', element: <Dashboard /> },
+      ],
+    },
+  ])
+}
+
+function userRouter() {
+  return createBrowserRouter([
+    {
+      path: '/',
+      element: <Layout />,
+      children: [
+        { index: true, element: <Navigate to="/files" replace /> },
+        { path: 'files', element: <Files /> },
+        { path: 'links', element: <Links /> },
+        { path: 'account', element: <Account /> },
+        { path: 'info', element: <InfoPage /> },
+        { path: '*', element: <Navigate to="/files" replace /> },
+      ],
+    },
+  ])
+}
+
+const inviteMatch = window.location.pathname.match(/^\/invite\/([^/]+)$/)
+const linkMatch = window.location.pathname.match(/^\/s\/([^/]+)\/?$/)
 
 export function App() {
+  if (linkMatch) return <PublicLink token={decodeURIComponent(linkMatch[1])} />
+  return <SignedIn />
+}
+
+function SignedIn() {
   const session = useQuery({ queryKey: ['session'], queryFn: api.session })
+  const admin = !!session.data?.admin
+  const authenticated = !!session.data?.authenticated
+  const router = useMemo(() => (authenticated ? (admin ? adminRouter() : userRouter()) : null), [authenticated, admin])
+  if (inviteMatch && !authenticated) return <Invite token={decodeURIComponent(inviteMatch[1])} />
   if (session.isLoading) {
     return (
       <div className="grid h-full place-items-center bg-sidebar">
@@ -31,6 +90,6 @@ export function App() {
       </div>
     )
   }
-  if (!session.data?.authenticated) return <Login />
+  if (!router) return <Login />
   return <RouterProvider router={router} />
 }
