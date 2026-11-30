@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { DatabaseBackup, Link2, Mail } from 'lucide-react'
+import { DatabaseBackup, Gauge, Link2, Mail, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -39,6 +39,7 @@ export function Settings() {
             <div className="space-y-5 p-5">
               <Toggle checked={s.enabled} onChange={(v) => set({ enabled: v })} label={t('settings.links.enabled')} description={t('settings.links.enabledDesc')} />
               <Toggle disabled={!s.enabled} checked={s.allowUpload} onChange={(v) => set({ allowUpload: v })} label={t('settings.links.upload')} description={t('settings.links.uploadDesc')} />
+              <Toggle disabled={!s.enabled} checked={s.allowRequests} onChange={(v) => set({ allowRequests: v })} label={t('settings.links.requests')} description={t('settings.links.requestsDesc')} />
               <Toggle disabled={!s.enabled} checked={s.requirePassword} onChange={(v) => set({ requirePassword: v })} label={t('settings.links.password')} description={t('settings.links.passwordDesc')} />
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label={t('settings.links.maxDays')} hint={t('settings.links.maxDaysHint')}>
@@ -56,6 +57,8 @@ export function Settings() {
           {[
             { to: '/mail', icon: Mail, key: 'mail' },
             { to: '/backups', icon: DatabaseBackup, key: 'backups' },
+            { to: '/protection', icon: ShieldCheck, key: 'protection' },
+            { to: '/quotas', icon: Gauge, key: 'quotas' },
           ].map((x) => (
             <Link key={x.key} to={x.to} className="block">
               <Card className="flex items-start gap-3 p-5 transition-shadow hover:shadow-md">

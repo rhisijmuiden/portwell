@@ -1,0 +1,252 @@
+{
+  "nav": {
+    "trash": "Recycle bin",
+    "quotas": "Quotas",
+    "protection": "File protection"
+  },
+  "settings": {
+    "links": {
+      "requests": "Allow upload requests",
+      "requestsDesc": "Users may ask outside parties to upload files into a folder, without showing them its contents."
+    },
+    "later": {
+      "protection": "Recycle bin, file versions and virus scanning with ClamAV.",
+      "quotas": "Storage limits for users, groups and shares."
+    }
+  },
+  "mail": {
+    "templates": {
+      "uploads_received": "Files received",
+      "quota_warning": "Storage almost full",
+      "virus_found": "Virus blocked"
+    },
+    "templateUse": {
+      "uploads_received": "Sent to the owner of an upload request.",
+      "quota_warning": "Sent when a quota passes the warning level.",
+      "virus_found": "Sent to administrators when an upload is infected."
+    }
+  },
+  "uploadErrors": {
+    "quota_exceeded": "Not enough storage left (quota reached)",
+    "infected": "Blocked: the virus scanner found a threat",
+    "scan_failed": "Blocked: the file could not be scanned"
+  },
+  "quota": {
+    "personal": "Your storage",
+    "meterTitle": "{{used}} of {{limit}} used"
+  },
+  "versions": {
+    "action": "Version history",
+    "title": "Versions of “{{name}}”",
+    "desc": "Up to {{keep}} earlier versions are kept for {{days}} days.",
+    "off": "Version history is turned off by the administrator; earlier versions stay available until they expire.",
+    "current": "Current version",
+    "now": "Now",
+    "none": "No earlier versions yet. They appear here as soon as the file is replaced or changed.",
+    "replacedBy": "replaced by {{name}} {{when}}",
+    "restore": "Restore",
+    "restored": "Version restored. The content it replaced is kept as a version too."
+  },
+  "request": {
+    "action": "Request files",
+    "badge": "Upload request",
+    "title": "Request files in “{{name}}”",
+    "desc": "Send a link to anyone: they can upload files into this folder without an account, and never see what is already in it.",
+    "disabled": "Upload requests are turned off by the administrator.",
+    "titleField": "Title",
+    "titleHint": "Shown on the upload page and in mails.",
+    "message": "Instructions",
+    "messageHint": "Optional. Tell the sender what you need.",
+    "messagePlaceholder": "For example: please upload the signed contract and your ID.",
+    "requireName": "Ask for the sender's name",
+    "notify": "Mail me when files arrive",
+    "maxUploads": "Maximum number of files",
+    "create": "Create upload request",
+    "existing": "Upload requests for this folder",
+    "none": "No upload requests yet.",
+    "uploads_one": "{{count}} file received",
+    "uploads_other": "{{count}} files received",
+    "uploadsOf": "{{n}} of {{max}} files"
+  },
+  "requestPage": {
+    "from": "File request from {{name}}",
+    "sub": "Upload files securely. You only see your own uploads.",
+    "heading": "{{name}} asks you to upload files",
+    "intro": "Drop your files on the right. Nobody else's files are shown here.",
+    "name": "Your name",
+    "nameOptional": "Your name (optional)",
+    "email": "Your e-mail address (optional)",
+    "emailHint": "So the recipient can get back to you.",
+    "emailBad": "Enter a valid e-mail address.",
+    "privacy": "Your name and e-mail address are only shared with the recipient of the files.",
+    "drop": "Drop files here or click to choose",
+    "dropDesc": "Existing files are never overwritten.",
+    "nameFirst": "Enter your name first.",
+    "full": "This request has received all the files it accepts.",
+    "left_one": "{{count}} more file can be uploaded",
+    "left_other": "{{count}} more files can be uploaded",
+    "sending": "Uploading…",
+    "sent_one": "{{count}} file delivered",
+    "sent_other": "{{count}} files delivered",
+    "thanks": "Thank you! {{name}} has received your files.",
+    "more": "Send more"
+  },
+  "trash": {
+    "title": "Recycle bin",
+    "desc_one": "Deleted files and folders stay here for {{count}} day, then they are removed for good.",
+    "desc_other": "Deleted files and folders stay here for {{count}} days, then they are removed for good.",
+    "off": "The recycle bin is turned off: deleted files are removed right away.",
+    "restoredTo_one": "Restored {{count}} item:",
+    "restoredTo_other": "Restored {{count}} items:",
+    "empty": "The recycle bin is empty",
+    "emptyDesc": "Files you or your colleagues delete in your shares appear here, so you can bring them back.",
+    "emptyAdmin": "Nothing has been deleted",
+    "emptyAdminDesc": "Deleted files from every storage appear here.",
+    "search": "Search deleted items",
+    "restore": "Restore",
+    "purge": "Delete for good",
+    "purgeConfirm": "Click again: this cannot be undone",
+    "until": "kept until {{date}}",
+    "col": {
+      "item": "Item",
+      "deletedBy": "Deleted by",
+      "deleted": "Deleted"
+    }
+  },
+  "quarantine": {
+    "release": "Release",
+    "signature": "Detected",
+    "uploadedBy": "Uploaded by",
+    "when": "Blocked",
+    "warning": "These files contain malware according to the virus scanner. Only release a file when you are sure it is a false alarm.",
+    "empty": "The quarantine is empty",
+    "emptyDesc": "Infected uploads are moved here when virus scanning is on."
+  },
+  "quotas": {
+    "title": "Quotas",
+    "desc": "Limit how much storage users, groups and shares may use. Uploads that go over a quota are refused.",
+    "recount": "Recount now",
+    "stat": {
+      "users": "Users with a quota",
+      "shares": "Shares with a quota",
+      "near": "At or above {{pct}}%"
+    },
+    "tabs": {
+      "users": "Users",
+      "groups": "Groups",
+      "shares": "Shares"
+    },
+    "search": "Search",
+    "help": {
+      "users": "A user quota limits their personal storage: home folders and personal folders together.",
+      "groups": "A group quota applies to each member's personal storage. With several groups, the largest quota wins.",
+      "shares": "A share quota limits the total size of a shared folder for everyone."
+    },
+    "empty": "Nothing to show",
+    "col": {
+      "users": "User",
+      "groups": "Group",
+      "shares": "Share",
+      "limit": "Quota",
+      "usage": "Usage"
+    },
+    "unlimited": "No limit",
+    "own": "Set on user",
+    "fromGroup": "From {{name}}",
+    "override": "Unlimited override",
+    "notCounted": "Not counted yet",
+    "counted": "counted {{when}}",
+    "editTitle": "Quota for {{name}}",
+    "sizeGb": "Quota",
+    "mode": {
+      "inherit": "Use the group quota",
+      "inheritDesc": "The largest quota of the user's groups applies; no limit when none of them has one.",
+      "none": "No quota",
+      "noneDesc": {
+        "groups": "Members are not limited through this group.",
+        "shares": "The share can grow without limit."
+      },
+      "limit": "Set a quota",
+      "limitDesc": {
+        "users": "Overrides the group quota for this user.",
+        "groups": "Applies to the personal storage of each member.",
+        "shares": "Total size of everything in this share."
+      },
+      "unlimited": "Unlimited",
+      "unlimitedDesc": "No limit for this user, even when a group has a quota."
+    }
+  },
+  "protection": {
+    "title": "File protection",
+    "desc": "Recycle bin, earlier file versions and virus scanning. They apply to every protocol: web, FTP, FTPS, SFTP, SCP and WebDAV.",
+    "on": "On",
+    "off": "Off",
+    "scanOn": "Virus scanning is on",
+    "scanOff": "Virus scanning is off",
+    "stat": {
+      "trash": "Recycle bin",
+      "versions": "File versions",
+      "quarantine": "Quarantine",
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items",
+      "versionCount_one": "{{count}} version",
+      "versionCount_other": "{{count}} versions"
+    },
+    "tabs": {
+      "settings": "Settings",
+      "trash": "All deleted items",
+      "quarantine": "Quarantine"
+    },
+    "trash": {
+      "title": "Recycle bin",
+      "desc": "Deleted files are moved to a hidden folder on the same storage, so restoring is instant.",
+      "enabled": "Keep deleted files",
+      "enabledDesc": "Users restore them from the Recycle bin page. Temporary files (such as Office lock files) are skipped.",
+      "days": "Keep for (days)",
+      "daysHint": "After this, deleted items are removed for good."
+    },
+    "versions": {
+      "title": "File versions",
+      "desc": "When a file is replaced or saved again, the previous content is kept as a version.",
+      "enabled": "Keep earlier versions",
+      "enabledDesc": "Works for uploads from the browser, FTP, SFTP, WebDAV and Office documents saved on a mapped drive.",
+      "keep": "Versions per file",
+      "keepHint": "Older versions are removed first.",
+      "days": "Keep for (days)",
+      "daysHint": "Versions older than this are removed."
+    },
+    "quota": {
+      "title": "Quota warnings",
+      "desc": "Storage use is recounted regularly and kept up to date between counts.",
+      "manage": "Manage quotas",
+      "warn": "Warn at",
+      "warnHint": "A mail is sent once when usage reaches this level.",
+      "scan": "Recount every (minutes)",
+      "scanHint": "Counting large network shares takes a while.",
+      "notify": "Mail users about their own storage",
+      "notifyDesc": "Share quota warnings always go to the administrators."
+    },
+    "av": {
+      "title": "Virus scanning (ClamAV)",
+      "desc": "Every upload is scanned by a ClamAV daemon (clamd) before it is available to anyone.",
+      "enabled": "Scan uploads",
+      "enabledDesc": "Infected files are refused: the uploader gets an error.",
+      "address": "clamd address",
+      "addressHint": "tcp://host:3310 or unix:///run/clamav/clamd.ctl",
+      "test": "Test",
+      "testOk": "Connected to {{version}}. The EICAR test file was detected.",
+      "testNoDetect": "Connected to {{version}}, but the EICAR test file was not detected. {{error}}",
+      "testFail": "Cannot reach clamd: {{error}}",
+      "action": "Infected files",
+      "quarantine": "Move to quarantine",
+      "delete": "Delete right away",
+      "onError": "When clamd is unavailable",
+      "allow": "Accept the upload",
+      "block": "Refuse the upload",
+      "maxSize": "Largest file to scan",
+      "notify": "Mail administrators",
+      "notifyDesc": "Send a mail to every administrator when a virus is found.",
+      "howto": "Docker: start the optional clamav service in docker-compose.yml and use tcp://clamav:3310. Linux: install clamav-daemon and use unix:///run/clamav/clamd.ctl. Windows: run ClamAV's clamd and use tcp://127.0.0.1:3310."
+    }
+  }
+}

@@ -40,10 +40,13 @@ const (
 	TplPasswordLink = "password_reset"
 	TplShareLink    = "share_link"
 	TplBackupReport = "backup_report"
+	TplQuotaWarning = "quota_warning"
+	TplVirusFound   = "virus_found"
+	TplUploads      = "uploads_received"
 )
 
 // Templates lists every template, in the order the UI shows them.
-var Templates = []string{TplInvite, TplInviteEntra, TplPasswordLink, TplShareLink, TplBackupReport, TplTest}
+var Templates = []string{TplInvite, TplInviteEntra, TplPasswordLink, TplShareLink, TplUploads, TplQuotaWarning, TplVirusFound, TplBackupReport, TplTest}
 
 // Template data.
 type (
@@ -71,6 +74,10 @@ type (
 		PasswordProtected bool
 		AllowUpload       bool
 		Message           string
+		// Request is set for an upload request: the recipient is asked to
+		// upload files and cannot see the folder.
+		Request bool
+		Title   string
 	}
 	// BackupData is for TplBackupReport.
 	BackupData struct {
@@ -83,6 +90,38 @@ type (
 		Bytes    int64
 		Error    string
 		URL      string
+	}
+	// QuotaData is for TplQuotaWarning. Share is empty for a user's
+	// personal storage.
+	QuotaData struct {
+		Name    string
+		Share   string
+		Used    int64
+		Limit   int64
+		Percent int
+		URL     string
+	}
+	// VirusData is for TplVirusFound.
+	VirusData struct {
+		FileName    string
+		Path        string
+		Signature   string
+		Username    string
+		Quarantined bool
+		At          time.Time
+		URL         string
+	}
+	// UploadsData is for TplUploads: files that arrived through an upload
+	// request link.
+	UploadsData struct {
+		Name   string // owner of the link
+		Title  string
+		Folder string
+		From   string // name the uploader gave
+		Email  string
+		Files  []string
+		Bytes  int64
+		URL    string
 	}
 )
 
@@ -230,6 +269,21 @@ func build(b Branding, name string, t translator, data any) (content, error) {
 		if d.Message != "" {
 			c.Quote, c.QuoteBy = d.Message, d.Sender
 		}
+		if d.Request {
+			title := d.Title
+			if title == "" {
+				title = d.ItemName
+			}
+			c.Subject = t.T("request.subject", "sender", d.Sender, "title", title)
+			c.Preheader = t.T("request.preheader")
+			c.Heading = t.T("request.heading", "sender", d.Sender)
+			c.Paragraphs = []string{t.T("request.body", "sender", d.Sender, "org", org)}
+			c.Button = t.T("request.button")
+			c.Details = []detail{{t.T("request.for"), title}}
+			if d.ExpiresAt != nil {
+				c.Details = append(c.Details, detail{t.T("request.until"), t.date(*d.ExpiresAt)})
+			}
+		}
 	case TplBackupReport:
 		d, _ := data.(BackupData)
 		st := "ok"
@@ -252,6 +306,74 @@ func build(b Branding, name string, t translator, data any) (content, error) {
 		}
 		if d.URL != "" {
 			c.Button, c.URL = t.T("backup.button"), d.URL
+		}
+	case TplQuotaWarning:
+		d, _ := data.(QuotaData)
+		c.Tone = "danger"
+		used, limit, pct := bytesHuman(d.Used), bytesHuman(d.Limit), fmt.Sprint(d.Percent)
+		if d.Share != "" {
+			c.Subject = t.T("quota.share.subject", "share", d.Share, "pct", pct, "org", org)
+			c.Heading = t.T("quota.share.heading", "share", d.Share)
+			c.Paragraphs = []string{t.T("quota.share.body", "share", d.Share, "pct", pct)}
+			c.Button = t.T("quota.share.button")
+		} else {
+			c.Subject = t.T("quota.subject", "pct", pct, "org", org)
+			c.Heading = t.T("quota.heading", "name", d.Name)
+			c.Paragraphs = []string{t.T("quota.body", "pct", pct, "org", org)}
+			c.Button = t.T("quota.button")
+			c.Note = t.T("quota.note")
+		}
+		c.Preheader = t.T("quota.preheader", "used", used, "limit", limit)
+		c.URL = d.URL
+		c.Details = []detail{{t.T("quota.used"), used + " (" + pct + "%)"}, {t.T("quota.limit"), limit}}
+		if d.URL == "" {
+			c.Button = ""
+		}
+	case TplVirusFound:
+		d, _ := data.(VirusData)
+		c.Tone = "danger"
+		c.Subject = t.T("virus.subject", "file", d.FileName, "org", org)
+		c.Heading = t.T("virus.heading")
+		action := t.T("virus.deleted")
+		if d.Quarantined {
+			action = t.T("virus.quarantined")
+		}
+		c.Paragraphs = []string{t.T("virus.body", "org", org), action}
+		c.Details = []detail{
+			{t.T("virus.file"), d.Path}, {t.T("virus.signature"), d.Signature},
+			{t.T("virus.user"), d.Username}, {t.T("virus.at"), t.date(d.At)},
+		}
+		if d.URL != "" {
+			c.Button, c.URL = t.T("virus.button"), d.URL
+		}
+	case TplUploads:
+		d, _ := data.(UploadsData)
+		c.Tone = "success"
+		who := d.From
+		if who == "" {
+			who = t.T("uploads.someone")
+		}
+		title := d.Title
+		if title == "" {
+			title = d.Folder
+		}
+		c.Subject = t.T("uploads.subject", "who", who, "count", fmt.Sprint(len(d.Files)), "title", title)
+		c.Preheader = t.T("uploads.preheader", "folder", d.Folder)
+		c.Heading = t.T("uploads.heading", "who", who)
+		c.Paragraphs = []string{t.T("uploads.body", "who", who, "title", title, "org", org)}
+		names := d.Files
+		more := ""
+		if len(names) > 10 {
+			more = "\n" + t.T("uploads.more", "count", fmt.Sprint(len(names)-10))
+			names = names[:10]
+		}
+		c.Quote = strings.Join(names, "\n") + more
+		c.Details = []detail{{t.T("uploads.folder"), d.Folder}, {t.T("uploads.files"), fmt.Sprint(len(d.Files))}, {t.T("uploads.size"), bytesHuman(d.Bytes)}}
+		if d.Email != "" {
+			c.Details = append(c.Details, detail{t.T("uploads.email"), d.Email})
+		}
+		if d.URL != "" {
+			c.Button, c.URL = t.T("uploads.button"), d.URL
 		}
 	default:
 		return c, fmt.Errorf("unknown mail template %q", name)
@@ -346,6 +468,12 @@ func Sample(name, lang string) any {
 		return InviteData{Name: "Alex de Vries", Username: "alex@example.com", URL: "https://files.example.com/", InvitedBy: "Sam Jansen"}
 	case TplShareLink:
 		return ShareData{Sender: "Sam Jansen", ItemName: "Campaign 2027", IsDir: true, URL: "https://files.example.com/s/…", ExpiresAt: &exp, PasswordProtected: true, Message: share}
+	case TplQuotaWarning:
+		return QuotaData{Name: "Alex de Vries", Used: 9_400 << 20, Limit: 10 << 30, Percent: 91, URL: "https://files.example.com/files"}
+	case TplVirusFound:
+		return VirusData{FileName: "invoice.pdf.exe", Path: "/Projects/Incoming/invoice.pdf.exe", Signature: "Win.Trojan.Agent-123", Username: "alex", Quarantined: true, At: now, URL: "https://files.example.com/protection"}
+	case TplUploads:
+		return UploadsData{Name: "Sam Jansen", Title: "Photos for the annual report", Folder: "/Marketing/Annual report", From: "Chris Bakker", Email: "chris@example.org", Files: []string{"IMG_2041.jpg", "IMG_2042.jpg", "notes.docx"}, Bytes: 14 << 20, URL: "https://files.example.com/files?path=…"}
 	case TplBackupReport:
 		return BackupData{JobName: "Nightly offsite", OK: false, Kind: "incremental", Started: now.Add(-3 * time.Minute), Duration: 3 * time.Minute, Error: "connect ftp.example.com:21: connection refused", URL: "https://files.example.com/backups"}
 	}

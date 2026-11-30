@@ -13,6 +13,7 @@ import { languages } from '../i18n'
 import { api, ApiError, fileUrl, type FileEntry } from '../lib/api'
 import { formatDate, relativeTime } from '../lib/format'
 import { readDrop, readInput, uploads, type Dropped } from '../lib/upload'
+import { RequestUpload } from '../protection/RequestUpload'
 
 /** The page a recipient sees when opening a sharing link (/s/<token>). */
 export function PublicLink({ token }: { token: string }) {
@@ -22,7 +23,8 @@ export function PublicLink({ token }: { token: string }) {
   const d = info.data
   const [sub, setSub] = useState('/')
   const unlocked = !!d?.unlocked
-  const list = useQuery({ queryKey: ['public', token, 'list', sub], queryFn: () => api.publicList(token, sub), enabled: !!d?.isDir && unlocked })
+  const isRequest = d?.kind === 'request'
+  const list = useQuery({ queryKey: ['public', token, 'list', sub], queryFn: () => api.publicList(token, sub), enabled: !!d?.isDir && unlocked && !isRequest })
   const [pw, setPw] = useState('')
   const unlock = useMutation({ mutationFn: () => api.unlockLink(token, pw), onSuccess: () => qc.invalidateQueries({ queryKey: ['public', token] }) })
   const [preview, setPreview] = useState<number | null>(null)
@@ -36,7 +38,7 @@ export function PublicLink({ token }: { token: string }) {
   const onDrop = async (e: DragEvent) => {
     e.preventDefault()
     setDrag(0)
-    if (!d?.allowUpload || !unlocked) return
+    if (!d?.allowUpload || !unlocked || isRequest) return
     upload((await readDrop(e.dataTransfer)).files)
   }
   const notFound = info.error instanceof ApiError && info.error.status === 404
@@ -44,7 +46,7 @@ export function PublicLink({ token }: { token: string }) {
   return (
     <div
       className="min-h-full bg-bg"
-      onDragEnter={(e) => d?.allowUpload && e.dataTransfer.types.includes('Files') && setDrag((x) => x + 1)}
+      onDragEnter={(e) => d?.allowUpload && !isRequest && e.dataTransfer.types.includes('Files') && setDrag((x) => x + 1)}
       onDragLeave={() => setDrag((x) => Math.max(0, x - 1))}
       onDragOver={(e) => e.preventDefault()}
       onDrop={onDrop}
@@ -64,10 +66,10 @@ export function PublicLink({ token }: { token: string }) {
         </div>
         {d && (
           <div className="relative mx-auto max-w-5xl px-4 pt-6 pb-10 sm:px-8">
-            <p className="text-[13px] text-sidebar-fg">{t('public.sharedBy', { name: d.owner })}</p>
-            <h1 className="mt-1 flex items-center gap-3 text-2xl font-semibold tracking-tight break-all sm:text-3xl">{d.name}</h1>
+            <p className="text-[13px] text-sidebar-fg">{isRequest ? t('requestPage.from', { name: d.owner }) : t('public.sharedBy', { name: d.owner })}</p>
+            <h1 className="mt-1 flex items-center gap-3 text-2xl font-semibold tracking-tight break-all sm:text-3xl">{isRequest ? d.title || d.name : d.name}</h1>
             <p className="mt-2 text-[13px] text-sidebar-fg">
-              {d.isDir ? t('public.folder') : `${formatBytes(d.size ?? 0)} · ${d.modTime ? formatDate(d.modTime, i18n.language) : ''}`}
+              {isRequest ? t('requestPage.sub') : d.isDir ? t('public.folder') : `${formatBytes(d.size ?? 0)} · ${d.modTime ? formatDate(d.modTime, i18n.language) : ''}`}
               {d.expiresAt && ` · ${t('public.expires', { date: formatDate(d.expiresAt, i18n.language) })}`}
             </p>
           </div>
@@ -130,7 +132,9 @@ export function PublicLink({ token }: { token: string }) {
           </Card>
         )}
 
-        {d && unlocked && d.isDir && (
+        {d && unlocked && isRequest && <RequestUpload token={token} d={d} />}
+
+        {d && unlocked && d.isDir && !isRequest && (
           <Card className="overflow-hidden">
             <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
               <nav className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5 text-[14px]">
@@ -185,7 +189,7 @@ export function PublicLink({ token }: { token: string }) {
         <p className="mt-8 text-center text-[12px] text-muted">{t('public.footer')}</p>
       </main>
 
-      {drag > 0 && d?.allowUpload && unlocked && (
+      {drag > 0 && d?.allowUpload && unlocked && !isRequest && (
         <div className="pointer-events-none fixed inset-0 z-30 grid place-items-center bg-[color-mix(in_srgb,var(--pw-harbor-950)_55%,transparent)] backdrop-blur-[2px]">
           <div className="pw-animate-in flex flex-col items-center rounded-2xl border-2 border-dashed border-harbor-300 bg-surface/95 px-14 py-10 text-center">
             <CloudUpload className="size-10 text-primary" />
@@ -194,7 +198,7 @@ export function PublicLink({ token }: { token: string }) {
         </div>
       )}
       <input ref={input} type="file" multiple hidden onChange={(e) => { upload(readInput(e.target.files)); e.target.value = '' }} />
-      <UploadPanel />
+      {!isRequest && <UploadPanel />}
     </div>
   )
 }

@@ -21,6 +21,7 @@ import (
 	pmail "github.com/rhisijmuiden/portwell/internal/mail"
 	"github.com/rhisijmuiden/portwell/internal/presence"
 	"github.com/rhisijmuiden/portwell/internal/protocols"
+	"github.com/rhisijmuiden/portwell/internal/safety"
 	"github.com/rhisijmuiden/portwell/internal/secret"
 	"github.com/rhisijmuiden/portwell/internal/store"
 	"github.com/rhisijmuiden/portwell/internal/updater"
@@ -46,6 +47,7 @@ type Options struct {
 	Protocols *protocols.Manager
 	Mail      *pmail.Service
 	Backup    *backup.Service
+	Safety    *safety.Service
 	Docker    bool
 }
 
@@ -67,6 +69,8 @@ type Server struct {
 	protocols *protocols.Manager
 	mail      *pmail.Service
 	backup    *backup.Service
+	safety    *safety.Service
+	uploads   *uploadNotifier
 	lastBase  atomic.Value // string: the external URL last seen on a request
 	docker    bool
 	trusted   []*net.IPNet
@@ -78,9 +82,10 @@ func New(o Options) *Server {
 	s := &Server{
 		cfg: o.Config, store: o.Store, updates: o.Updates, ui: o.UI, log: o.Log, sessions: newSessions(o.Store),
 		started: time.Now(), box: o.Box, vfs: o.VFS, presence: o.Presence, audit: o.Audit, auth: o.Auth,
-		entra: o.Entra, protocols: o.Protocols, mail: o.Mail, backup: o.Backup, docker: o.Docker, trusted: ParseCIDRs(o.Config.HTTP.TrustedProxies),
+		entra: o.Entra, protocols: o.Protocols, mail: o.Mail, backup: o.Backup, safety: o.Safety, docker: o.Docker, trusted: ParseCIDRs(o.Config.HTTP.TrustedProxies),
 	}
 	s.web = newWebPresence(s)
+	s.uploads = newUploadNotifier(s)
 	return s
 }
 
@@ -151,6 +156,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/files/zip", user(s.handleFilesZip))
 	mux.HandleFunc("GET /api/v1/files/search", user(s.handleFilesSearch))
 	mux.HandleFunc("GET /api/v1/files/stat", user(s.handleFilesStat))
+	mux.HandleFunc("GET /api/v1/files/trash", user(s.handleMyTrash))
+	mux.HandleFunc("POST /api/v1/files/trash/restore", user(s.handleMyTrashRestore))
+	mux.HandleFunc("POST /api/v1/files/trash/delete", user(s.handleMyTrashDelete))
+	mux.HandleFunc("GET /api/v1/files/versions", user(s.handleVersions))
+	mux.HandleFunc("GET /api/v1/files/versions/{id}/download", user(s.handleVersionDownload))
+	mux.HandleFunc("POST /api/v1/files/versions/{id}/restore", user(s.handleVersionRestore))
+	mux.HandleFunc("GET /api/v1/me/quota", user(s.handleMyQuota))
 	mux.HandleFunc("GET /api/v1/presence", user(s.handlePresence))
 	mux.HandleFunc("POST /api/v1/presence/heartbeat", user(s.handlePresenceHeartbeat))
 	mux.HandleFunc("GET /api/v1/presence/stream", user(s.handlePresenceStream))
@@ -208,6 +220,18 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/settings/links", admin(s.handlePutLinkSettings))
 	mux.HandleFunc("GET /api/v1/links", admin(s.handleAllLinks))
 	mux.HandleFunc("DELETE /api/v1/links/{id}", admin(s.handleDeleteLink))
+
+	// File protection: recycle bin, versions, quotas, virus scanning.
+	mux.HandleFunc("GET /api/v1/settings/protection", admin(s.handleGetProtection))
+	mux.HandleFunc("PUT /api/v1/settings/protection", admin(s.handlePutProtection))
+	mux.HandleFunc("POST /api/v1/settings/protection/antivirus/test", admin(s.handleTestAntivirus))
+	mux.HandleFunc("GET /api/v1/protection/stats", admin(s.handleProtectionStats))
+	mux.HandleFunc("GET /api/v1/protection/bin", admin(s.handleAllBin))
+	mux.HandleFunc("POST /api/v1/protection/bin/restore", admin(s.handleBinRestore))
+	mux.HandleFunc("POST /api/v1/protection/bin/delete", admin(s.handleBinDelete))
+	mux.HandleFunc("GET /api/v1/quotas", admin(s.handleQuotas))
+	mux.HandleFunc("PUT /api/v1/quotas", admin(s.handleSetQuota))
+	mux.HandleFunc("POST /api/v1/quotas/recount", admin(s.handleRecountQuotas))
 
 	// Public sharing links (no sign-in).
 	mux.HandleFunc("GET /api/v1/public/links/{token}", s.handlePublicLink)

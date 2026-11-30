@@ -1,0 +1,252 @@
+{
+  "nav": {
+    "trash": "Prullenbak",
+    "quotas": "Quota",
+    "protection": "Bestandsbeveiliging"
+  },
+  "settings": {
+    "links": {
+      "requests": "Uploadverzoeken toestaan",
+      "requestsDesc": "Gebruikers mogen externe partijen vragen bestanden in een map te uploaden, zonder de inhoud te laten zien."
+    },
+    "later": {
+      "protection": "Prullenbak, bestandsversies en virusscan met ClamAV.",
+      "quotas": "Opslaglimieten voor gebruikers, groepen en shares."
+    }
+  },
+  "mail": {
+    "templates": {
+      "uploads_received": "Bestanden ontvangen",
+      "quota_warning": "Opslag bijna vol",
+      "virus_found": "Virus geblokkeerd"
+    },
+    "templateUse": {
+      "uploads_received": "Verstuurd naar de eigenaar van een uploadverzoek.",
+      "quota_warning": "Verstuurd als een quota het waarschuwingsniveau bereikt.",
+      "virus_found": "Verstuurd naar beheerders als een upload besmet is."
+    }
+  },
+  "uploadErrors": {
+    "quota_exceeded": "Niet genoeg opslag over (quota bereikt)",
+    "infected": "Geblokkeerd: de virusscanner vond een bedreiging",
+    "scan_failed": "Geblokkeerd: het bestand kon niet worden gescand"
+  },
+  "quota": {
+    "personal": "Jouw opslag",
+    "meterTitle": "{{used}} van {{limit}} gebruikt"
+  },
+  "versions": {
+    "action": "Versiegeschiedenis",
+    "title": "Versies van “{{name}}”",
+    "desc": "Maximaal {{keep}} eerdere versies worden {{days}} dagen bewaard.",
+    "off": "Versiegeschiedenis is uitgezet door de beheerder; eerdere versies blijven beschikbaar tot ze verlopen.",
+    "current": "Huidige versie",
+    "now": "Nu",
+    "none": "Nog geen eerdere versies. Ze verschijnen hier zodra het bestand wordt vervangen of gewijzigd.",
+    "replacedBy": "vervangen door {{name}} {{when}}",
+    "restore": "Terugzetten",
+    "restored": "Versie teruggezet. De inhoud die is vervangen, is ook als versie bewaard."
+  },
+  "request": {
+    "action": "Bestanden opvragen",
+    "badge": "Uploadverzoek",
+    "title": "Bestanden opvragen in “{{name}}”",
+    "desc": "Stuur iemand een link: diegene kan zonder account bestanden in deze map uploaden en ziet nooit wat er al in staat.",
+    "disabled": "Uploadverzoeken zijn uitgezet door de beheerder.",
+    "titleField": "Titel",
+    "titleHint": "Zichtbaar op de uploadpagina en in mails.",
+    "message": "Instructies",
+    "messageHint": "Optioneel. Vertel de afzender wat je nodig hebt.",
+    "messagePlaceholder": "Bijvoorbeeld: upload het getekende contract en een kopie van je ID.",
+    "requireName": "Naam van de afzender vragen",
+    "notify": "Mail me als er bestanden binnenkomen",
+    "maxUploads": "Maximaal aantal bestanden",
+    "create": "Uploadverzoek maken",
+    "existing": "Uploadverzoeken voor deze map",
+    "none": "Nog geen uploadverzoeken.",
+    "uploads_one": "{{count}} bestand ontvangen",
+    "uploads_other": "{{count}} bestanden ontvangen",
+    "uploadsOf": "{{n}} van {{max}} bestanden"
+  },
+  "requestPage": {
+    "from": "Bestandsverzoek van {{name}}",
+    "sub": "Upload bestanden veilig. Je ziet alleen je eigen uploads.",
+    "heading": "{{name}} vraagt je bestanden te uploaden",
+    "intro": "Sleep je bestanden naar rechts. Bestanden van anderen worden hier niet getoond.",
+    "name": "Je naam",
+    "nameOptional": "Je naam (optioneel)",
+    "email": "Je e-mailadres (optioneel)",
+    "emailHint": "Zodat de ontvanger contact met je kan opnemen.",
+    "emailBad": "Vul een geldig e-mailadres in.",
+    "privacy": "Je naam en e-mailadres worden alleen gedeeld met de ontvanger van de bestanden.",
+    "drop": "Sleep bestanden hierheen of klik om te kiezen",
+    "dropDesc": "Bestaande bestanden worden nooit overschreven.",
+    "nameFirst": "Vul eerst je naam in.",
+    "full": "Dit verzoek heeft alle bestanden ontvangen die het accepteert.",
+    "left_one": "Er kan nog {{count}} bestand worden geüpload",
+    "left_other": "Er kunnen nog {{count}} bestanden worden geüpload",
+    "sending": "Bezig met uploaden…",
+    "sent_one": "{{count}} bestand afgeleverd",
+    "sent_other": "{{count}} bestanden afgeleverd",
+    "thanks": "Bedankt! {{name}} heeft je bestanden ontvangen.",
+    "more": "Meer versturen"
+  },
+  "trash": {
+    "title": "Prullenbak",
+    "desc_one": "Verwijderde bestanden en mappen blijven hier {{count}} dag staan en worden daarna definitief verwijderd.",
+    "desc_other": "Verwijderde bestanden en mappen blijven hier {{count}} dagen staan en worden daarna definitief verwijderd.",
+    "off": "De prullenbak staat uit: verwijderde bestanden zijn meteen weg.",
+    "restoredTo_one": "{{count}} item teruggezet:",
+    "restoredTo_other": "{{count}} items teruggezet:",
+    "empty": "De prullenbak is leeg",
+    "emptyDesc": "Bestanden die jij of je collega's in je shares verwijderen, verschijnen hier zodat je ze terug kunt halen.",
+    "emptyAdmin": "Er is niets verwijderd",
+    "emptyAdminDesc": "Verwijderde bestanden van alle opslag verschijnen hier.",
+    "search": "Zoeken in verwijderde items",
+    "restore": "Terugzetten",
+    "purge": "Definitief verwijderen",
+    "purgeConfirm": "Klik nogmaals: dit kan niet ongedaan worden",
+    "until": "bewaard tot {{date}}",
+    "col": {
+      "item": "Item",
+      "deletedBy": "Verwijderd door",
+      "deleted": "Verwijderd"
+    }
+  },
+  "quarantine": {
+    "release": "Vrijgeven",
+    "signature": "Gevonden",
+    "uploadedBy": "Geüpload door",
+    "when": "Geblokkeerd",
+    "warning": "Deze bestanden bevatten volgens de virusscanner malware. Geef een bestand alleen vrij als je zeker weet dat het een vals alarm is.",
+    "empty": "De quarantaine is leeg",
+    "emptyDesc": "Besmette uploads komen hier terecht als de virusscan aan staat."
+  },
+  "quotas": {
+    "title": "Quota",
+    "desc": "Beperk hoeveel opslag gebruikers, groepen en shares mogen gebruiken. Uploads die over een quota gaan, worden geweigerd.",
+    "recount": "Nu opnieuw tellen",
+    "stat": {
+      "users": "Gebruikers met een quota",
+      "shares": "Shares met een quota",
+      "near": "Op of boven {{pct}}%"
+    },
+    "tabs": {
+      "users": "Gebruikers",
+      "groups": "Groepen",
+      "shares": "Shares"
+    },
+    "search": "Zoeken",
+    "help": {
+      "users": "Een gebruikersquota beperkt de persoonlijke opslag: thuismappen en persoonlijke mappen samen.",
+      "groups": "Een groepsquota geldt voor de persoonlijke opslag van elk lid. Bij meerdere groepen telt de grootste quota.",
+      "shares": "Een sharequota beperkt de totale grootte van een gedeelde map voor iedereen."
+    },
+    "empty": "Niets om te tonen",
+    "col": {
+      "users": "Gebruiker",
+      "groups": "Groep",
+      "shares": "Share",
+      "limit": "Quota",
+      "usage": "Gebruik"
+    },
+    "unlimited": "Geen limiet",
+    "own": "Op gebruiker",
+    "fromGroup": "Via {{name}}",
+    "override": "Onbeperkt ingesteld",
+    "notCounted": "Nog niet geteld",
+    "counted": "geteld {{when}}",
+    "editTitle": "Quota voor {{name}}",
+    "sizeGb": "Quota",
+    "mode": {
+      "inherit": "Groepsquota gebruiken",
+      "inheritDesc": "De grootste quota van de groepen van de gebruiker geldt; geen limiet als geen enkele groep er een heeft.",
+      "none": "Geen quota",
+      "noneDesc": {
+        "groups": "Leden worden via deze groep niet beperkt.",
+        "shares": "De share kan onbeperkt groeien."
+      },
+      "limit": "Quota instellen",
+      "limitDesc": {
+        "users": "Gaat voor de groepsquota van deze gebruiker.",
+        "groups": "Geldt voor de persoonlijke opslag van elk lid.",
+        "shares": "Totale grootte van alles in deze share."
+      },
+      "unlimited": "Onbeperkt",
+      "unlimitedDesc": "Geen limiet voor deze gebruiker, ook niet als een groep een quota heeft."
+    }
+  },
+  "protection": {
+    "title": "Bestandsbeveiliging",
+    "desc": "Prullenbak, eerdere bestandsversies en virusscan. Ze werken voor elk protocol: web, FTP, FTPS, SFTP, SCP en WebDAV.",
+    "on": "Aan",
+    "off": "Uit",
+    "scanOn": "Virusscan staat aan",
+    "scanOff": "Virusscan staat uit",
+    "stat": {
+      "trash": "Prullenbak",
+      "versions": "Bestandsversies",
+      "quarantine": "Quarantaine",
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items",
+      "versionCount_one": "{{count}} versie",
+      "versionCount_other": "{{count}} versies"
+    },
+    "tabs": {
+      "settings": "Instellingen",
+      "trash": "Alle verwijderde items",
+      "quarantine": "Quarantaine"
+    },
+    "trash": {
+      "title": "Prullenbak",
+      "desc": "Verwijderde bestanden worden naar een verborgen map op dezelfde opslag verplaatst, zodat terugzetten direct werkt.",
+      "enabled": "Verwijderde bestanden bewaren",
+      "enabledDesc": "Gebruikers zetten ze terug via de pagina Prullenbak. Tijdelijke bestanden (zoals Office-lockbestanden) worden overgeslagen.",
+      "days": "Bewaren (dagen)",
+      "daysHint": "Daarna worden verwijderde items definitief verwijderd."
+    },
+    "versions": {
+      "title": "Bestandsversies",
+      "desc": "Als een bestand wordt vervangen of opnieuw opgeslagen, wordt de vorige inhoud als versie bewaard.",
+      "enabled": "Eerdere versies bewaren",
+      "enabledDesc": "Werkt voor uploads via de browser, FTP, SFTP, WebDAV en Office-documenten die op een gekoppelde schijf worden opgeslagen.",
+      "keep": "Versies per bestand",
+      "keepHint": "De oudste versies worden eerst verwijderd.",
+      "days": "Bewaren (dagen)",
+      "daysHint": "Oudere versies worden verwijderd."
+    },
+    "quota": {
+      "title": "Quotawaarschuwingen",
+      "desc": "Het opslaggebruik wordt regelmatig opnieuw geteld en tussendoor bijgehouden.",
+      "manage": "Quota beheren",
+      "warn": "Waarschuwen bij",
+      "warnHint": "Er wordt één mail verstuurd als het gebruik dit niveau bereikt.",
+      "scan": "Opnieuw tellen elke (minuten)",
+      "scanHint": "Het tellen van grote netwerkshares duurt even.",
+      "notify": "Gebruikers mailen over hun eigen opslag",
+      "notifyDesc": "Waarschuwingen over sharequota gaan altijd naar de beheerders."
+    },
+    "av": {
+      "title": "Virusscan (ClamAV)",
+      "desc": "Elke upload wordt door een ClamAV-daemon (clamd) gescand voordat hij voor iemand beschikbaar is.",
+      "enabled": "Uploads scannen",
+      "enabledDesc": "Besmette bestanden worden geweigerd: de uploader krijgt een foutmelding.",
+      "address": "clamd-adres",
+      "addressHint": "tcp://host:3310 of unix:///run/clamav/clamd.ctl",
+      "test": "Testen",
+      "testOk": "Verbonden met {{version}}. Het EICAR-testbestand werd herkend.",
+      "testNoDetect": "Verbonden met {{version}}, maar het EICAR-testbestand werd niet herkend. {{error}}",
+      "testFail": "clamd is niet bereikbaar: {{error}}",
+      "action": "Besmette bestanden",
+      "quarantine": "In quarantaine plaatsen",
+      "delete": "Direct verwijderen",
+      "onError": "Als clamd niet beschikbaar is",
+      "allow": "Upload accepteren",
+      "block": "Upload weigeren",
+      "maxSize": "Grootste bestand om te scannen",
+      "notify": "Beheerders mailen",
+      "notifyDesc": "Stuur elke beheerder een mail als er een virus is gevonden.",
+      "howto": "Docker: start de optionele clamav-service in docker-compose.yml en gebruik tcp://clamav:3310. Linux: installeer clamav-daemon en gebruik unix:///run/clamav/clamd.ctl. Windows: start clamd van ClamAV en gebruik tcp://127.0.0.1:3310."
+    }
+  }
+}

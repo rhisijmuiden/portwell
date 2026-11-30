@@ -23,7 +23,26 @@ type Link struct {
 	Downloads    int        `json:"downloads"`
 	CreatedAt    time.Time  `json:"createdAt"`
 	LastUsedAt   *time.Time `json:"lastUsedAt,omitempty"`
+
+	// Kind is "share" (view and download) or "request" (an outside party
+	// uploads files into the folder without seeing it).
+	Kind        string `json:"kind"`
+	Title       string `json:"title"`
+	Message     string `json:"message"`
+	Notify      bool   `json:"notify"`
+	RequireName bool   `json:"requireName"`
+	Uploads     int    `json:"uploads"`
+	MaxUploads  int    `json:"maxUploads"`
 }
+
+// Link kinds.
+const (
+	LinkShare   = "share"
+	LinkRequest = "request"
+)
+
+// IsRequest reports whether the link is an upload request.
+func (l *Link) IsRequest() bool { return l.Kind == LinkRequest }
 
 // HasPassword reports whether the link is protected by a password.
 func (l *Link) HasPassword() bool { return l.PasswordHash != "" }
@@ -33,17 +52,22 @@ func (l *Link) Expired() bool {
 	if l.ExpiresAt != nil && time.Now().After(*l.ExpiresAt) {
 		return true
 	}
+	if l.IsRequest() {
+		return l.MaxUploads > 0 && l.Uploads >= l.MaxUploads
+	}
 	return l.MaxDownloads > 0 && l.Downloads >= l.MaxDownloads
 }
 
 const linkCols = `l.id, l.token_hash, l.token_sealed, l.user_id, COALESCE(u.username, ''), l.path, l.is_dir, l.allow_upload,
-	l.password_hash, l.expires_at, l.max_downloads, l.downloads, l.created_at, l.last_used_at`
+	l.password_hash, l.expires_at, l.max_downloads, l.downloads, l.created_at, l.last_used_at,
+	l.kind, l.title, l.message, l.notify, l.require_name, l.uploads, l.max_uploads`
 
 func scanLink(r scanner) (*Link, error) {
 	var l Link
 	var exp, used sql.NullTime
 	if err := r.Scan(&l.ID, &l.TokenHash, &l.TokenSealed, &l.UserID, &l.Username, &l.Path, &l.IsDir, &l.AllowUpload,
-		&l.PasswordHash, &exp, &l.MaxDownloads, &l.Downloads, &l.CreatedAt, &used); err != nil {
+		&l.PasswordHash, &exp, &l.MaxDownloads, &l.Downloads, &l.CreatedAt, &used,
+		&l.Kind, &l.Title, &l.Message, &l.Notify, &l.RequireName, &l.Uploads, &l.MaxUploads); err != nil {
 		return nil, err
 	}
 	l.ExpiresAt, l.LastUsedAt = timePtr(exp), timePtr(used)
@@ -57,13 +81,18 @@ func (s *Store) CreateLink(ctx context.Context, l *Link) error {
 		l.ID = NewID()
 	}
 	l.CreatedAt = now()
+	if l.Kind == "" {
+		l.Kind = LinkShare
+	}
 	var exp any
 	if l.ExpiresAt != nil {
 		exp = l.ExpiresAt.UTC()
 	}
 	_, err := s.db.ExecContext(ctx, s.q(`INSERT INTO share_links (id, token_hash, token_sealed, user_id, path, is_dir, allow_upload,
-		password_hash, expires_at, max_downloads, downloads, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`),
-		l.ID, l.TokenHash, l.TokenSealed, l.UserID, l.Path, l.IsDir, l.AllowUpload, l.PasswordHash, exp, l.MaxDownloads, l.CreatedAt)
+		password_hash, expires_at, max_downloads, downloads, created_at, kind, title, message, notify, require_name, max_uploads)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)`),
+		l.ID, l.TokenHash, l.TokenSealed, l.UserID, l.Path, l.IsDir, l.AllowUpload, l.PasswordHash, exp, l.MaxDownloads, l.CreatedAt,
+		l.Kind, l.Title, l.Message, l.Notify, l.RequireName, l.MaxUploads)
 	return err
 }
 
@@ -116,13 +145,20 @@ func (s *Store) UpdateLink(ctx context.Context, l *Link) error {
 	if l.ExpiresAt != nil {
 		exp = l.ExpiresAt.UTC()
 	}
-	return affected(s.db.ExecContext(ctx, s.q(`UPDATE share_links SET allow_upload = ?, password_hash = ?, expires_at = ?, max_downloads = ? WHERE id = ?`),
-		l.AllowUpload, l.PasswordHash, exp, l.MaxDownloads, l.ID))
+	return affected(s.db.ExecContext(ctx, s.q(`UPDATE share_links SET allow_upload = ?, password_hash = ?, expires_at = ?, max_downloads = ?,
+		title = ?, message = ?, notify = ?, require_name = ?, max_uploads = ? WHERE id = ?`),
+		l.AllowUpload, l.PasswordHash, exp, l.MaxDownloads, l.Title, l.Message, l.Notify, l.RequireName, l.MaxUploads, l.ID))
 }
 
 // CountLinkDownload records one download of a link.
 func (s *Store) CountLinkDownload(ctx context.Context, id string) error {
 	_, err := s.db.ExecContext(ctx, s.q(`UPDATE share_links SET downloads = downloads + 1, last_used_at = ? WHERE id = ?`), now(), id)
+	return err
+}
+
+// CountLinkUpload records one file uploaded through a request link.
+func (s *Store) CountLinkUpload(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx, s.q(`UPDATE share_links SET uploads = uploads + 1, last_used_at = ? WHERE id = ?`), now(), id)
 	return err
 }
 

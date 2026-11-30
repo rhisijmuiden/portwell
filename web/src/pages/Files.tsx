@@ -15,6 +15,7 @@ import { crumbs, isImage, join, kindIcon, kindOf, kindTone, parentOf, previewabl
 import { PresenceStack, protocolLabel } from '../files/PresenceStack'
 import { Preview } from '../files/Preview'
 import { UploadPanel } from '../files/UploadPanel'
+import { QuotaMeter, RequestDialog, RequestIcon, VersionsDialog, VersionsIcon } from '../protection/components'
 import { api, fileUrl, type FileEntry } from '../lib/api'
 import { formatDate, relativeTime } from '../lib/format'
 import { byPerson, usePresence } from '../lib/presence'
@@ -64,6 +65,8 @@ export function Files() {
     | { kind: 'move' | 'copy'; paths: string[] }
     | { kind: 'delete'; paths: string[] }
     | { kind: 'share'; entry: FileEntry }
+    | { kind: 'versions'; entry: FileEntry }
+    | { kind: 'request'; entry: FileEntry }
     | { kind: 'drive' }
     | null
   >(null)
@@ -114,6 +117,7 @@ export function Files() {
     refreshTimer.current = window.setTimeout(() => {
       qc.invalidateQueries({ queryKey: ['files'] })
       qc.invalidateQueries({ queryKey: ['search'] })
+      qc.invalidateQueries({ queryKey: ['my-quota'] })
     }, 350)
   }, [qc])
 
@@ -254,6 +258,8 @@ export function Files() {
       { key: 'open', icon: e.isDir ? FolderInput : Eye, label: e.isDir ? t('files.open') : t('files.preview'), run: () => open(e), hidden: multi },
       { key: 'download', icon: Download, label: multi || e.isDir ? t('files.downloadZip') : t('files.download'), run: () => download(paths) },
       { key: 'share', icon: Link2, label: t('files.shareLink'), run: () => setDialog({ kind: 'share', entry: e }), hidden: multi || rootShare },
+      { key: 'request', icon: RequestIcon, label: t('request.action'), run: () => setDialog({ kind: 'request', entry: e }), hidden: multi || !e.isDir },
+      { key: 'versions', icon: VersionsIcon, label: t('versions.action'), run: () => setDialog({ kind: 'versions', entry: e }), hidden: multi || e.isDir },
       { key: 'rename', icon: Pencil, label: t('files.rename'), run: () => setDialog({ kind: 'rename', entry: e }), hidden: multi || rootShare || !canDelete },
       { key: 'move', icon: FolderUp, label: t('files.moveTo'), run: () => setDialog({ kind: 'move', paths }), hidden: rootShare || !canDelete },
       { key: 'copy', icon: Copy, label: t('files.copyTo'), run: () => setDialog({ kind: 'copy', paths }), hidden: rootShare },
@@ -303,6 +309,7 @@ export function Files() {
             </span>
           ))}
         </nav>
+        <div className="hidden md:block"><QuotaMeter compact /></div>
         <Button variant="ghost" size="sm" icon={<HardDriveDownload className="size-4" />} onClick={() => setDialog({ kind: 'drive' })}>
           <span className="hidden sm:inline">{t('files.mapDrive')}</span>
         </Button>
@@ -610,6 +617,8 @@ export function Files() {
         )}
       </Modal>
       <ShareDialog entry={dialog?.kind === 'share' ? dialog.entry : null} onClose={() => setDialog(null)} />
+      <RequestDialog entry={dialog?.kind === 'request' ? dialog.entry : null} onClose={() => setDialog(null)} />
+      <VersionsDialog entry={dialog?.kind === 'versions' ? dialog.entry : null} onClose={() => setDialog(null)} onRestored={refresh} />
       <DriveDialog open={dialog?.kind === 'drive'} onClose={() => setDialog(null)} />
       {previewAt !== null && (
         <Preview files={files} index={previewAt} onIndex={setPreviewAt} onClose={() => setPreviewAt(null)} url={(e, inline) => fileUrl.download(e.path, inline)} />

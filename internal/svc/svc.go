@@ -27,6 +27,7 @@ import (
 	"github.com/rhisijmuiden/portwell/internal/entra"
 	"github.com/rhisijmuiden/portwell/internal/presence"
 	"github.com/rhisijmuiden/portwell/internal/protocols"
+	"github.com/rhisijmuiden/portwell/internal/safety"
 	"github.com/rhisijmuiden/portwell/internal/secret"
 	"github.com/rhisijmuiden/portwell/internal/server"
 	"github.com/rhisijmuiden/portwell/internal/store"
@@ -223,10 +224,13 @@ func run(ctx context.Context, cfgPath string, underService bool, ready chan<- er
 		DBDriver: cfg.Database.Driver, DSN: cfg.Database.DSN, BaseURL: func() string { return srv.BaseURL() }, Restart: restart,
 	})
 	go backupSvc.Run(ctx)
+	protect := safety.New(ctx, safety.Options{Store: st, VFS: vfsMgr, Audit: activity, Mail: mailSvc, Log: log, BaseURL: func() string { return srv.BaseURL() }})
+	vfsMgr.SetGuard(protect)
+	go protect.Run(ctx)
 	srv = server.New(server.Options{
 		Config: cfg, Store: st, Updates: upd, UI: webui.FS(), Log: log, Box: box, VFS: vfsMgr,
 		Presence: reg, Audit: activity, Auth: authn, Entra: entraSvc, Protocols: protoMgr, Docker: docker,
-		Mail: mailSvc, Backup: backupSvc,
+		Mail: mailSvc, Backup: backupSvc, Safety: protect,
 	})
 	protoSet, err := protocols.Load(ctx, st, docker)
 	if err != nil {

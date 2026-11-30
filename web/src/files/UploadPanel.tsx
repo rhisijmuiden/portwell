@@ -70,7 +70,7 @@ export function UploadPanel() {
                   </div>
                 ) : (
                   <div className={clsx('text-[11.5px]', i.status === 'error' ? 'text-danger' : i.status === 'conflict' ? 'text-warning' : 'text-muted')}>
-                    {i.status === 'error' ? i.error : t(`uploads.status.${i.status}`)} · {formatBytes(i.size)}
+                    {i.status === 'error' ? (i.code && ['quota_exceeded', 'infected', 'scan_failed'].includes(i.code) ? t(`uploadErrors.${i.code}`) : i.error) : t(`uploads.status.${i.status}`)} · {formatBytes(i.size)}
                   </div>
                 )}
               </div>
