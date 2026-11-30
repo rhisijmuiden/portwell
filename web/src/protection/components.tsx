@@ -29,10 +29,10 @@ export function QuotaMeter({ compact }: { compact?: boolean }) {
   const { usedBytes: used, limitBytes: limit, warnPercent } = q.data
   const pct = Math.round((used / limit) * 100)
   return (
-    <div className={clsx('min-w-0', compact ? 'w-44' : 'w-full')} title={t('quota.meterTitle', { used: formatBytes(used), limit: formatBytes(limit) })}>
+    <div className={clsx('min-w-0', compact ? 'w-60' : 'w-full')} title={t('quota.meterTitle', { used: formatBytes(used), limit: formatBytes(limit) })}>
       <div className="mb-1 flex items-baseline justify-between gap-2 text-[11.5px]">
-        <span className="font-medium text-muted">{t('quota.personal')}</span>
-        <span className={clsx('tabular-nums', pct >= 100 ? 'text-danger' : pct >= warnPercent ? 'text-warning' : 'text-muted')}>
+        <span className="font-medium whitespace-nowrap text-muted">{t('quota.personal')}</span>
+        <span className={clsx('whitespace-nowrap tabular-nums', pct >= 100 ? 'text-danger' : pct >= warnPercent ? 'text-warning' : 'text-muted')}>
           {formatBytes(used)} / {formatBytes(limit)}
         </span>
       </div>

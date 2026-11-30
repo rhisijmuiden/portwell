@@ -79,7 +79,7 @@ export function RequestUpload({ token, d }: { token: string; d: PublicLink }) {
           onDrop={onDrop}
           className={clsx(
             'flex min-h-64 w-full flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors',
-            blocked ? 'cursor-not-allowed border-border bg-surface opacity-70' : drag > 0 ? 'border-primary bg-primary-soft/60' : 'border-border-strong bg-surface hover:border-primary hover:bg-primary-soft/30',
+            blocked ? 'cursor-not-allowed border-border bg-surface' : drag > 0 ? 'border-primary bg-primary-soft/60' : 'border-border-strong bg-surface hover:border-primary hover:bg-primary-soft/30',
           )}
         >
           <CloudUpload className={clsx('size-12', blocked ? 'text-muted' : 'text-primary')} strokeWidth={1.5} />
