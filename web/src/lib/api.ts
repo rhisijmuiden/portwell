@@ -89,6 +89,8 @@ export interface User {
   entraOid?: string
   isAdmin: boolean
   disabled: boolean
+  /** Owns the files this user creates on NTFS storage (Windows servers). */
+  windowsAccount?: string
   createdAt: string
   updatedAt: string
   lastLoginAt?: string
@@ -147,6 +149,8 @@ export interface UserInput {
   disabled: boolean
   password?: string
   groupIds: string[]
+  /** Left unchanged when absent. */
+  windowsAccount?: string
 }
 
 export interface AppPassword {

@@ -54,24 +54,26 @@ func now() time.Time { return time.Now().UTC() }
 
 // User is a person who can sign in.
 type User struct {
-	ID           string     `json:"id"`
-	Username     string     `json:"username"`
-	Email        string     `json:"email"`
-	DisplayName  string     `json:"displayName"`
-	Source       string     `json:"source"` // local | entra
-	EntraOID     string     `json:"entraOid,omitempty"`
-	PasswordHash string     `json:"-"`
-	IsAdmin      bool       `json:"isAdmin"`
-	Disabled     bool       `json:"disabled"`
-	CreatedAt    time.Time  `json:"createdAt"`
-	UpdatedAt    time.Time  `json:"updatedAt"`
-	LastLoginAt  *time.Time `json:"lastLoginAt,omitempty"`
+	ID           string `json:"id"`
+	Username     string `json:"username"`
+	Email        string `json:"email"`
+	DisplayName  string `json:"displayName"`
+	Source       string `json:"source"` // local | entra
+	EntraOID     string `json:"entraOid,omitempty"`
+	PasswordHash string `json:"-"`
+	IsAdmin      bool   `json:"isAdmin"`
+	Disabled     bool   `json:"disabled"`
+	// WindowsAccount owns the files this user creates on NTFS storage.
+	WindowsAccount string     `json:"windowsAccount"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	UpdatedAt      time.Time  `json:"updatedAt"`
+	LastLoginAt    *time.Time `json:"lastLoginAt,omitempty"`
 }
 
 // HasPassword reports whether a local password is set.
 func (u *User) HasPassword() bool { return u.PasswordHash != "" }
 
-const userCols = `id, username, email, display_name, source, entra_oid, password_hash, is_admin, disabled, created_at, updated_at, last_login_at`
+const userCols = `id, username, email, display_name, source, entra_oid, password_hash, is_admin, disabled, windows_account, created_at, updated_at, last_login_at`
 
 type scanner interface{ Scan(...any) error }
 
@@ -79,7 +81,7 @@ func scanUser(r scanner) (*User, error) {
 	var u User
 	var oid sql.NullString
 	var last sql.NullTime
-	if err := r.Scan(&u.ID, &u.Username, &u.Email, &u.DisplayName, &u.Source, &oid, &u.PasswordHash, &u.IsAdmin, &u.Disabled, &u.CreatedAt, &u.UpdatedAt, &last); err != nil {
+	if err := r.Scan(&u.ID, &u.Username, &u.Email, &u.DisplayName, &u.Source, &oid, &u.PasswordHash, &u.IsAdmin, &u.Disabled, &u.WindowsAccount, &u.CreatedAt, &u.UpdatedAt, &last); err != nil {
 		return nil, err
 	}
 	u.EntraOID, u.LastLoginAt = oid.String, timePtr(last)
@@ -153,9 +155,9 @@ func (s *Store) CreateUser(ctx context.Context, u *User) error {
 		u.Source = "local"
 	}
 	u.CreatedAt, u.UpdatedAt = now(), now()
-	_, err := s.db.ExecContext(ctx, s.q(`INSERT INTO users (id, username, email, display_name, source, entra_oid, password_hash, is_admin, disabled, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
-		u.ID, u.Username, u.Email, u.DisplayName, u.Source, nullStr(u.EntraOID), u.PasswordHash, u.IsAdmin, u.Disabled, u.CreatedAt, u.UpdatedAt)
+	_, err := s.db.ExecContext(ctx, s.q(`INSERT INTO users (id, username, email, display_name, source, entra_oid, password_hash, is_admin, disabled, windows_account, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+		u.ID, u.Username, u.Email, u.DisplayName, u.Source, nullStr(u.EntraOID), u.PasswordHash, u.IsAdmin, u.Disabled, u.WindowsAccount, u.CreatedAt, u.UpdatedAt)
 	if isUnique(err) {
 		return ErrConflict
 	}
@@ -166,8 +168,8 @@ func (s *Store) CreateUser(ctx context.Context, u *User) error {
 func (s *Store) UpdateUser(ctx context.Context, u *User) error {
 	u.Username = strings.ToLower(strings.TrimSpace(u.Username))
 	u.UpdatedAt = now()
-	res, err := s.db.ExecContext(ctx, s.q(`UPDATE users SET username = ?, email = ?, display_name = ?, source = ?, entra_oid = ?, is_admin = ?, disabled = ?, updated_at = ? WHERE id = ?`),
-		u.Username, u.Email, u.DisplayName, u.Source, nullStr(u.EntraOID), u.IsAdmin, u.Disabled, u.UpdatedAt, u.ID)
+	res, err := s.db.ExecContext(ctx, s.q(`UPDATE users SET username = ?, email = ?, display_name = ?, source = ?, entra_oid = ?, is_admin = ?, disabled = ?, windows_account = ?, updated_at = ? WHERE id = ?`),
+		u.Username, u.Email, u.DisplayName, u.Source, nullStr(u.EntraOID), u.IsAdmin, u.Disabled, u.WindowsAccount, u.UpdatedAt, u.ID)
 	if isUnique(err) {
 		return ErrConflict
 	}

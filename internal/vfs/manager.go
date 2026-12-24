@@ -294,6 +294,7 @@ func (m *Manager) View(ctx context.Context, u *store.User) (*UserFs, error) {
 		})
 	}
 	v := NewUserFs(mounts)
+	v.user = u
 	if m.guard != nil {
 		v = v.WithGuard(m.guard, u)
 	}

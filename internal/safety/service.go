@@ -382,7 +382,7 @@ func (s *Service) Purge(ctx context.Context, it *store.BinItem) error {
 // ---------------------------------------------------------------- versions
 
 // Preserve implements vfs.Guard.
-func (s *Service) Preserve(t vfs.Target) func() {
+func (s *Service) Preserve(t vfs.Target) *vfs.Preserved {
 	set := s.Settings().Versions
 	if !set.Enabled || skipName(path.Base(t.Path)) {
 		return nil
@@ -419,7 +419,7 @@ func (s *Service) Preserve(t vfs.Target) func() {
 		defer s.wg.Done()
 		s.trimVersions(t.Mount.BackendID, src, set.Keep)
 	}()
-	return func() {
+	undo := func() {
 		ctx, cancel := bg()
 		defer cancel()
 		if _, err := b.Stat(src); err == nil {
@@ -430,6 +430,14 @@ func (s *Service) Preserve(t vfs.Target) func() {
 			s.quota.changed(t, v.Size, false)
 		}
 	}
+	replaced := func() bool {
+		own, err := vfs.CopyAccess(b, v.Stored, src)
+		if err != nil && !errors.Is(err, errors.ErrUnsupported) {
+			s.o.Log.Warn("could not keep the permissions of a replaced file", "path", src, "err", err)
+		}
+		return own
+	}
+	return &vfs.Preserved{Undo: undo, Replaced: replaced}
 }
 
 // trimVersions keeps the newest keep versions of a file.
@@ -510,7 +518,7 @@ func (s *Service) RestoreVersion(ctx context.Context, view *vfs.UserFs, p, id st
 	}
 	if fi, err := b.Stat(v.Path); err == nil && !fi.IsDir() && fi.Size() > 0 {
 		t.User = view.User()
-		if undo := s.Preserve(t); undo == nil {
+		if s.Preserve(t) == nil {
 			if err := b.Remove(v.Path); err != nil {
 				return err
 			}
