@@ -37,6 +37,15 @@ Open daarna `http://<server>:8080`, log in met het token en kies rechtsboven
 6. **Zoraxy:** zet Portwell achter Zoraxy voor HTTPS en stel `publicURL` en
    `trustedProxies` in. ([details](../reverse-proxy-zoraxy.md))
 
+## NTFS-rechten (Windows)
+
+Bestanden in een lokale map krijgen de rechten van de map waarin ze staan, ook
+na verplaatsen of terugzetten. Vul bij **Gebruikers > bewerken** het
+**Windows-account** in, dan staan uploads op naam van die gebruiker in plaats
+van het serviceaccount. Bij Microsoft 365-gebruikers gaat dat vanzelf als het
+e-mailadres ook de inlognaam in Active Directory is.
+([details](../install-windows.md#ntfs-permissions))
+
 ## Updates
 
 Klik rechtsboven op **Info** voor de huidige versie, **Controleren op

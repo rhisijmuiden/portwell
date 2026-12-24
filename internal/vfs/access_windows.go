@@ -18,8 +18,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var procReOpenFile = windows.NewLazySystemDLL("kernel32.dll").NewProc("ReOpenFile")
-
 // SetOwner implements AccessKeeper.
 func (l *localFs) SetOwner(name, account string) error {
 	sid, err := lookupAccount(account)
@@ -91,15 +89,25 @@ func (l *localFs) withSecurity(name string, access uint32, fn func(windows.Handl
 	}
 	defer f.Close()
 	return withRestorePrivilege(func() error {
-		r, _, e := procReOpenFile.Call(f.Fd(), uintptr(windows.READ_CONTROL|windows.WRITE_DAC|access),
-			windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, windows.FILE_FLAG_BACKUP_SEMANTICS)
-		h := windows.Handle(r)
-		if h == windows.InvalidHandle {
-			return &fs.PathError{Op: "permissions", Path: name, Err: e}
+		h, err := reopen(windows.Handle(f.Fd()), windows.READ_CONTROL|windows.WRITE_DAC|access)
+		if err != nil {
+			return &fs.PathError{Op: "permissions", Path: name, Err: err}
 		}
 		defer windows.CloseHandle(h)
 		return fn(h)
 	})
+}
+
+// reopen returns another handle to the same file or folder. An empty name
+// relative to a handle is the object itself (ReOpenFile refuses folders).
+func reopen(of windows.Handle, access uint32) (windows.Handle, error) {
+	oa := windows.OBJECT_ATTRIBUTES{RootDirectory: of, ObjectName: &windows.NTUnicodeString{}}
+	oa.Length = uint32(unsafe.Sizeof(oa))
+	var h windows.Handle
+	err := windows.NtCreateFile(&h, access|windows.FILE_READ_ATTRIBUTES|windows.SYNCHRONIZE, &oa, &windows.IO_STATUS_BLOCK{}, nil, 0,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, windows.FILE_OPEN,
+		windows.FILE_SYNCHRONOUS_IO_NONALERT|windows.FILE_OPEN_FOR_BACKUP_INTENT|windows.FILE_OPEN_REPARSE_POINT, 0, 0)
+	return h, err
 }
 
 // inherit recalculates the inherited permissions of an object (and, for a
