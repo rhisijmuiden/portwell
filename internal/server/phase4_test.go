@@ -165,8 +165,12 @@ func TestMailInviteAndBackupAPI(t *testing.T) {
 	if st["status"] != "ok" {
 		t.Fatalf("backup run: %v", st)
 	}
-	if m := smtp.last(t); !strings.Contains(m, "ops@example.com") {
-		t.Fatal("backup report not mailed")
+	// The report is mailed just after the run is marked as finished.
+	for i := 0; !strings.Contains(smtp.last(t), "ops@example.com"); i++ {
+		if i == 100 {
+			t.Fatal("backup report not mailed")
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 	// Edit with masked secrets keeps them.
 	cfg := job["config"].(map[string]any)
