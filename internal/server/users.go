@@ -333,6 +333,32 @@ type userInput struct {
 	Disabled    bool     `json:"disabled"`
 	Password    string   `json:"password"`
 	GroupIDs    []string `json:"groupIds"`
+	// WindowsAccount is left unchanged when absent.
+	WindowsAccount *string `json:"windowsAccount"`
+}
+
+// windowsAccount returns the account to store: the full name of a changed
+// one, or the current one. ok is false when a response was written.
+func (in *userInput) windowsAccount(w http.ResponseWriter, current string) (account string, ok bool) {
+	if in.WindowsAccount == nil {
+		return current, true
+	}
+	name := strings.TrimSpace(*in.WindowsAccount)
+	if name == "" || strings.EqualFold(name, current) {
+		return name, true
+	}
+	account, err := vfs.ResolveAccount(name)
+	switch {
+	case errors.Is(err, errors.ErrUnsupported):
+		badRequest(w, "Windows accounts can only be used when Portwell runs on Windows.")
+	case errors.Is(err, vfs.ErrNoAccount):
+		badRequest(w, "There is no Windows user \""+name+"\" on this server or its domain. Use DOMAIN\\name or name@domain.")
+	case err != nil:
+		badRequest(w, err.Error())
+	default:
+		return account, true
+	}
+	return "", false
 }
 
 func (in *userInput) normalise() error {
@@ -367,6 +393,10 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := &store.User{Username: in.Username, Email: in.Email, DisplayName: in.DisplayName, Source: in.Source, IsAdmin: in.IsAdmin, Disabled: in.Disabled}
+	var ok bool
+	if u.WindowsAccount, ok = in.windowsAccount(w, ""); !ok {
+		return
+	}
 	if in.Password != "" {
 		if in.Source != "local" {
 			badRequest(w, "Microsoft 365 users have no local password.")
@@ -436,6 +466,11 @@ func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, "You cannot disable yourself or remove your own admin rights.")
 		return
 	}
+	account, ok := in.windowsAccount(w, u.WindowsAccount)
+	if !ok {
+		return
+	}
+	u.WindowsAccount = account
 	wasDisabled := u.Disabled
 	u.Username, u.Email, u.DisplayName, u.IsAdmin, u.Disabled = in.Username, in.Email, in.DisplayName, in.IsAdmin, in.Disabled
 	if in.Source != u.Source {

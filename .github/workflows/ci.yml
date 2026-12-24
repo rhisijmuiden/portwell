@@ -50,6 +50,24 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
 
+  ntfs:
+    name: NTFS permissions (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Create a test account
+        shell: pwsh
+        run: |
+          $pw = ConvertTo-SecureString ("Aa1!" + [guid]::NewGuid()) -AsPlainText -Force
+          New-LocalUser -Name pwtest -Password $pw | Out-Null
+      - run: go vet ./internal/vfs
+      - run: go test -v -run NTFS ./internal/vfs ./internal/server
+        env:
+          PORTWELL_TEST_ACCOUNT: pwtest
+
   packages:
     name: Snapshot packages
     needs: [web, go]

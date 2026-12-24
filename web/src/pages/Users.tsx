@@ -127,10 +127,11 @@ function UserModal({ user, groups, onClose }: { user: UserView | null; groups: G
   const manualGroups = groups.filter((g) => !g.entraGroupId)
   const [v, setV] = useState<UserInput>(() =>
     user
-      ? { username: user.username, email: user.email, displayName: user.displayName, source: user.source, isAdmin: user.isAdmin, disabled: user.disabled, groupIds: user.groups.map((g) => g.id).filter((id) => manualGroups.some((g) => g.id === id)) }
+      ? { username: user.username, email: user.email, displayName: user.displayName, source: user.source, isAdmin: user.isAdmin, disabled: user.disabled, windowsAccount: user.windowsAccount, groupIds: user.groups.map((g) => g.id).filter((id) => manualGroups.some((g) => g.id === id)) }
       : empty,
   )
   const [newPassword, setNewPassword] = useState('')
+  const info = useQuery({ queryKey: ['info'], queryFn: api.info })
   const set = (p: Partial<UserInput>) => setV((o) => ({ ...o, ...p }))
   const savedFolders = useQuery({ queryKey: ['user-folders', user?.id], queryFn: () => api.userFolders(user!.id), enabled: !!user })
   const [folders, setFolders] = useState<UserFolderInput[] | null>(null)
@@ -228,6 +229,11 @@ function UserModal({ user, groups, onClose }: { user: UserView | null; groups: G
             ) : (
               <Input type="password" autoComplete="new-password" value={v.password} onChange={(e) => set({ password: e.target.value })} />
             )}
+          </Field>
+        )}
+        {info.data?.build.os === 'windows' && (
+          <Field label={t('users.field.windowsAccount')} className="sm:col-span-2" hint={t(v.source === 'entra' ? 'users.field.windowsAccountEntraHint' : 'users.field.windowsAccountHint')}>
+            <Input value={v.windowsAccount ?? ''} placeholder="DOMAIN\name" autoComplete="off" spellCheck={false} onChange={(e) => set({ windowsAccount: e.target.value })} />
           </Field>
         )}
         <div className="space-y-3 sm:col-span-2">

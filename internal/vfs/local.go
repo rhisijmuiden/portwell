@@ -60,7 +60,13 @@ func (l *localFs) RemoveAll(name string) error {
 	}
 	return l.root.RemoveAll(rel(name))
 }
-func (l *localFs) Rename(o, n string) error                  { return l.root.Rename(rel(o), rel(n)) }
+func (l *localFs) Rename(o, n string) error {
+	if err := l.root.Rename(rel(o), rel(n)); err != nil {
+		return err
+	}
+	l.moved(o, n)
+	return nil
+}
 func (l *localFs) Stat(name string) (fs.FileInfo, error)     { return l.root.Stat(rel(name)) }
 func (l *localFs) Chmod(name string, mode os.FileMode) error { return l.root.Chmod(rel(name), mode) }
 func (l *localFs) Chown(name string, uid, gid int) error     { return l.root.Chown(rel(name), uid, gid) }

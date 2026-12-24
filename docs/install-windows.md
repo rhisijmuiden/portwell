@@ -30,6 +30,42 @@ The service log is written to `C:\ProgramData\Portwell\data\logs\portwell.log`
 (one previous file is kept as `portwell.log.1`). Sign-ins and file activity
 are also in **Activity log** in the web UI.
 
+## NTFS permissions
+
+Portwell runs as SYSTEM and decides who may do what with shares and groups.
+What it writes to a **local folder** on NTFS keeps the permissions of the
+disk intact:
+
+- New files and folders inherit the permissions of the folder they are in.
+- A file or folder that is moved, or restored from the recycle bin, gets the
+  inherited permissions of its new folder. Permissions set on the item itself
+  stay, and items with inheritance turned off are left alone.
+- A replaced file keeps its owner and the permissions set on it.
+
+Files are owned by the service account unless Portwell knows the user's
+Windows account. That matters for folders that give **CREATOR OWNER** rights
+(the default on a data drive): only the owner may change or delete a file
+there. Set **Users → edit → Windows account** (`DOMAIN\name`, `name@domain`
+or a local user) and everything the user creates belongs to that account. For
+Microsoft 365 users this is automatic when their e-mail address is also their
+Active Directory sign-in name (UPN).
+
+On an **SMB share**, files belong to the account of the storage connection,
+and the file server applies the permissions. A file moved between folders
+there keeps the permissions of the old folder. When Portwell runs on the file
+server itself, use a local folder instead.
+
+Portwell does not check NTFS permissions when a user opens a file; give access
+with shares and groups.
+
+Files uploaded with an older version are not changed. To let everything in a
+folder inherit from it again, run this in an elevated prompt. It also removes
+permissions that were set on individual files and folders below it:
+
+```powershell
+icacls "D:\Data\Music\*" /reset /T /C
+```
+
 ## Updates
 
 Open **Info** in the web UI, click **Check for updates** and **Install**.

@@ -54,6 +54,18 @@ func (t Target) BackendPath() string { return path.Join(t.Mount.Root, t.Path) }
 // ViewPath is the location of the target in the user's view.
 func (t Target) ViewPath() string { return path.Join("/", t.Mount.Name, t.Path) }
 
+// Preserved is a file that was moved to the versions to make room for a
+// replacement.
+type Preserved struct {
+	// Undo puts it back when the replacement could not be started.
+	Undo func()
+	// Replaced gives the replacement the owner and permissions of the
+	// original, as if its content was changed in place. It returns false
+	// when the original belonged to the service account, so the user who
+	// replaced it can become the owner.
+	Replaced func() bool
+}
+
 // Guard adds data protection to every user's view: a recycle bin, file
 // versions, storage quotas and virus scanning. It applies to every
 // protocol because they all work on the view.
@@ -62,10 +74,8 @@ type Guard interface {
 	// when it should be deleted for good instead.
 	Trash(t Target) (handled bool, err error)
 	// Preserve keeps the current content of a file that is about to be
-	// replaced as an earlier version. The returned function puts it back
-	// when the replacement could not be started; it is nil when nothing
-	// was kept.
-	Preserve(t Target) (undo func())
+	// replaced as an earlier version. It returns nil when nothing was kept.
+	Preserve(t Target) *Preserved
 	// Allowance returns how many bytes may still be written at t, or -1
 	// when there is no limit.
 	Allowance(t Target) int64

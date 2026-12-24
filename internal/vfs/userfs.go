@@ -241,7 +241,7 @@ func (u *UserFs) OpenFile(name string, flag int, perm os.FileMode) (afero.File, 
 		return nil, errPerm("open", name)
 	}
 	t := Target{User: u.user, Mount: m, Path: rest}
-	var undo func()
+	var kept *Preserved
 	limit := int64(-1)
 	if write && u.guard != nil {
 		var old fs.FileInfo
@@ -254,26 +254,31 @@ func (u *UserFs) OpenFile(name string, flag int, perm os.FileMode) (afero.File, 
 				limit += old.Size()
 			}
 			if old.Size() > 0 {
-				undo = u.guard.Preserve(t)
+				kept = u.guard.Preserve(t)
 			}
-			if undo != nil {
+			if kept != nil {
 				flag |= os.O_CREATE // the old file was moved to the versions
 			} else {
 				t.Replaced = old.Size() // truncated in place
 			}
 		}
 		if limit == 0 {
-			if undo != nil {
-				undo()
+			if kept != nil {
+				kept.Undo()
 			}
 			u.event(Event{Action: "upload", Path: Clean(name), Err: ErrQuotaExceeded})
 			return nil, &fs.PathError{Op: "open", Path: name, Err: ErrQuotaExceeded}
 		}
 	}
+	created := false
+	if write && kept == nil && flag&os.O_CREATE != 0 {
+		_, serr := m.Fs.Stat(rest)
+		created = errors.Is(serr, fs.ErrNotExist)
+	}
 	f, err := m.Fs.OpenFile(rest, flag, perm)
 	if err != nil {
-		if undo != nil {
-			undo()
+		if kept != nil {
+			kept.Undo()
 		}
 		if write {
 			u.event(Event{Action: "upload", Path: Clean(name), Err: err})
@@ -286,6 +291,9 @@ func (u *UserFs) OpenFile(name string, flag int, perm os.FileMode) (afero.File, 
 			return &namedFile{File: f, name: m.Name}, nil
 		}
 		return f, nil
+	}
+	if created || (kept != nil && !kept.Replaced()) {
+		u.own(m, rest)
 	}
 	u.dir(path.Dir(Clean(name)))
 	if limit > 0 {
@@ -309,7 +317,9 @@ func (u *UserFs) Mkdir(name string, perm os.FileMode) error {
 	if perm == 0 {
 		perm = 0o755
 	}
-	err = m.Fs.Mkdir(rest, perm)
+	if err = m.Fs.Mkdir(rest, perm); err == nil {
+		u.own(m, rest)
+	}
 	u.event(Event{Action: "mkdir", Path: Clean(name), Err: err})
 	return err
 }
@@ -329,7 +339,14 @@ func (u *UserFs) MkdirAll(name string, perm os.FileMode) error {
 	if perm == 0 {
 		perm = 0o755
 	}
-	return m.Fs.MkdirAll(rest, perm)
+	missing := missingDirs(m.Fs, rest)
+	err = m.Fs.MkdirAll(rest, perm)
+	if err == nil {
+		for _, d := range missing {
+			u.own(m, d)
+		}
+	}
+	return err
 }
 
 // Remove implements afero.Fs.
@@ -412,21 +429,25 @@ func (u *UserFs) Rename(oldname, newname string) error {
 		return errPerm("rename", oldname)
 	}
 	from, to := Target{User: u.user, Mount: om, Path: orest}, Target{User: u.user, Mount: nm, Path: nrest}
-	var undo func()
+	var kept *Preserved
 	if u.guard != nil && !(om == nm && strings.EqualFold(orest, nrest)) {
 		// Replacing a file keeps the old one as a version (safe-save
 		// clients write a temporary file and rename it over the original).
 		if fi, err := nm.Fs.Stat(nrest); err == nil && !fi.IsDir() && fi.Size() > 0 {
-			undo = u.guard.Preserve(to)
+			kept = u.guard.Preserve(to)
 		}
 	}
 	if om == nm {
 		err = om.Fs.Rename(orest, nrest)
 	} else {
-		err = moveAcross(om.Fs, orest, nm.Fs, nrest)
+		err = moveAcross(om.Fs, orest, nm.Fs, nrest, func(p string) { u.own(nm, p) })
 	}
-	if err != nil && undo != nil {
-		undo()
+	if kept != nil {
+		if err != nil {
+			kept.Undo()
+		} else if !kept.Replaced() {
+			u.own(nm, nrest)
+		}
 	}
 	if err == nil && u.guard != nil {
 		u.guard.Renamed(from, to)
@@ -451,7 +472,7 @@ func (u *UserFs) Copy(src, dst string) error {
 	if _, err := dm.Fs.Stat(drest); err == nil {
 		return &fs.PathError{Op: "copy", Path: dst, Err: fs.ErrExist}
 	}
-	err = copyTree(sm.Fs, srest, dm.Fs, drest)
+	err = copyTree(sm.Fs, srest, dm.Fs, drest, func(p string) { u.own(dm, p) })
 	u.event(Event{Action: "copy", Path: Clean(src), Target: Clean(dst), Err: err})
 	return err
 }
@@ -600,7 +621,7 @@ func (t *trackedFile) Close() error {
 
 // ---------------------------------------------------------------- copy
 
-func copyFile(src afero.Fs, sp string, dst afero.Fs, dp string) error {
+func copyFile(src afero.Fs, sp string, dst afero.Fs, dp string, created func(string)) error {
 	in, err := src.Open(sp)
 	if err != nil {
 		return err
@@ -610,6 +631,7 @@ func copyFile(src afero.Fs, sp string, dst afero.Fs, dp string) error {
 	if err != nil {
 		return err
 	}
+	created(dp)
 	if _, err := io.Copy(out, in); err != nil {
 		out.Close()
 		dst.Remove(dp)
@@ -618,15 +640,19 @@ func copyFile(src afero.Fs, sp string, dst afero.Fs, dp string) error {
 	return out.Close()
 }
 
-func copyTree(src afero.Fs, sp string, dst afero.Fs, dp string) error {
+// copyTree copies a file or folder; created is called for everything it
+// creates on dst.
+func copyTree(src afero.Fs, sp string, dst afero.Fs, dp string, created func(string)) error {
 	fi, err := src.Stat(sp)
 	if err != nil {
 		return err
 	}
 	if !fi.IsDir() {
-		return copyFile(src, sp, dst, dp)
+		return copyFile(src, sp, dst, dp, created)
 	}
-	if err := dst.Mkdir(dp, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+	if err := dst.Mkdir(dp, 0o755); err == nil {
+		created(dp)
+	} else if !errors.Is(err, fs.ErrExist) {
 		return err
 	}
 	ents, err := ReadDir(src, sp)
@@ -634,18 +660,18 @@ func copyTree(src afero.Fs, sp string, dst afero.Fs, dp string) error {
 		return err
 	}
 	for _, e := range ents {
-		if err := copyTree(src, path.Join(sp, e.Name()), dst, path.Join(dp, e.Name())); err != nil {
+		if err := copyTree(src, path.Join(sp, e.Name()), dst, path.Join(dp, e.Name()), created); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func moveAcross(src afero.Fs, sp string, dst afero.Fs, dp string) error {
+func moveAcross(src afero.Fs, sp string, dst afero.Fs, dp string, created func(string)) error {
 	if _, err := dst.Stat(dp); err == nil {
 		return &fs.PathError{Op: "rename", Path: dp, Err: fs.ErrExist}
 	}
-	if err := copyTree(src, sp, dst, dp); err != nil {
+	if err := copyTree(src, sp, dst, dp, created); err != nil {
 		return err
 	}
 	return src.RemoveAll(sp)
