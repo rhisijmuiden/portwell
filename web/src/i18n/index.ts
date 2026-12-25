@@ -7,6 +7,8 @@ import m365En from './locales/m365.en.json'
 import m365Nl from './locales/m365.nl.json'
 import protectionEn from './locales/protection.en.json'
 import protectionNl from './locales/protection.nl.json'
+import syncEn from './locales/sync.en.json'
+import syncNl from './locales/sync.nl.json'
 
 export const languages = [
   { code: 'en', label: 'English' },
@@ -27,8 +29,8 @@ export function merge(base: Tree, extra: Tree): Tree {
 }
 
 export const resources = {
-  en: { translation: merge(merge(en as Tree, protectionEn as Tree), m365En as Tree) },
-  nl: { translation: merge(merge(nl as Tree, protectionNl as Tree), m365Nl as Tree) },
+  en: { translation: [protectionEn, m365En, syncEn].reduce<Tree>(merge, en) },
+  nl: { translation: [protectionNl, m365Nl, syncNl].reduce<Tree>(merge, nl) },
 } as const
 
 i18n

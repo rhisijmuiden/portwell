@@ -20,7 +20,7 @@ export function Layout() {
   const [failed, setFailed] = useState(() => signInError(t))
   const session = useQuery({ queryKey: ['session'], queryFn: api.session })
   const admin = !!session.data?.admin
-  const nav = admin ? navigation : userNavigation
+  const nav = admin ? navigation : userNavigation.map((g) => ({ ...g, items: g.items.filter((i) => i.key !== 'sync' || session.data?.sync) }))
   const info = useQuery({ queryKey: ['info'], queryFn: api.info })
   const update = useQuery({
     queryKey: ['update', info.data?.channel],

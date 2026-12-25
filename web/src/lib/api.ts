@@ -113,6 +113,8 @@ export interface Session {
   admin: boolean
   method?: string
   user?: User
+  /** May use sync jobs. */
+  sync?: boolean
 }
 
 /** Result of a password step: a session, or a second step (two-factor). */
@@ -594,7 +596,7 @@ export const api = {
 
 export type MailSecurity = 'starttls' | 'tls' | 'none'
 export type MailAuth = 'auto' | 'none' | 'plain' | 'login' | 'cram-md5' | 'scram-sha-256' | 'xoauth2'
-export type MailTemplate = 'invite' | 'invite_entra' | 'password_reset' | 'share_link' | 'uploads_received' | 'quota_warning' | 'virus_found' | 'backup_report' | 'alert' | 'test'
+export type MailTemplate = 'invite' | 'invite_entra' | 'password_reset' | 'share_link' | 'uploads_received' | 'quota_warning' | 'virus_found' | 'backup_report' | 'sync_report' | 'sync_digest' | 'sync_held' | 'alert' | 'test'
 
 export interface Branding {
   orgName: string

@@ -1,0 +1,432 @@
+{
+  "nav": {
+    "sync": "Synchronisaties"
+  },
+  "mail": {
+    "templates": {
+      "sync_report": "Synchronisatierapport",
+      "sync_digest": "Statusmail synchronisaties",
+      "sync_held": "Synchronisaties op hold"
+    },
+    "templateUse": {
+      "sync_report": "Na een synchronisatie, of als die blijft mislukken.",
+      "sync_digest": "Het dagelijkse of wekelijkse overzicht waarvoor iemand zich aanmeldt.",
+      "sync_held": "Aan beheerders als een account met synchronisaties wegvalt."
+    }
+  },
+  "activity": {
+    "actions": {
+      "sync_run": "Gesynchroniseerd",
+      "sync_held": "Synchronisatie op hold gezet",
+      "sync_released": "Synchronisatie hervat",
+      "sync_job_created": "Synchronisatie aangemaakt",
+      "sync_job_changed": "Synchronisatie gewijzigd",
+      "sync_job_enabled": "Synchronisatie geactiveerd",
+      "sync_job_disabled": "Synchronisatie gepauzeerd",
+      "sync_job_deleted": "Synchronisatie verwijderd",
+      "sync_started": "Synchronisatie gestart",
+      "sync_approved": "Tegengehouden synchronisatie goedgekeurd",
+      "sync_cancelled": "Synchronisatie gestopt",
+      "sync_taken_over": "Synchronisatie overgenomen",
+      "sync_resolved": "Synchronisatieconflicten opgelost",
+      "sync_settings_changed": "Toegang tot synchronisaties gewijzigd"
+    }
+  },
+  "sync": {
+    "title": "Synchronisaties",
+    "desc": "Houd je mappen gelijk met een map of server ergens anders.",
+    "descAdmin": "Alle synchronisaties op deze server, van beheerders en van gebruikers.",
+    "add": "Nieuwe synchronisatie",
+    "back": "Alle synchronisaties",
+    "open": "Openen",
+    "runNow": "Nu synchroniseren",
+    "stop": "Stoppen",
+    "pause": "Pauzeren",
+    "activate": "Activeren",
+    "preview": "Voorbeeld",
+    "previewTitle": "Voorbeeld: er is nog niets gewijzigd",
+    "delete": "Synchronisatie verwijderen",
+    "deleteConfirm": "Klik nogmaals, bestanden blijven staan",
+    "limit": "Je zit op het maximum van {{count}} synchronisaties.",
+    "empty": "Nog geen synchronisaties",
+    "emptyDesc": "Kies twee mappen en hoe ze gelijk blijven. Bijvoorbeeld een FTP-server en een map van jou.",
+    "emptyDescAdmin": "Kies twee systemen en hoe ze gelijk blijven. Bijvoorbeeld een NAS en een Windows-bestandsserver.",
+    "search": "Zoek op naam, persoon of map",
+    "noMatch": "Geen synchronisaties bij dit filter.",
+    "ownerServer": "Serverjob",
+    "ownerUser": "Van {{name}}",
+    "next": "Volgende: {{date}}",
+    "neverRan": "Nog niet uitgevoerd",
+    "neverRanDesc": "Het rapport van elke uitvoering komt hier te staan.",
+    "side": "Kant {{side}}",
+    "lastRuns": "Laatste uitvoeringen",
+    "changes_one": "{{count}} wijziging",
+    "changes_other": "{{count}} wijzigingen",
+    "changes_zero": "niets te doen",
+    "waitingText": "Wacht op zijn beurt",
+    "scanned": "{{a}} op A, {{b}} op B",
+    "allJobs": "Alle synchronisaties",
+    "onlyChanges": "Verberg uitvoeringen zonder wijzigingen",
+    "noRuns": "Niets te melden",
+    "noRunsDesc": "Uitvoeringen die iets wijzigden of misgingen komen hier te staan.",
+    "tabs": {
+      "jobs": "Overzicht",
+      "reports": "Rapporten",
+      "access": "Toegang"
+    },
+    "filter": {
+      "all": "Alle",
+      "attention": "Aandacht nodig",
+      "server": "Van de server",
+      "users": "Van gebruikers"
+    },
+    "tile": {
+      "jobs": "Actief",
+      "ofTotal": "van {{count}} in totaal",
+      "attention": "Aandacht nodig",
+      "attentionSub": "Zie de gemarkeerde jobs",
+      "allGood": "Alles loopt goed",
+      "files": "Wijzigingen, laatste 24 uur",
+      "runs": "Uitvoeringen, laatste 24 uur",
+      "failed": "{{count}} misgegaan"
+    },
+    "state": {
+      "ok": "Gelijk",
+      "running": "Bezig",
+      "preview": "Voorbeeld maken",
+      "waiting": "Wacht",
+      "retrying": "Probeert opnieuw",
+      "failed": "Mislukt",
+      "blocked": "Wacht op akkoord",
+      "held": "Op hold",
+      "conflicts": "Conflicten",
+      "partial": "Deels gelukt",
+      "cancelled": "Gestopt",
+      "paused": "Gepauzeerd",
+      "new": "Nog niet gestart"
+    },
+    "run": {
+      "running": "Bezig",
+      "ok": "Gelukt",
+      "partial": "Deels gelukt",
+      "failed": "Mislukt",
+      "blocked": "Tegengehouden",
+      "cancelled": "Gestopt"
+    },
+    "origin": {
+      "auto": "Volgens schema",
+      "retry": "Nieuwe poging",
+      "manual": "Handmatig gestart",
+      "approved": "Na akkoord"
+    },
+    "phase": {
+      "connect": "Verbinden",
+      "scan": "Mappen vergelijken",
+      "compare": "Inhoud vergelijken",
+      "copy": "Kopiëren",
+      "delete": "Opruimen",
+      "finish": "Afronden"
+    },
+    "kind": {
+      "storage": "Opslag",
+      "share": "Mijn mappen",
+      "remote": "Andere server"
+    },
+    "schedule": {
+      "everyMinutes_one": "Elke minuut",
+      "everyMinutes_other": "Elke {{count}} minuten",
+      "manual": "Alleen handmatig"
+    },
+    "mode": {
+      "two_way": {
+        "name": "Tweeweg",
+        "desc": "Nieuwe en gewijzigde bestanden gaan twee kanten op. De gebruikelijke keuze.",
+        "rule": "Nieuwe en gewijzigde bestanden gaan twee kanten op."
+      },
+      "backup": {
+        "name": "Back-up",
+        "desc": "B krijgt al het nieuwe van A en raakt nooit een bestand kwijt.",
+        "rule": "Nieuwe en gewijzigde bestanden gaan van A naar B. Op B wordt nooit iets verwijderd."
+      },
+      "mirror": {
+        "name": "Spiegel",
+        "desc": "B wordt een exacte kopie van A, inclusief verwijderingen.",
+        "rule": "B wordt een exacte kopie van A, inclusief verwijderingen.",
+        "warn": "Bestanden die alleen op B staan worden verwijderd. Bekijk het voorbeeld voordat je deze job activeert."
+      }
+    },
+    "deletes": {
+      "title": "Verwijderingen overnemen",
+      "desc": "Zet er een uit en die kant bewaart alles, als een soort back-up.",
+      "fromA": "Verwijderd op A? Dan ook op B verwijderen",
+      "fromAOn": "B volgt verwijderingen op A.",
+      "fromAOff": "B bewaart het bestand. Het komt niet terug op A.",
+      "fromB": "Verwijderd op B? Dan ook op A verwijderen",
+      "fromBOn": "A volgt verwijderingen op B.",
+      "fromBOff": "A bewaart het bestand. Het komt niet terug op B.",
+      "both": "Verwijderingen ook.",
+      "onA": "A volgt verwijderingen op B, maar B bewaart wat op A verwijderd is.",
+      "onB": "B volgt verwijderingen op A, maar A bewaart wat op B verwijderd is.",
+      "none": "Verwijderingen worden niet overgenomen."
+    },
+    "where": {
+      "intro": "Kies de twee mappen. Kant A is het vertrekpunt; bij tweeweg maakt de volgorde niet uit.",
+      "a": "Van",
+      "b": "Naar",
+      "kind": "Waar staat deze map?",
+      "storage": "Opslag",
+      "chooseStorage": "Kies opslag",
+      "noStorage": "Koppel eerst een NAS of bestandsserver bij Opslag.",
+      "change": "Wijzigen"
+    },
+    "remote": {
+      "type": "Soort server",
+      "ftp": "FTP / FTPS",
+      "sftp": "SFTP (SSH)",
+      "plain": "Je wachtwoord en bestanden gaan onversleuteld over de lijn. Gebruik dit alleen als de server niet beter kan.",
+      "folder": "Map op de server",
+      "connect": "Verbinden en map kiezen",
+      "private": "Het wachtwoord wordt versleuteld bewaard en alleen voor deze job gebruikt."
+    },
+    "wizard": {
+      "title": "Nieuwe synchronisatie",
+      "edit": "{{name}} bewerken",
+      "steps": "Stappen",
+      "back": "Terug",
+      "next": "Volgende",
+      "activate": "Activeren",
+      "swap": "Richting omdraaien",
+      "name": "Naam",
+      "again": "Nieuw voorbeeld",
+      "previewDesc": "Bekijk wat de eerste keer zou gebeuren. De job wordt gepauzeerd bewaard; er wordt nog niets gekopieerd of verwijderd.",
+      "step": {
+        "where": "Mappen",
+        "how": "Richting",
+        "rules": "Regels",
+        "when": "Planning en mail",
+        "check": "Controle"
+      }
+    },
+    "rules": {
+      "conflict": "Aan beide kanten tegelijk gewijzigd?",
+      "conflicts": {
+        "keep_both": "Beide versies bewaren",
+        "newest": "De nieuwste wint",
+        "ask": "Vraag het mij",
+        "a": "Kant A wint",
+        "b": "Kant B wint"
+      },
+      "conflictHint": {
+        "keep_both": "De oudere versie komt onder een andere naam naast de nieuwere. Er gaat niets verloren.",
+        "newest": "De laatst opgeslagen versie vervangt de andere.",
+        "ask": "Het bestand blijft aan beide kanten staan tot jij kiest.",
+        "a": "De versie op A vervangt die op B.",
+        "b": "De versie op B vervangt die op A."
+      },
+      "safety": "Vangnet",
+      "recoverable": "Verwijderde en vervangen bestanden terug kunnen halen",
+      "recoverableDesc": "Ze gaan eerst naar de prullenbak en versiegeschiedenis.",
+      "guard": "Stoppen als er ongewoon veel zou verdwijnen",
+      "guardDesc": "Beschermt tegen ransomware, een lege schijf of een verkeerde map. De uitvoering wacht dan op akkoord.",
+      "guardPercent": "Stoppen boven dit deel van de bestanden (%)",
+      "files": "Bestanden en snelheid",
+      "exclude": "Deze bestanden overslaan",
+      "excludeHint": "Eén patroon per regel, bijvoorbeeld *.bak of /Archief/*.",
+      "verify": "Elke kopie controleren",
+      "verifyDesc": "Leest bestanden na het kopiëren terug. Zekerder, maar trager.",
+      "limit": "Snelheidslimiet (MB/s)",
+      "limitHint": "Leeg is volle snelheid.",
+      "noLimit": "Geen limiet"
+    },
+    "when": {
+      "schedule": "Wanneer loopt hij?",
+      "modes": {
+        "minutes": "Om de paar minuten",
+        "hourly": "Om de paar uur",
+        "daily": "Dagelijks",
+        "weekly": "Wekelijks",
+        "manual": "Alleen handmatig"
+      },
+      "min_one": "Minimaal {{count}} minuut.",
+      "min_other": "Minimaal {{count}} minuten.",
+      "retry": "Als er iets misgaat",
+      "retryDesc": "De job blijft aan staan. Portwell probeert het eerst opnieuw en mailt daarna pas.",
+      "retries": "Aantal nieuwe pogingen",
+      "retryMinutes": "Minuten tussen pogingen",
+      "mail": "Mail",
+      "mailWhen": "Mail sturen",
+      "mail_failure": "Als het blijft mislukken",
+      "mail_always": "Na elke uitvoering",
+      "mail_never": "Nooit",
+      "emailsHint": "Scheid met komma's. Leeg: je eigen adres.",
+      "emailsHintAdmin": "Scheid met komma's. Leeg: alle beheerders."
+    },
+    "report": {
+      "wouldOn": "Zou wijzigen op {{side}}",
+      "changedOn": "Gewijzigd op {{side}}",
+      "hasFiles_one": "{{count}} bestand vooraf",
+      "hasFiles_other": "{{count}} bestanden vooraf",
+      "new": "Nieuw",
+      "updated": "Bijgewerkt",
+      "deleted": "Verwijderd",
+      "received": "{{size}} binnengehaald",
+      "failed": "{{count}} mislukt",
+      "skipped": "{{count}} overgeslagen",
+      "conflicts_one": "{{count}} conflict",
+      "conflicts_other": "{{count}} conflicten",
+      "search": "Bestanden zoeken",
+      "filter": "Toon",
+      "all": "Alles",
+      "more": "Meer tonen",
+      "nothing": "Niets te doen: beide kanten waren al gelijk.",
+      "nothingToDo": "Niets te doen: beide kanten zijn gelijk.",
+      "noMatch": "Geen bestanden bij dit filter."
+    },
+    "action": {
+      "copy": "Nieuw",
+      "update": "Bijgewerkt",
+      "delete": "Verwijderd",
+      "keep_both": "Beide versies bewaard",
+      "conflict": "Conflict",
+      "skip": "Overgeslagen",
+      "mkdir": "Map aangemaakt",
+      "rmdir": "Map verwijderd",
+      "compare": "Inhoud vergeleken"
+    },
+    "reason": {
+      "link": "koppeling naar een andere plek",
+      "name": "naam die niet elk systeem aankan",
+      "other_name": "naam niet toegestaan aan de andere kant",
+      "case": "twee namen die alleen in hoofdletters verschillen",
+      "type": "bestand aan de ene kant, map aan de andere",
+      "unreadable": "kon niet gelezen worden",
+      "deep": "te veel mappen in elkaar",
+      "changing": "wordt nog geschreven, volgt de volgende keer",
+      "moved_on": "gewijzigd tijdens het synchroniseren, volgt de volgende keer",
+      "infected": "geweigerd door de virusscanner",
+      "not_empty": "map is niet leeg",
+      "conflict": "wacht op een keuze"
+    },
+    "col": {
+      "when": "Wanneer",
+      "job": "Synchronisatie",
+      "result": "Resultaat",
+      "toA": "Naar A",
+      "toB": "Naar B",
+      "data": "Data",
+      "took": "Duur"
+    },
+    "history": {
+      "title": "Rapport",
+      "score_one": "{{good}} van de laatste {{count}} uitvoering ging goed",
+      "score_other": "{{good}} van de laatste {{count}} uitvoeringen gingen goed",
+      "legend": "Hoe hoger de balk, hoe meer bestanden wijzigden. {{size}} overgezet in deze uitvoeringen. Klik op een balk voor de details."
+    },
+    "fact": {
+      "schedule": "Planning",
+      "safety": "Vangnet",
+      "onError": "Bij storing",
+      "owner": "Eigenaar",
+      "recoverable": "Verwijderde bestanden zijn terug te halen",
+      "permanent": "Verwijderde bestanden zijn definitief weg",
+      "guard": "Stopt boven {{n}}% van de bestanden",
+      "noGuard": "Geen grens aan verwijderingen",
+      "retries_one": "{{count}} nieuwe poging",
+      "retries_other": "{{count}} nieuwe pogingen",
+      "mail_failure": "Daarna een mail",
+      "mail_always": "Mail na elke uitvoering",
+      "noMail": "Geen mail"
+    },
+    "held": {
+      "title_one": "{{count}} synchronisatie staat op hold",
+      "title_other": "{{count}} synchronisaties staan op hold",
+      "one": "Deze synchronisatie staat op hold",
+      "desc": "Vraag een beheerder om meer informatie.",
+      "descAdmin": "Er is niets weg. Neem een job over om hem als serverjob weer te laten lopen.",
+      "disabled": "het account van {{name}} is uitgeschakeld",
+      "deleted": "het account van {{name}} bestaat niet meer",
+      "not_allowed": "{{name}} heeft geen recht meer op synchronisaties"
+    },
+    "takeOver": {
+      "button": "Overnemen",
+      "title": "{{name}} overnemen?",
+      "text": "Deze job is nu van {{name}} en wordt een job van de server.",
+      "after": "Daarna blijft hij lopen, wat er ook met dat account gebeurt. De rechten van die persoon tellen dan niet meer."
+    },
+    "blocked": {
+      "title": "Deze uitvoering wacht op je akkoord",
+      "empty": "Kant {{side}} lijkt ineens leeg. Dat overnemen zou {{count}} bestanden verwijderen.",
+      "deletes": "Er zouden {{count}} bestanden op kant {{side}} verwijderd worden, meer dan de ingestelde grens.",
+      "replaces": "Er zouden {{count}} bestanden op kant {{side}} vervangen worden, meer dan de ingestelde grens.",
+      "help": "Er is niets gewijzigd. Controleer of dit klopt voordat je akkoord geeft.",
+      "look": "Bestanden bekijken",
+      "approve": "Akkoord geven",
+      "sure": "Klik nogmaals om uit te voeren"
+    },
+    "retry": {
+      "title": "Poging {{n}} van {{max}} volgt",
+      "next": "Volgende poging: {{date}}."
+    },
+    "failedTitle_one": "De laatste uitvoering is mislukt",
+    "failedTitle_other": "De laatste {{count}} uitvoeringen zijn mislukt",
+    "failedKeeps": "De job blijft aan en probeert het op het volgende geplande moment weer.",
+    "conflict": {
+      "title_one": "{{count}} bestand aan beide kanten gewijzigd",
+      "title_other": "{{count}} bestanden aan beide kanten gewijzigd",
+      "desc": "Ze blijven zoals ze zijn tot je kiest welke versie blijft.",
+      "choose": "Kiezen",
+      "modalDesc": "Kies welke versie beide kanten krijgen.",
+      "newest": "Nieuwste",
+      "gone": "Hier verwijderd",
+      "forAll": "Voor allemaal:",
+      "keep_a": "A houden",
+      "keep_b": "B houden",
+      "keep_both": "Beide houden",
+      "done": "Alle keuzes zijn gemaakt. De job voert ze nu uit."
+    },
+    "digest": {
+      "button": "Statusmail",
+      "title": "Statusmail",
+      "desc": "Een overzicht van je synchronisaties per mail: wat er liep, wat er binnenkwam en wat er misging.",
+      "every": "Hoe vaak",
+      "off": "Geen statusmail",
+      "daily": "Elke dag",
+      "weekly": "Elke week",
+      "weekday": "Dag",
+      "time": "Tijd",
+      "all": "Alle synchronisaties op de server",
+      "allDesc": "Uit: alleen de jobs van de server zelf.",
+      "to": "Gaat naar {{email}}.",
+      "noEmail": "Je account heeft nog geen e-mailadres.",
+      "noMail": "De mailserver is nog niet ingesteld, dus er wordt niets verstuurd.",
+      "token": "Meld je aan met je eigen account om statusmails te krijgen."
+    },
+    "access": {
+      "title": "Wie mag synchronisaties maken?",
+      "desc": "Beheerders kunnen het altijd. Hun jobs horen bij de server.",
+      "nobody": "Alleen beheerders",
+      "nobodyDesc": "Gebruikers zien het menu niet.",
+      "selected": "Gekozen personen",
+      "selectedDesc": "Groepen en gebruikers die jij kiest.",
+      "everyone": "Iedereen",
+      "everyoneDesc": "Elke gebruiker met een account.",
+      "groups": "Groepen",
+      "users": "Gebruikers",
+      "noGroups": "Nog geen groepen.",
+      "noUsers": "Geen gebruikers gevonden.",
+      "find": "Gebruikers zoeken",
+      "minMinutes": "Kortste tijd tussen uitvoeringen (minuten)",
+      "minMinutesHint": "Houdt de server vrij voor anderen.",
+      "maxJobs": "Synchronisaties per gebruiker",
+      "maxJobsHint": "Gepauzeerde jobs tellen mee.",
+      "rights": "Een job kan alleen wat de eigenaar zelf in de map mag. Als het account uit gaat of dit recht kwijtraakt, gaan de jobs meteen op hold en krijgen beheerders een mail.",
+      "remotes": "Eigen servers",
+      "remotesDesc": "FTP-servers die gebruikers in hun eigen synchronisatie invullen.",
+      "allowRemotes": "Gebruikers mogen een eigen server invullen",
+      "allowRemotesDesc": "Alleen adressen op internet. Je interne netwerk blijft dicht.",
+      "networks": "Interne adressen die wel mogen",
+      "networksHint": "Eén adres of netwerk per regel. Leeg: geen.",
+      "saved": "Opgeslagen"
+    }
+  }
+}
