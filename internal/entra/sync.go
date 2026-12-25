@@ -23,7 +23,7 @@ func (s *Service) graph(set Settings) *graphClient {
 	cc := &clientcredentials.Config{
 		ClientID:     set.ClientID,
 		ClientSecret: set.ClientSecret,
-		TokenURL:     "https://login.microsoftonline.com/" + set.TenantID + "/oauth2/v2.0/token",
+		TokenURL:     s.authority + "/" + set.TenantID + "/oauth2/v2.0/token",
 		Scopes:       []string{"https://graph.microsoft.com/.default"},
 	}
 	c := cc.Client(context.Background())
@@ -149,15 +149,18 @@ func (s *Service) SearchGroups(ctx context.Context, q string) ([]GraphGroup, err
 
 // Test checks discovery and the app credentials.
 func (s *Service) Test(ctx context.Context, set Settings) error {
+	if set.FileAccessCheckMinutes == 0 {
+		set.FileAccessCheckMinutes = defaultCheckMinutes
+	}
 	if err := set.Validate(); err != nil {
 		return err
 	}
-	if _, err := oidcDiscovery(ctx, set.TenantID); err != nil {
+	if _, err := s.oidcDiscovery(ctx, set.TenantID); err != nil {
 		return err
 	}
 	tok, err := (&clientcredentials.Config{
 		ClientID: set.ClientID, ClientSecret: set.ClientSecret,
-		TokenURL: "https://login.microsoftonline.com/" + set.TenantID + "/oauth2/v2.0/token",
+		TokenURL: s.authority + "/" + set.TenantID + "/oauth2/v2.0/token",
 		Scopes:   []string{"https://graph.microsoft.com/.default"},
 	}).Token(ctx)
 	if err != nil {
@@ -169,8 +172,8 @@ func (s *Service) Test(ctx context.Context, set Settings) error {
 	return nil
 }
 
-func oidcDiscovery(ctx context.Context, tenant string) (*http.Response, error) {
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, issuer(tenant)+"/.well-known/openid-configuration", nil)
+func (s *Service) oidcDiscovery(ctx context.Context, tenant string) (*http.Response, error) {
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, s.issuer(tenant)+"/.well-known/openid-configuration", nil)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("cannot reach login.microsoftonline.com: %w", err)

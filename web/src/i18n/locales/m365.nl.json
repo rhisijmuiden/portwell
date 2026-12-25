@@ -1,0 +1,52 @@
+{
+  "m365": {
+    "title": "Microsoft 365 voor schijf en apps",
+    "desc": "Eén wachtwoord voor je schijf, FTP en SFTP dat werkt zolang je Microsoft-aanmelding geldig is.",
+    "linked": "Microsoft 365",
+    "statusOk": "Verbonden",
+    "statusNone": "Niet verbonden",
+    "statusReauth": "Opnieuw inloggen",
+    "okText": "Portwell controleert je Microsoft-aanmelding op de achtergrond. Je slaat het wachtwoord maar één keer op.",
+    "checked": "Laatst gecontroleerd {{time}}.",
+    "noneText": "Log één keer in met Microsoft om je schijf, FTP en SFTP met je werkaccount te gebruiken.",
+    "reauthText": "Microsoft wil dat je opnieuw inlogt. Daarna werken je schijf en apps verder met hetzelfde wachtwoord.",
+    "strictText": "Tot die tijd werken je andere app-wachtwoorden en SSH-sleutels ook niet.",
+    "signIn": "Inloggen met Microsoft",
+    "create": "Wachtwoord maken",
+    "createHint": "Voor Verkenner, FileZilla, WinSCP en andere programma's.",
+    "ready": "Kopieer het wachtwoord nu en sla het op in je programma. Je kunt het hierna niet meer zien.",
+    "passwordName": "Schijf en apps",
+    "driveName": "Schijf op {{os}}",
+    "driveHint": "Maak een wachtwoord voor deze schijf. Het werkt zolang je Microsoft-aanmelding geldig is.",
+    "scriptPaste": "Plak het wachtwoord dat je hierboven hebt gemaakt. Schijf {{letter}}: opent in Verkenner en komt na een herstart terug.",
+    "codeLink": "Inlogcode voor SFTP ophalen",
+    "signInFailed": "Inloggen met Microsoft is niet gelukt",
+    "connect": {
+      "title": "Inloggen op SFTP",
+      "desc": "Haal hier een code op en typ die in je SFTP- of SCP-programma.",
+      "get": "Code ophalen",
+      "getNew": "Nieuwe code ophalen",
+      "intro": "Je programma vraagt om een inlogcode. Die werkt één keer, 5 minuten lang.",
+      "enter": "Vul deze code in je programma in, met gebruikersnaam {{username}}.",
+      "copy": "Code kopiëren",
+      "copied": "Gekopieerd",
+      "left": "Nog {{time}} geldig",
+      "expired": "Deze code is verlopen.",
+      "private": "Gebruik de code alleen in je eigen programma. Geef hem nooit aan iemand anders.",
+      "again": "Sommige programma's openen extra verbindingen en vragen dan elke keer een nieuwe code. Met een wachtwoord uit Mijn account heb je daar geen last van.",
+      "account": "Naar Mijn account",
+      "unavailable": "Inlogcodes zijn niet beschikbaar",
+      "unavailableDesc": "Dit werkt voor Microsoft 365-accounts als een beheerder het heeft aangezet. Gebruik anders een app-wachtwoord of SSH-sleutel."
+    },
+    "admin": {
+      "fileAccess": "Microsoft 365 voor schijf, FTP en SFTP",
+      "fileAccessDesc": "Gebruikers krijgen een wachtwoord dat alleen werkt zolang Microsoft hun aanmelding accepteert, en kunnen via de browser inloggen op SFTP.",
+      "consent": "Portwell vraagt Microsoft om de extra machtiging offline_access. Afhankelijk van je tenant moet een beheerder daar eerst toestemming voor geven.",
+      "interval": "Controleren bij Microsoft elke (minuten)",
+      "intervalHint": "5 tot 1440. Schakel je een account uit of kies je in Entra ID voor het intrekken van sessies, dan stopt de toegang bij de volgende controle. Alleen een wachtwoordwijziging stopt de toegang niet.",
+      "strict": "Ook toepassen op app-wachtwoorden en SSH-sleutels",
+      "strictDesc": "Bestaande app-wachtwoorden en SSH-sleutels van Microsoft 365-gebruikers hebben dan ook een geldige Microsoft-aanmelding nodig.",
+      "strictWarn": "Na het opslaan kunnen Microsoft 365-gebruikers de schijf, FTP en SFTP pas weer gebruiken als ze één keer op deze website zijn ingelogd. Dat geldt ook voor scripts die hun account gebruiken."
+    }
+  }
+}

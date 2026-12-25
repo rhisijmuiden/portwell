@@ -162,7 +162,12 @@ export interface AppPassword {
   createdAt: string
   lastUsedAt?: string
   expiresAt?: string
+  /** Only works while Microsoft 365 accepts the user's sign-in. */
+  linked?: boolean
 }
+
+/** The user's Microsoft 365 sign-in for WebDAV, FTP and SFTP. */
+export interface M365Status { available: boolean; status: 'none' | 'ok' | 'reauth'; checkedAt: string | null; strict: boolean }
 
 export interface SSHKey {
   id: string
@@ -308,6 +313,7 @@ export interface ConnectionInfo {
   sftp: { enabled: boolean; port: string; scp: boolean }
   webdav: { enabled: boolean; url: string; windowsPath: string }
   accountPasswordAllowed: boolean
+  m365?: { available: boolean }
 }
 
 export interface SyncStatus {
@@ -333,6 +339,11 @@ export interface EntraSettings {
   groupSync: boolean
   syncIntervalMinutes: number
   defaultGroupId: string
+  /** Microsoft 365 sign-in for WebDAV, FTP and SFTP. */
+  fileAccess: boolean
+  /** Ordinary app passwords and SSH keys need a valid Microsoft sign-in too. */
+  fileAccessStrict: boolean
+  fileAccessCheckMinutes: number
 }
 
 export interface EntraView extends EntraSettings {
@@ -493,6 +504,10 @@ export const api = {
   appPasswords: () => request<AppPassword[]>('GET', '/me/app-passwords'),
   createAppPassword: (name: string, protocols: string[], expiresAt: string | null) =>
     request<{ appPassword: AppPassword; password: string; username: string }>('POST', '/me/app-passwords', { name, protocols, expiresAt }),
+  createLinkedPassword: (name: string, protocols: string[]) =>
+    request<{ appPassword: AppPassword; password: string; username: string }>('POST', '/me/app-passwords', { name, protocols, linked: true }),
+  m365: () => request<M365Status>('GET', '/me/m365'),
+  sftpCode: () => request<{ code: string; expiresAt: string }>('POST', '/me/sftp-code', {}),
   deleteAppPassword: (id: string) => request<{ ok: boolean }>('DELETE', `/me/app-passwords/${enc(id)}`),
   sshKeys: () => request<SSHKey[]>('GET', '/me/ssh-keys'),
   addSSHKey: (name: string, publicKey: string) => request<SSHKey>('POST', '/me/ssh-keys', { name, publicKey }),

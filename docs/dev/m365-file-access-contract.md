@@ -51,6 +51,7 @@ to Entra ID (ROPC) does not work with MFA. So:
 
 - `GET /api/v1/me/m365` ->
   `{ "available": bool, "status": "none"|"ok"|"reauth", "checkedAt": string|null, "strict": bool }`
+  Also 200 (`available: false`) for local accounts and the admin token.
   `available`: `fileAccess` and Entra are on and the account is an Entra account.
 - `POST /api/v1/me/app-passwords` accepts `"linked": true` (no `expiresAt`
   needed). 409 `m365_signin_required` when status is not `ok`, 409
@@ -58,6 +59,6 @@ to Entra ID (ROPC) does not work with MFA. So:
 - `POST /api/v1/me/sftp-code` -> 201 `{ "code": "ABCD-EFGH", "expiresAt": string }`
   Same 409 errors. One use, 5 minutes, a new code replaces the old one.
 - To sign in again: navigate to `/api/v1/auth/entra/login?return=<path>`.
-- `GET /api/v1/connection-info` gains `"m365": { "available": bool }`.
+- `GET /api/v1/me/connection` gains `"m365": { "available": bool }`.
 
 The page `/connect` (admin and user router) is what the SFTP prompt links to.
