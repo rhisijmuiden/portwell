@@ -34,6 +34,9 @@ func (e *HostKeyError) Error() string {
 // is shared and reopened when it drops.
 type sftpFs struct {
 	cfg BackendConfig
+	// resolve returns a path without symbolic links; the last part does not
+	// have to exist.
+	resolve func(c *sftp.Client, p string) (string, error)
 
 	mu     sync.Mutex
 	c      *sftp.Client
@@ -41,7 +44,7 @@ type sftpFs struct {
 }
 
 func newSFTP(cfg BackendConfig) (*sftpFs, error) {
-	s := &sftpFs{cfg: cfg}
+	s := &sftpFs{cfg: cfg, resolve: (*sftp.Client).RealPath}
 	if _, err := s.client(); err != nil {
 		return nil, err
 	}
@@ -199,6 +202,52 @@ func (s *sftpFs) do(op, name string, fn func(c *sftp.Client, p string) error) er
 	}
 }
 
+// errOutside is given for a symbolic link that leaves the start folder.
+var errOutside = fmt.Errorf("the link leads outside the start folder: %w", fs.ErrPermission)
+
+// inside refuses a path that symbolic links take out of the start folder:
+// who may make links on the server could otherwise reach everything the
+// server account can.
+func (s *sftpFs) inside(c *sftp.Client, p string) error {
+	root := Clean(s.cfg.Root)
+	if root == "/" {
+		return nil
+	}
+	real, err := s.resolve(c, p)
+	if err != nil {
+		return err
+	}
+	if root, err = s.resolve(c, root); err != nil {
+		return err
+	}
+	if root = Clean(root); root != "/" && Clean(real) != root && !strings.HasPrefix(Clean(real), root+"/") {
+		return errOutside
+	}
+	return nil
+}
+
+// follow is do for operations that follow a link at the end of the path.
+func (s *sftpFs) follow(op, name string, fn func(c *sftp.Client, p string) error) error {
+	return s.do(op, name, func(c *sftp.Client, p string) error {
+		if err := s.inside(c, p); err != nil {
+			return err
+		}
+		return fn(c, p)
+	})
+}
+
+// entry is do for operations on the directory entry itself.
+func (s *sftpFs) entry(op, name string, fn func(c *sftp.Client, p string) error) error {
+	return s.do(op, name, func(c *sftp.Client, p string) error {
+		if p != Clean(s.cfg.Root) {
+			if err := s.inside(c, path.Dir(p)); err != nil {
+				return err
+			}
+		}
+		return fn(c, p)
+	})
+}
+
 func (s *sftpFs) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -221,7 +270,7 @@ func sftpInfo(fi fs.FileInfo, name string) fs.FileInfo {
 }
 
 func (s *sftpFs) Stat(name string) (out fs.FileInfo, err error) {
-	err = s.do("stat", name, func(c *sftp.Client, p string) error {
+	err = s.follow("stat", name, func(c *sftp.Client, p string) error {
 		fi, err := c.Stat(p)
 		if err == nil {
 			out = sftpInfo(fi, path.Base(p))
@@ -232,7 +281,7 @@ func (s *sftpFs) Stat(name string) (out fs.FileInfo, err error) {
 }
 
 func (s *sftpFs) ReadDir(name string) (out []fs.FileInfo, err error) {
-	err = s.do("readdir", name, func(c *sftp.Client, p string) error {
+	err = s.follow("readdir", name, func(c *sftp.Client, p string) error {
 		fis, err := c.ReadDir(p)
 		if err != nil {
 			return err
@@ -241,6 +290,9 @@ func (s *sftpFs) ReadDir(name string) (out []fs.FileInfo, err error) {
 		for _, fi := range fis {
 			n := fi.Name()
 			if fi.Mode()&fs.ModeSymlink != 0 {
+				if s.inside(c, path.Join(p, n)) != nil {
+					continue
+				}
 				if fi, err = c.Stat(path.Join(p, n)); err != nil {
 					continue // broken link
 				}
@@ -273,7 +325,7 @@ func (s *sftpFs) OpenFile(name string, flag int, _ os.FileMode) (afero.File, err
 		}
 	}
 	var f *sftp.File
-	err := s.do("open", name, func(c *sftp.Client, p string) (err error) {
+	err := s.follow("open", name, func(c *sftp.Client, p string) (err error) {
 		// Not every server appends by itself; the position is set below.
 		f, err = c.OpenFile(p, flag&^os.O_APPEND)
 		return err
@@ -297,7 +349,7 @@ func (s *sftpFs) OpenFile(name string, flag int, _ os.FileMode) (afero.File, err
 }
 
 func (s *sftpFs) Mkdir(name string, _ os.FileMode) error {
-	err := s.do("mkdir", name, func(c *sftp.Client, p string) error { return c.Mkdir(p) })
+	err := s.entry("mkdir", name, func(c *sftp.Client, p string) error { return c.Mkdir(p) })
 	if err != nil && !errors.Is(err, fs.ErrPermission) {
 		if _, serr := s.Stat(name); serr == nil {
 			return &fs.PathError{Op: "mkdir", Path: name, Err: fs.ErrExist}
@@ -307,11 +359,26 @@ func (s *sftpFs) Mkdir(name string, _ os.FileMode) error {
 }
 
 func (s *sftpFs) MkdirAll(name string, _ os.FileMode) error {
-	return s.do("mkdir", name, func(c *sftp.Client, p string) error { return c.MkdirAll(p) })
+	return s.do("mkdir", name, func(c *sftp.Client, p string) error {
+		// Check the deepest folder that exists; the rest is new.
+		root := Clean(s.cfg.Root)
+		for dir := p; strings.HasPrefix(dir, root) && dir != root; dir = path.Dir(dir) {
+			if _, err := c.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+				continue
+			} else if err != nil {
+				return err
+			}
+			if err := s.inside(c, dir); err != nil {
+				return err
+			}
+			break
+		}
+		return c.MkdirAll(p)
+	})
 }
 
 func (s *sftpFs) Remove(name string) error {
-	return s.do("remove", name, func(c *sftp.Client, p string) error {
+	return s.entry("remove", name, func(c *sftp.Client, p string) error {
 		fi, err := c.Lstat(p)
 		if err != nil {
 			return err
@@ -327,7 +394,7 @@ func (s *sftpFs) RemoveAll(name string) error {
 	if Clean(name) == "/" {
 		return errPerm("removeall", name)
 	}
-	err := s.do("removeall", name, func(c *sftp.Client, p string) error {
+	err := s.entry("removeall", name, func(c *sftp.Client, p string) error {
 		fi, err := c.Lstat(p)
 		if err != nil {
 			return err
@@ -358,27 +425,48 @@ func sftpRemoveTree(c *sftp.Client, p string, fi fs.FileInfo) error {
 }
 
 func (s *sftpFs) Rename(o, n string) error {
-	return s.do("rename", o, func(c *sftp.Client, p string) error {
+	return s.entry("rename", o, func(c *sftp.Client, p string) error {
 		to := Clean(n)
+		if err := s.inside(c, path.Dir(to)); err != nil {
+			return err
+		}
 		if _, ok := c.HasExtension("posix-rename@openssh.com"); ok {
 			return c.PosixRename(p, to)
 		}
-		// Plain SFTP renames do not replace an existing file.
-		if fi, err := c.Lstat(to); err == nil && !fi.IsDir() && !strings.EqualFold(p, to) {
-			if err := c.Remove(to); err != nil {
-				return err
-			}
-		}
-		return c.Rename(p, to)
+		return sftpReplace(c, p, to)
 	})
 }
 
+// sftpReplace renames on servers whose rename does not replace an existing
+// file. The old file is set aside until the new one is in its place.
+func sftpReplace(c *sftp.Client, from, to string) error {
+	if _, err := c.Lstat(from); err != nil {
+		return err
+	}
+	fi, err := c.Lstat(to)
+	if err != nil || fi.IsDir() || strings.EqualFold(from, to) {
+		return c.Rename(from, to)
+	}
+	aside := path.Join(path.Dir(to), ".portwell-old-"+strconv.FormatInt(time.Now().UnixNano(), 36))
+	if err := c.Rename(to, aside); err != nil {
+		return err
+	}
+	if err := c.Rename(from, to); err != nil {
+		if rerr := c.Rename(aside, to); rerr != nil {
+			return fmt.Errorf("%w (the replaced file is kept as %s)", err, path.Base(aside))
+		}
+		return err
+	}
+	_ = c.Remove(aside)
+	return nil
+}
+
 func (s *sftpFs) Chmod(name string, m os.FileMode) error {
-	return s.do("chmod", name, func(c *sftp.Client, p string) error { return c.Chmod(p, m) })
+	return s.follow("chmod", name, func(c *sftp.Client, p string) error { return c.Chmod(p, m) })
 }
 func (s *sftpFs) Chown(string, int, int) error { return nil }
 func (s *sftpFs) Chtimes(name string, a, m time.Time) error {
-	return s.do("chtimes", name, func(c *sftp.Client, p string) error { return c.Chtimes(p, a, m) })
+	return s.follow("chtimes", name, func(c *sftp.Client, p string) error { return c.Chtimes(p, a, m) })
 }
 
 func (s *sftpFs) Free() (free, total int64, err error) {

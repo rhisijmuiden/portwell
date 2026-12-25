@@ -134,6 +134,11 @@ func DropboxToken(ctx context.Context, appKey, appSecret, code string) (string, 
 	if tok.RefreshToken == "" {
 		return "", errors.New("Dropbox gave no lasting access; open the link from this page again and use the new code")
 	}
-	b, err := json.Marshal(tok)
+	// The account tells a reconnect from a move to another account.
+	account, _ := tok.Extra("account_id").(string)
+	b, err := json.Marshal(struct {
+		*oauth2.Token
+		Account string `json:"account_id,omitempty"`
+	}{tok, account})
 	return string(b), err
 }

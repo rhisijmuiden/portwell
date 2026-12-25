@@ -13,10 +13,12 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"crypto/sha256"
@@ -182,7 +184,11 @@ func cloudPlace(typ string, c BackendConfig) string {
 	case TypeGDrive:
 		v = []string{c.SharedDrive, c.Impersonate, c.FolderID}
 	case TypeDropbox:
-		v = []string{c.AppKey, strconv.FormatBool(c.TeamSpace)}
+		var tok struct {
+			Account string `json:"account_id"`
+		}
+		_ = json.Unmarshal([]byte(c.Token), &tok)
+		v = []string{c.AppKey, tok.Account, strconv.FormatBool(c.TeamSpace)}
 	case TypeWebDAV:
 		v = []string{c.URL, c.Username}
 	}
@@ -258,6 +264,9 @@ func openRemote(ctx context.Context, name, typ string, c BackendConfig) (rfs.Fs,
 	}
 	ctx, ci := rfs.AddConfig(ctx)
 	ci.UserAgent = "Portwell"
+	// RCLONE_* variables of the server can set these; they would weaken TLS
+	// or write credentials to the log.
+	ci.InsecureSkipVerify, ci.Dump, ci.LogLevel = false, 0, rfs.LogLevelNotice
 	ci.ConnectTimeout = rfs.Duration(15 * time.Second)
 	// S3 keeps the time a client set only in the metadata of each object;
 	// reading it takes a request per file in a listing.
@@ -360,6 +369,9 @@ type cloudFs struct {
 	ctx  context.Context
 	stop context.CancelFunc
 	once sync.Once
+	// closing is set when Close stops waiting: what is written to files
+	// that are still open then may never be uploaded.
+	closing atomic.Bool
 
 	probeMu  sync.Mutex
 	probed   time.Time
@@ -418,7 +430,12 @@ func (b *cloudFs) Name() string { return b.typ }
 // Close stops the uploads; what is left continues when it is opened again.
 func (b *cloudFs) Close() error {
 	b.once.Do(func() {
-		b.v.WaitForWriters(5 * time.Second)
+		// Not WaitForWriters: it dumps the whole cache in the log, which
+		// races with a running upload.
+		for end := time.Now().Add(5 * time.Second); b.v.Busy() && time.Now().Before(end); {
+			time.Sleep(50 * time.Millisecond)
+		}
+		b.closing.Store(true)
 		b.v.Shutdown()
 		b.stop()
 	})
@@ -436,6 +453,15 @@ func (b *cloudFs) Traits() Traits {
 	}
 }
 
+var urlInError = regexp.MustCompile(`"?https?://[^\s"]+"?`)
+
+// plainError hides web addresses in what a provider answered: users see
+// these errors, and an address can hold a tenant, a bucket or a signature.
+type plainError struct{ error }
+
+func (e plainError) Error() string { return urlInError.ReplaceAllString(e.error.Error(), "(address)") }
+func (e plainError) Unwrap() error { return e.error }
+
 func cloudErr(op, name string, err error) error {
 	switch {
 	case err == nil:
@@ -447,9 +473,9 @@ func cloudErr(op, name string, err error) error {
 	}
 	var pe *fs.PathError
 	if errors.As(err, &pe) {
-		return err
+		return plainError{err}
 	}
-	return &fs.PathError{Op: op, Path: name, Err: err}
+	return &fs.PathError{Op: op, Path: name, Err: plainError{err}}
 }
 
 func nodeInfo(n fs.FileInfo) fs.FileInfo {
@@ -500,8 +526,24 @@ func (b *cloudFs) ReadDir(name string) ([]fs.FileInfo, error) {
 	return out, nil
 }
 
+// minCacheFree is kept free on the disk with the waiting uploads: it also
+// holds the database, and a slow provider must not fill it.
+var minCacheFree int64 = 1 << 30
+
+// cacheRoom refuses writes when that disk is almost full.
+func cacheRoom() error {
+	free, _, err := (&localFs{dir: rconfig.GetCacheDir()}).Free()
+	if err == nil && free < minCacheFree {
+		return errors.New("the server has too little disk space for files that wait for their upload")
+	}
+	return nil
+}
+
 // writable refuses files the provider would not accept later.
 func (b *cloudFs) writable() error {
+	if err := cacheRoom(); err != nil {
+		return err
+	}
 	b.probeMu.Lock()
 	defer b.probeMu.Unlock()
 	switch age := time.Since(b.probed); {
@@ -514,7 +556,7 @@ func (b *cloudFs) writable() error {
 	ctx, cancel := context.WithTimeout(b.ctx, time.Minute)
 	defer cancel()
 	if err := probeWrite(ctx, b.f); err != nil {
-		b.probeErr = fmt.Errorf("the storage provider does not accept files: %w", err)
+		b.probeErr = fmt.Errorf("the storage provider does not accept files: %w", plainError{err})
 	} else {
 		b.probeErr = nil
 	}
@@ -549,7 +591,7 @@ func (b *cloudFs) OpenFile(name string, flag int, perm os.FileMode) (afero.File,
 	if err != nil {
 		return nil, cloudErr("open", name, err)
 	}
-	return &cloudFile{Handle: h, name: p}, nil
+	return &cloudFile{Handle: h, name: p, b: b, write: isWrite(flag)}, nil
 }
 
 func (b *cloudFs) Mkdir(name string, perm os.FileMode) error {
@@ -578,8 +620,11 @@ func (b *cloudFs) RemoveAll(name string) error {
 	} else if err != nil {
 		return cloudErr("removeall", name, err)
 	}
+	// Object storage deletes file by file: for S3 a purge also destroys the
+	// earlier versions in the bucket, and Azure only purges containers.
+	bucket := b.typ == TypeS3 || b.typ == TypeAzure
 	purge := b.f.Features().Purge
-	if n.IsDir() && purge != nil && !b.waiting(p) {
+	if n.IsDir() && purge != nil && !bucket && !b.waiting(p) {
 		if err := purge(b.ctx, strings.TrimPrefix(p, "/")); err != nil && !errors.Is(err, rfs.ErrorDirNotFound) {
 			return cloudErr("removeall", name, err)
 		}
@@ -690,7 +735,59 @@ func (b *cloudFs) Refresh(dir string) {
 // cloudFile gives an open file the full path as its name.
 type cloudFile struct {
 	rvfs.Handle
-	name string
+	name  string
+	b     *cloudFs
+	write bool
+	// unchecked counts what was written since the last look at the disk.
+	unchecked atomic.Int64
+}
+
+// ready reports whether n more bytes can be written.
+func (f *cloudFile) ready(n int) error {
+	if err := f.lost("write"); err != nil {
+		return err
+	}
+	if f.unchecked.Add(int64(n)) >= 64<<20 {
+		f.unchecked.Store(0)
+		if err := cacheRoom(); err != nil {
+			return &fs.PathError{Op: "write", Path: f.name, Err: err}
+		}
+	}
+	return nil
+}
+
+// lost tells a writer that the connection was closed underneath it (its
+// settings changed), so an upload that will not arrive is not reported as
+// complete.
+func (f *cloudFile) lost(op string) error {
+	if f.write && f.b.closing.Load() {
+		return &fs.PathError{Op: op, Path: f.name, Err: errors.New("the storage connection was restarted; upload the file again")}
+	}
+	return nil
+}
+
+func (f *cloudFile) Write(p []byte) (int, error) {
+	if err := f.ready(len(p)); err != nil {
+		return 0, err
+	}
+	return f.Handle.Write(p)
+}
+
+func (f *cloudFile) WriteAt(p []byte, off int64) (int, error) {
+	if err := f.ready(len(p)); err != nil {
+		return 0, err
+	}
+	return f.Handle.WriteAt(p, off)
+}
+
+func (f *cloudFile) WriteString(s string) (int, error) { return f.Write([]byte(s)) }
+
+func (f *cloudFile) Close() error {
+	err := f.Handle.Close()
+	if lost := f.lost("close"); lost != nil {
+		return lost
+	}
+	return err
 }
 
 func (f *cloudFile) Name() string { return f.name }
@@ -701,6 +798,30 @@ func (f *cloudFile) Stat() (fs.FileInfo, error) {
 		return nil, cloudErr("stat", f.name, err)
 	}
 	return nodeInfo(n), nil
+}
+
+// storedUploads counts the files that wait for their upload while their
+// backend is not open (disabled, or the provider cannot be reached).
+func storedUploads(id string) Uploads {
+	var u Uploads
+	dirs, _ := filepath.Glob(filepath.Join(rconfig.GetCacheDir(), "vfsMeta", "pw-"+id+"-*"))
+	for _, dir := range dirs {
+		_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return nil //nolint:nilerr // count what can be read
+			}
+			var m struct {
+				Size  int64
+				Dirty bool
+			}
+			if data, err := os.ReadFile(p); err == nil && json.Unmarshal(data, &m) == nil && m.Dirty {
+				u.Pending++
+				u.Bytes += m.Size
+			}
+			return nil
+		})
+	}
+	return u
 }
 
 // removeCloudCache deletes the cached files of a backend.

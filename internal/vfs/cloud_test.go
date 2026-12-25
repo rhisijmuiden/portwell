@@ -345,6 +345,9 @@ func TestCloudUploadsContinueAfterRestart(t *testing.T) {
 
 	refuse.Store(false)
 	m = NewManager(st, box, log)
+	if u := m.Uploads(rec.ID); u.Pending != 1 || u.Bytes != 4 { // not open yet: deleting it must still ask
+		t.Fatalf("uploads of a closed backend: %+v", u)
+	}
 	defer m.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -460,5 +463,128 @@ func TestCloudOptionsExist(t *testing.T) {
 				t.Errorf("%s has no option %q", name, k)
 			}
 		}
+	}
+}
+
+// Deleting a folder leaves the earlier versions in a versioned bucket, which
+// protect against ransomware and mistakes.
+func TestS3RemoveAllKeepsVersions(t *testing.T) {
+	t.Parallel()
+	cfg, mem := fakeS3(t)
+	v := gofakes3.VersioningConfiguration{}
+	v.SetEnabled(true)
+	if err := mem.SetVersioningConfiguration("files", v); err != nil {
+		t.Fatal(err)
+	}
+	b, err := Open(TypeS3, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if err := b.MkdirAll("/dir/sub", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	put(t, b, "/dir/sub/a.txt", "keep")
+	flush(t, b)
+	if err := b.RemoveAll("/dir"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mem.HeadObject("files", "team/dir/sub/a.txt"); err == nil {
+		t.Fatal("the file is still there")
+	}
+	l, err := mem.ListBucketVersions("files", &gofakes3.Prefix{HasPrefix: true, Prefix: "team/dir/sub/a.txt"}, &gofakes3.ListBucketVersionsPage{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range l.Versions {
+		if _, ok := i.(*gofakes3.Version); ok {
+			return
+		}
+	}
+	t.Fatalf("the earlier version is gone: %+v", l.Versions)
+}
+
+// After the settings changed nobody gets the old connection again, and an
+// upload that was still open does not end as if it arrived.
+func TestCloudSettingsChangeDuringUpload(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st, err := store.Open(ctx, "sqlite", "", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	box, _ := secret.New(bytes.Repeat([]byte{1}, 32))
+	m := NewManager(st, box, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	defer m.Close()
+	rec := &store.Backend{Name: "cloud", Type: TypeWebDAV, Enabled: true, Config: m.EncodeConfig(davServer(t, nil))}
+	if err := st.CreateBackend(ctx, rec); err != nil {
+		t.Fatal(err)
+	}
+	b, err := m.Backend(ctx, rec.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := b.Create("/big.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(f, "first part"); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() { m.Invalidate(rec.ID); close(done) }()
+	time.Sleep(200 * time.Millisecond)
+	if err := st.UpdateBackend(ctx, rec); err != nil {
+		t.Fatal(err)
+	}
+	next, err := m.Backend(ctx, rec.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next.(*cloudFs).v == b.(*cloudFs).v {
+		t.Fatal("the old connection is used again")
+	}
+	<-done
+	if err := f.Close(); err == nil {
+		t.Fatal("an upload on a closed connection was reported as complete")
+	}
+}
+
+func TestReservedIgnoresCase(t *testing.T) {
+	t.Parallel()
+	for p, want := range map[string]bool{"/.portwell": true, "/.PortWell/trash/x": true, "/.portwell2": false, "/a/.portwell": false, "/": false} {
+		if IsReserved(p) != want {
+			t.Errorf("IsReserved(%q) != %v", p, want)
+		}
+	}
+}
+
+func TestCloudErrorsHideAddresses(t *testing.T) {
+	t.Parallel()
+	cause := errors.New(`Get "https://contoso.example/x?sig=abc": refused`)
+	for _, err := range []error{cloudErr("open", "/a", cause), cloudErr("open", "/a", &fs.PathError{Op: "open", Path: "/a", Err: cause})} {
+		if strings.Contains(err.Error(), "contoso") || !strings.Contains(err.Error(), "refused") || !errors.Is(err, cause) {
+			t.Errorf("%v", err)
+		}
+	}
+	if err := cloudErr("open", "/a", rfs.ErrorObjectNotFound); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("%v", err)
+	}
+}
+
+// Another Dropbox account is another place: files that wait for the old one
+// must not end up there.
+func TestDropboxAccountIsPlace(t *testing.T) {
+	t.Parallel()
+	a := BackendConfig{CloudConfig: CloudConfig{AppKey: "k", Token: `{"access_token":"1","account_id":"a"}`}}
+	b := a
+	b.Token = `{"access_token":"2","account_id":"a"}`
+	if !SamePlace(TypeDropbox, a, TypeDropbox, b) {
+		t.Error("a new token for the same account is not a move")
+	}
+	b.Token = `{"access_token":"2","account_id":"b"}`
+	if SamePlace(TypeDropbox, a, TypeDropbox, b) {
+		t.Error("another account is a move")
 	}
 }

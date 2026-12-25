@@ -15,7 +15,7 @@ persoonlijke map toe. Gebruikers hebben geen account bij de cloud nodig.
 | Google Drive | JSON-sleutel van een serviceaccount, met een gedeelde drive of een Workspace-gebruiker. Google Docs, Sheets en Slides worden niet getoond. |
 | Dropbox | Een eigen app in de Dropbox App Console; je keurt die één keer goed. |
 | WebDAV | Het WebDAV-adres en een app-wachtwoord. |
-| Linux / NAS via SSH | Gebruikersnaam met wachtwoord of sleutel. Je bevestigt één keer de host key. Servers met alleen SCP, zonder SFTP, werken niet. |
+| Linux / NAS via SSH | Gebruikersnaam met wachtwoord of sleutel. Je bevestigt één keer de host key. Links die buiten de startmap uitkomen worden geweigerd. Servers met alleen SCP, zonder SFTP, werken niet. |
 
 Bestanden komen eerst in `<dataDir>/cloud-cache` op de Portwell-server en
 gaan daarna op de achtergrond naar de cloud. Bij *Opslag* zie je wat nog

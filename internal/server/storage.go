@@ -184,7 +184,9 @@ func (s *Server) handleUpdateBackend(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, err.Error())
 		return
 	}
-	if old, err := s.vfs.DecodeConfig(b); err == nil && !vfs.SamePlace(b.Type, old, in.Type, in.Config) && s.uploadsPending(w, r, b.ID) {
+	old, err := s.vfs.DecodeConfig(b)
+	moved := err == nil && !vfs.SamePlace(b.Type, old, in.Type, in.Config)
+	if moved && s.uploadsPending(w, r, b.ID) {
 		return
 	}
 	b.Name, b.Type, b.Config = in.Name, in.Type, s.vfs.EncodeConfig(in.Config)
@@ -195,7 +197,11 @@ func (s *Server) handleUpdateBackend(w http.ResponseWriter, r *http.Request) {
 		storeError(w, err)
 		return
 	}
-	s.vfs.Invalidate(b.ID)
+	if moved && r.URL.Query().Get("force") == "1" {
+		s.vfs.Forget(b.ID) // drops the files that wait for the old place
+	} else {
+		s.vfs.Invalidate(b.ID)
+	}
 	s.auditWeb(r, nil, "storage_updated", true, b.Name)
 	shares, _ := s.store.ListShares(r.Context())
 	writeJSON(w, http.StatusOK, s.viewBackend(b, shares, nil))

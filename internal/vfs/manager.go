@@ -121,15 +121,17 @@ func (m *Manager) Backend(ctx context.Context, id string) (Backend, error) {
 	}
 	// Two connections to one cloud backend would each upload the files that
 	// still wait, so they are opened one at a time.
-	m.mu.Lock()
-	lock := m.opening[id]
-	if lock == nil {
-		lock = &sync.Mutex{}
-		m.opening[id] = lock
-	}
-	m.mu.Unlock()
+	lock := m.openLock(id)
 	lock.Lock()
 	defer lock.Unlock()
+	// The settings may have changed, or the backend may be gone, while this
+	// call waited.
+	if rec, err = m.st.GetBackend(ctx, id); err != nil {
+		return nil, err
+	}
+	if !rec.Enabled {
+		return nil, fmt.Errorf("storage %q is disabled", rec.Name)
+	}
 	if b, err, ok := m.cached(rec); ok {
 		return b, err
 	}
@@ -187,25 +189,65 @@ func (m *Manager) cached(rec *store.Backend) (Backend, error, bool) { //nolint:s
 	return nil, e.err, time.Since(e.failed) < retryAfter
 }
 
+// openLock returns the lock that is held while a backend opens or a cloud
+// backend closes.
+func (m *Manager) openLock(id string) *sync.Mutex {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	lock := m.opening[id]
+	if lock == nil {
+		lock = &sync.Mutex{}
+		m.opening[id] = lock
+	}
+	return lock
+}
+
+// take removes a backend from the open ones.
+func (m *Manager) take(id string) Backend {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e := m.backends[id]
+	delete(m.backends, id)
+	if e == nil {
+		return nil
+	}
+	return e.b
+}
+
 // Invalidate closes a cached backend (after it was changed or deleted).
 func (m *Manager) Invalidate(id string) {
 	m.mu.Lock()
 	e := m.backends[id]
-	delete(m.backends, id)
 	m.mu.Unlock()
-	if e == nil || e.b == nil {
-		return
+	if e != nil {
+		if _, ok := e.b.(*cloudFs); ok {
+			// Nobody may open it again before it is closed: the library
+			// would hand out the old connection, with the old credentials.
+			lock := m.openLock(id)
+			lock.Lock()
+			defer lock.Unlock()
+			m.closeCloud(id)
+			return
+		}
 	}
-	if _, ok := e.b.(*cloudFs); ok {
-		e.b.Close() // before the next one opens the same waiting uploads
-		return
+	if b := m.take(id); b != nil {
+		go b.Close()
 	}
-	go e.b.Close()
+}
+
+// closeCloud closes a backend and waits for it (openLock is held).
+func (m *Manager) closeCloud(id string) {
+	if b := m.take(id); b != nil {
+		b.Close()
+	}
 }
 
 // Forget closes a backend that was deleted and removes its cached files.
 func (m *Manager) Forget(id string) {
-	m.Invalidate(id)
+	lock := m.openLock(id)
+	lock.Lock()
+	defer lock.Unlock()
+	m.closeCloud(id)
 	removeCloudCache(id)
 }
 
@@ -226,7 +268,7 @@ func (m *Manager) Uploads(id string) Uploads {
 			return c.uploads()
 		}
 	}
-	return Uploads{}
+	return storedUploads(id)
 }
 
 // RunUploads opens the cloud backends, so uploads that were waiting when
