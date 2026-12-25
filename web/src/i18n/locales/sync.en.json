@@ -300,6 +300,7 @@
       "compare": "Contents compared"
     },
     "reason": {
+      "more": "items not listed",
       "link": "link or shortcut to another place",
       "name": "name that not every system can handle",
       "other_name": "name not allowed on the other side",

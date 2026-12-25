@@ -74,8 +74,20 @@ type BackendConfig struct {
 	// themselves, and is never stored.
 	DialControl func(network, address string, c syscall.RawConn) error `json:"-"`
 
+	// MaxListing is the most entries read from one folder of an FTP or SFTP
+	// server (0 = a high default for FTP, no limit for SFTP). It keeps a hostile server from filling
+	// the memory, and is never stored.
+	MaxListing int `json:"-"`
+
 	// id is the id of the storage backend (empty for a connection test).
 	id string
+}
+
+func (c BackendConfig) maxListing() int {
+	if c.MaxListing > 0 {
+		return c.MaxListing
+	}
+	return defaultMaxListing
 }
 
 // CloudConfig holds the settings of the cloud types.
@@ -319,4 +331,12 @@ func Test(ctx context.Context, typ string, c BackendConfig) TestResult {
 	case <-ctx.Done():
 		return TestResult{Error: "timed out", Latency: time.Since(start) / time.Millisecond}
 	}
+}
+
+// IsSignInError reports that a server was reached but refused the account.
+func IsSignInError(err error) bool {
+	if err == nil {
+		return false
+	}
+	return ftpCode(err) == 530 || strings.Contains(err.Error(), "ssh: unable to authenticate")
 }

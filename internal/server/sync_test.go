@@ -419,10 +419,27 @@ func TestSyncRemoteGuard(t *testing.T) {
 	if v["config"].(obj)["a"].(obj)["remote"].(obj)["guarded"] != true {
 		t.Fatalf("%v", v)
 	}
+	// Also after the administrator saves it, as long as it is that server.
+	acfg := v["config"].(obj)
+	save := func(host string) bool {
+		t.Helper()
+		acfg["a"].(obj)["remote"] = remote(host)
+		w := e.admin.do("PUT", "/api/v1/sync/jobs/"+id, obj{"name": "Mine", "config": acfg}, 200)
+		return w["config"].(obj)["a"].(obj)["remote"].(obj)["guarded"] == true
+	}
+	if !save("127.0.0.1") {
+		t.Fatal("the guard is gone after saving")
+	}
+	if code, body := e.admin.raw2("POST", "/api/v1/sync/remote/browse", obj{"jobId": id, "side": "a", "remote": remote("127.0.0.1"), "path": "/"}); code != 502 || !strings.Contains(body, "inside the network") {
+		t.Fatalf("%d %s", code, body)
+	}
+	if save("files.example.com") {
+		t.Fatal("a server the administrator entered is guarded")
+	}
 	// Once allowed, users can reach it.
 	e.admin.do("PUT", "/api/v1/sync/settings", obj{"networks": []string{"127.0.0.0/8"}}, 200)
-	if code, _ := e.jan.raw2("POST", "/api/v1/sync/remote/browse", obj{"remote": remote("127.0.0.1"), "path": "/"}); code != 502 {
-		t.Fatal(code)
+	if code, body := e.jan.raw2("POST", "/api/v1/sync/remote/browse", obj{"remote": remote("127.0.0.1"), "path": "/"}); code != 502 || !strings.Contains(body, "no connection with this server") {
+		t.Fatalf("%d %s", code, body) // without what exactly went wrong
 	}
 	select {
 	case <-hit:
@@ -446,4 +463,49 @@ func TestSyncDigest(t *testing.T) {
 	}
 	e.jan.do("PUT", "/api/v1/sync/digest", obj{"every": "daily", "time": "25:00"}, 400)
 	e.admin.do("PUT", "/api/v1/sync/digest", obj{"every": "daily"}, 400) // token sign-in has no address
+}
+
+// Rights that end during a run stop it.
+func TestSyncStopsWhenRightsEnd(t *testing.T) {
+	e := protectSetup(t)
+	e.admin.do("PUT", "/api/v1/sync/settings", obj{"access": "everyone"}, 200)
+	sh := e.admin.do("POST", "/api/v1/shares", obj{"name": "Music", "backendId": e.backendID, "path": "/music",
+		"grants": []obj{{"subjectType": "user", "subjectId": e.janID, "permissions": []string{"list", "download"}}}}, 201)
+	writeFile(t, filepath.Join(e.root, "music/long.wav"), strings.Repeat("x", 3<<20))
+	j := e.jan.do("POST", "/api/v1/sync/jobs", obj{"name": "Copy", "enabled": false, "config": obj{"a": shareEnd("/Music"), "b": shareEnd("/Home/music"), "mode": "backup", "limitKBps": 64}}, 201)
+	id := j["id"].(string)
+	e.jan.do("POST", "/api/v1/sync/jobs/"+id+"/run", nil, 202)
+	time.Sleep(300 * time.Millisecond)
+	e.admin.do("DELETE", "/api/v1/shares/"+sh["id"].(string), nil, 200)
+	if run := syncWait(t, e.jan, id, 1); run["status"] != "cancelled" || !strings.Contains(run["error"].(string), "Stopped") {
+		t.Fatalf("%v", run)
+	}
+}
+
+// A job of the server does not wait for the run of a user.
+func TestSyncServerJobGoesFirst(t *testing.T) {
+	e := protectSetup(t)
+	e.admin.do("PUT", "/api/v1/sync/settings", obj{"access": "everyone"}, 200)
+	writeFile(t, filepath.Join(e.root, "home/jan/in/long.wav"), strings.Repeat("x", 3<<20))
+	j := e.jan.do("POST", "/api/v1/sync/jobs", obj{"name": "Slow", "enabled": false, "config": obj{"a": shareEnd("/Home/in"), "b": shareEnd("/Home/out"), "mode": "backup", "limitKBps": 64}}, 201)
+	id := j["id"].(string)
+	e.jan.do("POST", "/api/v1/sync/jobs/"+id+"/run", nil, 202)
+	time.Sleep(200 * time.Millisecond)
+	k := e.admin.do("POST", "/api/v1/sync/jobs", obj{"name": "Server", "enabled": false, "config": obj{"a": storageEnd(e.backendID, "/home"), "b": storageEnd(e.backendID, "/copy"), "mode": "backup"}}, 201)
+	kid := k["id"].(string)
+	e.admin.do("POST", "/api/v1/sync/jobs/"+kid+"/run", nil, 202)
+	if run := syncWait(t, e.admin, kid, 1); run["status"] != "ok" {
+		t.Fatalf("%v", run)
+	}
+	runs := e.jan.list("/api/v1/sync/runs?job=" + id)
+	first := runs[len(runs)-1].(obj)
+	if first["status"] != "cancelled" || !strings.Contains(first["error"].(string), "job of the server") {
+		t.Fatalf("%v", first)
+	}
+	for end := time.Now().Add(5 * time.Second); len(e.jan.list("/api/v1/sync/runs?job="+id)) < 2; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the job of the user did not come back")
+		}
+	}
+	e.jan.do("DELETE", "/api/v1/sync/jobs/"+id, nil, 200)
 }

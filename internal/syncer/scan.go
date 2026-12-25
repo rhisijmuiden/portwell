@@ -49,13 +49,14 @@ const (
 	SkipInfected   = "infected"   // refused by the virus scanner earlier
 	SkipNotEmpty   = "not_empty"  // folder still holds something
 	SkipConflict   = "conflict"   // waits for a choice
+	SkipMore       = "more"       // stands for lines that were left out, Detail is how many
 	tempPrefix     = ".pwsync-"   // temporary files of running jobs
 	maxDepth       = 100          //
 	scanWorkers    = 6            // folders listed at the same time per side
 	probeSuffix    = ".probe"     //
 	maxEntries     = 5_000_000    // stop before memory runs out
+	maxUserEntries = 500_000      // the same for the jobs of users
 	reservedName   = ".portwell"  // recycle bin and versions
-	errTooMany     = "too many files for one job (more than 5 million), split it into several jobs"
 )
 
 // Scan is what one side looks like.
@@ -145,6 +146,7 @@ type scanOptions struct {
 	probe     string
 	traits    vfs.Traits
 	windows   bool // the other side refuses names Windows refuses
+	max       int  // most items, 0 = maxEntries
 	onEntries func(n int)
 }
 
@@ -152,6 +154,9 @@ type scanOptions struct {
 // a whole cannot be trusted; problems with a part of it end up in Blocked.
 func scan(ctx context.Context, fsys afero.Fs, o scanOptions) (*Scan, error) {
 	s := newScan()
+	if o.max <= 0 {
+		o.max = maxEntries
+	}
 	var mu sync.Mutex
 	var count atomic.Int64
 	level := []string{"/"}
@@ -165,12 +170,17 @@ func scan(ctx context.Context, fsys afero.Fs, o scanOptions) (*Scan, error) {
 			go func() {
 				defer wg.Done()
 				for dir := range work {
-					if ctx.Err() != nil {
+					// Counted are all items, also those left alone.
+					if ctx.Err() != nil || count.Load() > int64(o.max) {
 						continue
 					}
-					fis, err := vfs.ReadDir(fsys, dir)
+					var fis []fs.FileInfo
+					err := safely(func() (err error) { fis, err = vfs.ReadDir(fsys, dir); return err })
 					if n := count.Add(int64(len(fis))); o.onEntries != nil {
 						o.onEntries(int(n))
+					}
+					if count.Load() > int64(o.max) {
+						continue
 					}
 					mu.Lock()
 					if err != nil {
@@ -197,8 +207,8 @@ func scan(ctx context.Context, fsys afero.Fs, o scanOptions) (*Scan, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if len(s.Entries) > maxEntries {
-			return nil, errors.New(errTooMany)
+		if count.Load() > int64(o.max) {
+			return nil, fmt.Errorf("too many files for one job (more than %d), split it into several jobs", o.max)
 		}
 		sort.Strings(next)
 		level = next
@@ -287,6 +297,17 @@ func (s *Scan) add(dir string, fis []fs.FileInfo, o scanOptions, depth int) []st
 		}
 	}
 	return dirs
+}
+
+// safely turns a panic into an error: these goroutines work with what
+// other systems send, and one bad answer must not end Portwell.
+func safely(fn func() error) (err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			err = fmt.Errorf("internal error: %v", v)
+		}
+	}()
+	return fn()
 }
 
 // rootState tells whether the job's folder exists.

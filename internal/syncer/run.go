@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -32,6 +33,11 @@ type End struct {
 	// Policy applies quotas, virus scanning and ownership (nil = none).
 	Policy Policy
 	Name   string // for messages, "NAS: /music"
+	// NoDelete is set when the owner of the job may not delete here.
+	NoDelete bool
+	// Throttle holds up a transfer to (in) or from (out) this side until it
+	// fits the bandwidth limits of the owner (nil = none).
+	Throttle func(in, out int)
 }
 
 // Keeper keeps deleted and replaced files. It fails rather than lose one.
@@ -140,8 +146,12 @@ type Runner struct {
 	Log func([]Item) error
 
 	Workers int
-	Settle  time.Duration // how long a file must be left alone
-	Stall   time.Duration // give up when nothing moves for this long
+	// MaxEntries is the most items on one side, MaxLines the most lines in
+	// the audit log of this run (0 = the highest limits).
+	MaxEntries int
+	MaxLines   int
+	Settle     time.Duration // how long a file must be left alone
+	Stall      time.Duration // give up when nothing moves for this long
 
 	mu       sync.Mutex
 	res      Result
@@ -156,6 +166,9 @@ type Runner struct {
 	flushed  time.Time
 	fatal    error // stops the run
 	streak   int   // failures in a row
+	lines    int   // in the audit log
+	skips    int   // lines about items left alone
+	omitted  int64 // lines left out
 	temp     string
 }
 
@@ -164,7 +177,12 @@ type heldState struct {
 	st  *State
 }
 
-const maxStreak = 50
+const (
+	maxStreak    = 50
+	maxSkipLines = 2000    // items left alone that are listed for one run
+	maxLines     = 500_000 // lines in the audit log of one run
+	maxUserLines = 20_000  // the same for the jobs of users
+)
 
 func shortID(id string) string {
 	h := sha256.Sum256([]byte(id))
@@ -251,6 +269,12 @@ wait:
 			}
 		}
 	}
+	r.mu.Lock()
+	if r.omitted > 0 {
+		r.items = append(r.items, Item{At: time.Now(), Action: "skip", OK: true, Reason: SkipMore, Detail: strconv.FormatInt(r.omitted, 10)})
+		r.omitted = 0
+	}
+	r.mu.Unlock()
 	r.flush(true)
 	return r.result(ctx)
 }
@@ -298,9 +322,21 @@ func (r *Runner) remember(key string, st *State) {
 
 func (r *Runner) log(it Item) {
 	it.At = time.Now()
+	most := r.MaxLines
+	if most <= 0 {
+		most = maxLines
+	}
 	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.lines >= most || (it.Action == "skip" && r.skips >= maxSkipLines) {
+		r.omitted++
+		return
+	}
+	r.lines++
+	if it.Action == "skip" {
+		r.skips++
+	}
 	r.items = append(r.items, it)
-	r.mu.Unlock()
 }
 
 // flush stores what was queued, now or when there is enough of it.
@@ -470,12 +506,14 @@ func (r *Runner) plan(ctx context.Context) *Plan {
 			defer wg.Done()
 			e := r.Ends[s]
 			if r.Preview {
-				if ok, err := rootState(e.FS); err == nil && !ok {
+				var ok bool
+				if err := safely(func() (err error) { ok, err = rootState(e.FS); return err }); err == nil && !ok {
 					scans[s] = newScan()
 					return
 				}
 			}
 			scans[s], errs[s] = scan(ctx, e.FS, scanOptions{
+				max:  r.MaxEntries,
 				side: s, exclude: m, temp: r.temp, probe: probes[s.other()], traits: e.Traits,
 				windows: r.Ends[s.other()].Traits.WindowsNames && !e.Traits.WindowsNames,
 				onEntries: func(n int) {
@@ -509,7 +547,7 @@ func (r *Runner) plan(ctx context.Context) *Plan {
 			}
 		}
 	}
-	p := makePlan(r.Config, scans[A], scans[B], r.Ends[A].Traits, r.Ends[B].Traits, r.State, r.Choices, time.Now())
+	p := makePlan(r.Config, scans[A], scans[B], r.Ends[A].Traits, r.Ends[B].Traits, r.State, r.Choices, [2]bool{r.Ends[A].NoDelete, r.Ends[B].NoDelete}, time.Now())
 	r.mu.Lock()
 	r.res.Files = p.Files
 	r.res.Total = [2]int64{scans[A].Bytes, scans[B].Bytes}
@@ -618,7 +656,10 @@ func (r *Runner) each(ctx context.Context, ops []*Op, fn func(context.Context, *
 			defer wg.Done()
 			for o := range work {
 				if !r.stopped(ctx) {
-					r.done(ctx, o, fn(ctx, o))
+					err := safely(func() error { return fn(ctx, o) })
+					if err = safely(func() error { r.done(ctx, o, err); return nil }); err != nil {
+						r.stop(err)
+					}
 				}
 			}
 		}()
@@ -763,7 +804,9 @@ func (r *Runner) each2(ctx context.Context, ops []*Op, fn func(*Op)) {
 			defer wg.Done()
 			for o := range work {
 				if !r.stopped(ctx) {
-					fn(o)
+					if err := safely(func() error { fn(o); return nil }); err != nil {
+						r.stop(err)
+					}
 				}
 			}
 		}()
@@ -1003,7 +1046,7 @@ func (r *Runner) copyFile(ctx context.Context, key string, to Side, from, old *E
 			return err
 		}
 	}
-	sum, err := r.write(ctx, in, dst, tmp, cur)
+	sum, err := r.write(ctx, in, src, dst, tmp, cur)
 	in.Close() // an FTP connection carries one file at a time
 	if err != nil {
 		_ = dst.FS.Remove(tmp)
@@ -1088,7 +1131,7 @@ func (r *Runner) copyFile(ctx context.Context, key string, to Side, from, old *E
 var errGrew = errors.New("the file grew while it was copied")
 
 // write copies in to a new file and returns the hash of what it wrote.
-func (r *Runner) write(ctx context.Context, in io.Reader, dst *End, p string, want *Entry) (sum []byte, err error) {
+func (r *Runner) write(ctx context.Context, in io.Reader, src, dst *End, p string, want *Entry) (sum []byte, err error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -1113,6 +1156,12 @@ func (r *Runner) write(ctx context.Context, in io.Reader, dst *End, p string, wa
 			if n > want.Size {
 				early = errGrew
 				break
+			}
+			if src.Throttle != nil {
+				src.Throttle(0, m)
+			}
+			if dst.Throttle != nil {
+				dst.Throttle(m, 0)
 			}
 			if _, early = out.Write(buf[:m]); early != nil {
 				break

@@ -160,16 +160,39 @@ var internalNets = func() []netip.Prefix {
 // errInternal is returned for a server on an internal address.
 var errInternal = errors.New("this address is inside the network of this server. Ask your administrator to allow it for sync jobs")
 
-func allowedAddr(a netip.Addr, allow []string) bool {
+// ownNets returns the networks this machine is in, and so its own
+// addresses. On IPv6 those are often public addresses.
+func ownNets() []netip.Prefix {
+	list, _ := net.InterfaceAddrs()
+	var out []netip.Prefix
+	for _, a := range list {
+		n, ok := a.(*net.IPNet)
+		if !ok {
+			continue
+		}
+		if ip, ok := netip.AddrFromSlice(n.IP); ok {
+			ones, _ := n.Mask.Size()
+			ip = ip.Unmap()
+			if p, err := ip.Prefix(min(ones, ip.BitLen())); err == nil {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
+}
+
+func allowedAddr(a netip.Addr, allow []string, own []netip.Prefix) bool {
 	a = a.Unmap().WithZone("")
 	for _, s := range allow {
 		if p, err := parseNet(s); err == nil && p.Contains(a) {
 			return true
 		}
 	}
-	for _, p := range internalNets {
-		if p.Contains(a) {
-			return false
+	for _, list := range [][]netip.Prefix{internalNets, own} {
+		for _, p := range list {
+			if p.Contains(a) {
+				return false
+			}
 		}
 	}
 	return a.IsValid()
@@ -188,7 +211,7 @@ func dialControl(allow []string) func(network, address string, c syscall.RawConn
 		if err != nil {
 			return err
 		}
-		if !allowedAddr(a, allow) {
+		if !allowedAddr(a, allow, ownNets()) {
 			return errInternal
 		}
 		return nil

@@ -40,6 +40,8 @@ type sftpFs struct {
 
 	mu     sync.Mutex
 	c      *sftp.Client
+	ssh    *ssh.Client // carries c
+	meter  *sftpMeter  // of c
 	closed bool
 }
 
@@ -51,7 +53,7 @@ func newSFTP(cfg BackendConfig) (*sftpFs, error) {
 	return s, nil
 }
 
-func (s *sftpFs) dial() (*sftp.Client, error) {
+func (s *sftpFs) dial() (*sftp.Client, *ssh.Client, *sftpMeter, error) {
 	var auths []ssh.AuthMethod
 	if s.cfg.PrivateKey != "" {
 		var signer ssh.Signer
@@ -62,7 +64,7 @@ func (s *sftpFs) dial() (*sftp.Client, error) {
 			signer, err = ssh.ParsePrivateKey([]byte(s.cfg.PrivateKey))
 		}
 		if err != nil {
-			return nil, fmt.Errorf("sftp: private key: %w", err)
+			return nil, nil, nil, fmt.Errorf("sftp: private key: %w", err)
 		}
 		auths = append(auths, ssh.PublicKeys(signer))
 	}
@@ -96,26 +98,26 @@ func (s *sftpFs) dial() (*sftp.Client, error) {
 	defer cancel()
 	nc, err := d.DialContext(ctx, "tcp", addr)
 	if err != nil {
-		return nil, fmt.Errorf("sftp: connect: %w", err)
+		return nil, nil, nil, fmt.Errorf("sftp: connect: %w", err)
 	}
 	_ = nc.SetDeadline(time.Now().Add(30 * time.Second)) // handshake and sign-in
 	sc, chans, reqs, err := ssh.NewClientConn(nc, addr, conf)
 	if err != nil {
 		nc.Close()
 		if hostKey != nil {
-			return nil, hostKey
+			return nil, nil, nil, hostKey
 		}
-		return nil, fmt.Errorf("sftp: sign in: %w", err)
+		return nil, nil, nil, fmt.Errorf("sftp: sign in: %w", err)
 	}
 	cl := ssh.NewClient(sc, chans, reqs)
-	c, err := sftp.NewClient(cl, sftp.UseConcurrentWrites(true))
+	c, m, err := openSFTP(cl)
 	if err != nil {
 		cl.Close()
-		return nil, fmt.Errorf("sftp: the server has no SFTP subsystem: %w", err)
+		return nil, nil, nil, fmt.Errorf("sftp: the server has no SFTP subsystem: %w", err)
 	}
 	_ = nc.SetDeadline(time.Time{})
 	go keepAlive(cl)
-	return c, nil
+	return c, cl, m, nil
 }
 
 // keepAlive closes a connection whose server stopped answering, so waiting
@@ -154,11 +156,11 @@ func (s *sftpFs) client() (*sftp.Client, error) {
 		return nil, fs.ErrClosed
 	}
 	if s.c == nil {
-		c, err := s.dial()
+		c, cl, m, err := s.dial()
 		if err != nil {
 			return nil, err
 		}
-		s.c = c
+		s.c, s.ssh, s.meter = c, cl, m
 	}
 	return s.c, nil
 }
@@ -167,9 +169,31 @@ func (s *sftpFs) drop(c *sftp.Client) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.c == c {
+		s.end()
+	}
+}
+
+// end closes the connection. The SSH connection goes first: closing the
+// SFTP session waits for an answer that may never come.
+func (s *sftpFs) end() {
+	if s.c != nil {
+		s.ssh.Close()
+		s.c.Close()
 		s.c = nil
 	}
-	c.Close()
+}
+
+// readDir lists a folder. On a server with a limit that goes one folder at
+// a time, to keep the count.
+func (s *sftpFs) readDir(c *sftp.Client, p string) (fis []fs.FileInfo, err error) {
+	if s.cfg.MaxListing == 0 {
+		return c.ReadDir(p)
+	}
+	s.mu.Lock()
+	m := s.meter
+	s.mu.Unlock()
+	err = m.list(s.cfg.MaxListing, func() error { fis, err = c.ReadDir(p); return err })
+	return fis, err
 }
 
 func sftpLost(err error) bool {
@@ -190,7 +214,7 @@ func (s *sftpFs) do(op, name string, fn func(c *sftp.Client, p string) error) er
 		}
 		if sftpLost(err) {
 			s.drop(c)
-			if attempt == 0 {
+			if attempt == 0 && !errors.Is(err, errListing) {
 				continue
 			}
 		}
@@ -252,10 +276,7 @@ func (s *sftpFs) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closed = true
-	if s.c != nil {
-		s.c.Close()
-		s.c = nil
-	}
+	s.end()
 	return nil
 }
 
@@ -282,7 +303,7 @@ func (s *sftpFs) Stat(name string) (out fs.FileInfo, err error) {
 
 func (s *sftpFs) ReadDir(name string) (out []fs.FileInfo, err error) {
 	err = s.follow("readdir", name, func(c *sftp.Client, p string) error {
-		fis, err := c.ReadDir(p)
+		fis, err := s.readDir(c, p)
 		if err != nil {
 			return err
 		}
@@ -399,7 +420,7 @@ func (s *sftpFs) RemoveAll(name string) error {
 		if err != nil {
 			return err
 		}
-		return sftpRemoveTree(c, p, fi)
+		return s.removeTree(c, p, fi, 0)
 	})
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -407,17 +428,20 @@ func (s *sftpFs) RemoveAll(name string) error {
 	return err
 }
 
-// sftpRemoveTree deletes a tree without following symbolic links.
-func sftpRemoveTree(c *sftp.Client, p string, fi fs.FileInfo) error {
+// removeTree deletes a tree without following symbolic links.
+func (s *sftpFs) removeTree(c *sftp.Client, p string, fi fs.FileInfo, depth int) error {
 	if !fi.IsDir() {
 		return c.Remove(p)
 	}
-	fis, err := c.ReadDir(p)
+	if depth > 200 {
+		return errors.New("too many nested folders")
+	}
+	fis, err := s.readDir(c, p)
 	if err != nil {
 		return err
 	}
 	for _, e := range fis {
-		if err := sftpRemoveTree(c, path.Join(p, e.Name()), e); err != nil {
+		if err := s.removeTree(c, path.Join(p, e.Name()), e, depth+1); err != nil {
 			return err
 		}
 	}

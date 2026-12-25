@@ -45,7 +45,7 @@ Bij **Synchronisaties > Toegang** kies je wie zelf jobs mag maken: niemand,
 gekozen groepen en gebruikers, of iedereen.
 
 - Een job kan nooit meer dan de eigenaar zelf. De rechten op de map worden bij
-  elke uitvoering opnieuw gecontroleerd.
+  elke uitvoering opnieuw gecontroleerd, en ook tijdens een lange uitvoering.
 - Gaat het account uit, wordt het verwijderd of vervalt het recht op
   synchronisaties? Dan gaan alle jobs van die persoon meteen **op hold**.
   Er wordt niets weggegooid. Beheerders krijgen een mail en kunnen de job
@@ -53,6 +53,12 @@ gekozen groepen en gebruikers, of iedereen.
 - Jobs van beheerders horen bij de server en hangen niet aan een account.
 - Gebruikers kunnen een eigen FTP-server invullen. Die moet op internet staan;
   het interne netwerk is zo niet te bereiken, tenzij jij een adres toestaat.
+  Let op: andere delen van je netwerk met publieke IPv6-adressen, en je eigen
+  publieke adres als Portwell in Docker of achter NAT draait, herkent Portwell
+  niet als intern. Schermen die iets gevoeligs af, blokkeer ze dan in de
+  firewall of zet eigen servers van gebruikers uit.
+- Jobs van de server gaan voor. Een job van een medewerker die in de weg zit,
+  stopt even en gaat daarna verder.
 
 ## Statusmail en rapporten
 

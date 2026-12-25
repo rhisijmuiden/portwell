@@ -300,6 +300,7 @@
       "compare": "Inhoud vergeleken"
     },
     "reason": {
+      "more": "items niet los vermeld",
       "link": "koppeling naar een andere plek",
       "name": "naam die niet elk systeem aankan",
       "other_name": "naam niet toegestaan aan de andere kant",

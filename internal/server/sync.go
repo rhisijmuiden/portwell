@@ -300,8 +300,29 @@ func (s *Server) handleCreateSyncJob(w http.ResponseWriter, r *http.Request) {
 		storeError(w, err)
 		return
 	}
-	s.auditWeb(r, nil, "sync_job_created", true, j.Name)
+	s.auditWeb(r, nil, "sync_job_created", true, syncDetail(j.Name, &in.Config))
 	s.writeSyncJob(w, r, http.StatusCreated, j.ID)
+}
+
+// syncDetail also names the servers outside Portwell, so the activity log
+// tells where data went after the job is gone.
+func syncDetail(name string, c *syncer.Config) string {
+	if r := c.Remotes(); r != "" {
+		return name + " (" + r + ")"
+	}
+	return name
+}
+
+// guardedBefore reports whether the server is one that a user entered in
+// this job: whoever controls its name could still point it at the network
+// of Portwell.
+func guardedBefore(r *syncer.Remote, old *syncer.Config) bool {
+	for _, e := range []*syncer.Endpoint{&old.A, &old.B} {
+		if e.Remote != nil && e.Remote.Guarded && strings.EqualFold(strings.TrimSpace(e.Remote.Config.Host), strings.TrimSpace(r.Config.Host)) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Server) handleUpdateSyncJob(w http.ResponseWriter, r *http.Request) {
@@ -331,7 +352,7 @@ func (s *Server) handleUpdateSyncJob(w http.ResponseWriter, r *http.Request) {
 		if x[0].Remote == nil {
 			continue
 		}
-		x[0].Remote.Guarded = false
+		in := x[0].Remote
 		// The sides can have been swapped.
 		err := unmaskRemote(x[0].Remote, x[1].Remote)
 		if err != nil {
@@ -345,6 +366,7 @@ func (s *Server) handleUpdateSyncJob(w http.ResponseWriter, r *http.Request) {
 			badRequest(w, err.Error())
 			return
 		}
+		in.Guarded = guardedBefore(in, old)
 	}
 	j.Name, j.Enabled = in.Name, in.Enabled
 	if err := s.sync.Encode(r.Context(), j, &in.Config); err != nil {
@@ -356,7 +378,7 @@ func (s *Server) handleUpdateSyncJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.sync.Cancel(j.ID, "Stopped: the job was changed")
-	s.auditWeb(r, nil, "sync_job_changed", true, j.Name)
+	s.auditWeb(r, nil, "sync_job_changed", true, syncDetail(j.Name, &in.Config))
 	s.writeSyncJob(w, r, http.StatusOK, j.ID)
 }
 
@@ -399,11 +421,11 @@ func (s *Server) handleDeleteSyncJob(w http.ResponseWriter, r *http.Request) {
 	if j == nil {
 		return
 	}
-	s.sync.Cancel(j.ID, "Stopped: the job was deleted")
 	if err := s.store.DeleteSyncJob(r.Context(), j.ID); err != nil {
 		storeError(w, err)
 		return
 	}
+	s.sync.Cancel(j.ID, "Stopped: the job was deleted")
 	s.auditWeb(r, nil, "sync_job_deleted", true, j.Name)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -610,6 +632,10 @@ func (s *Server) handleResolveSync(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, "Choose which version to keep.")
 		return
 	}
+	if err := s.sync.MayResolve(r.Context(), j, in.Keys, in.Choice); err != nil {
+		badRequest(w, err.Error())
+		return
+	}
 	for _, k := range in.Keys {
 		if err := s.store.ResolveSyncConflict(r.Context(), j.ID, k, in.Choice); err != nil && !errors.Is(err, store.ErrNotFound) {
 			storeError(w, err)
@@ -666,6 +692,7 @@ func (s *Server) handleBrowseRemote(w http.ResponseWriter, r *http.Request) {
 	p := s.principal(r)
 	guarded := !p.Admin
 	var old *syncer.Remote
+	var jobConfig *syncer.Config
 	if in.JobID != "" {
 		j := s.syncJob(w, r, in.JobID)
 		if j == nil {
@@ -681,6 +708,7 @@ func (s *Server) handleBrowseRemote(w http.ResponseWriter, r *http.Request) {
 			storeError(w, err)
 			return
 		}
+		jobConfig = c
 		if old = c.A.Remote; in.Side == "b" {
 			old = c.B.Remote
 		}
@@ -689,6 +717,7 @@ func (s *Server) handleBrowseRemote(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, err.Error())
 		return
 	}
+	in.Remote.Guarded = jobConfig != nil && guardedBefore(in.Remote, jobConfig)
 	if guarded && !s.remotes.allow(p.ID()) {
 		writeError(w, http.StatusTooManyRequests, "slow_down", "Too many attempts. Wait a moment and try again.")
 		return

@@ -73,7 +73,7 @@ func newTestServer(t *testing.T, cfg config.Config, st *store.Store, ui fstest.M
 	eng := alerts.New(st, ms, log, nil)
 	act.OnEvent = eng.Observe
 	col := stats.New(st, reg, log)
-	sy := syncer.New(syncer.Options{Store: st, VFS: mgr, Safety: prot, Audit: act, Mail: ms, Log: log, Tick: 50 * time.Millisecond})
+	sy := syncer.New(syncer.Options{Store: st, VFS: mgr, Safety: prot, Audit: act, Mail: ms, Log: log, Tick: 50 * time.Millisecond, Recheck: 100 * time.Millisecond})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{}, 3)
 	go func() { sy.Run(ctx); done <- struct{}{} }()

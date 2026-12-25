@@ -70,7 +70,7 @@ Access** you allow everyone, or the groups and users you choose. You also set
 the shortest time between runs and the number of jobs per user.
 
 - A job can never do more than its owner. The rights on the folder are checked
-  again at every run. Without the right to delete, nothing is deleted there.
+  again at every run, and every few minutes during it. Without the right to delete, nothing is deleted there.
 - When the account is disabled or deleted, or loses the right to have sync
   jobs, all jobs of that person go **on hold** right away, including a run that
   is busy. Nothing is thrown away. Administrators get a mail and see the jobs on
@@ -83,6 +83,17 @@ the shortest time between runs and the number of jobs per user.
   servers can only have an address on the internet: your internal network
   cannot be reached this way. Add addresses under **Internal addresses that are
   allowed** if a job needs one. This rule stays in force after a job is taken over.
+  The addresses and networks of the machine Portwell runs on are refused as
+  well. Portwell cannot recognise two kinds of address: other parts of your
+  network with public (IPv6) addresses, and, in Docker or behind NAT, your own
+  public address. If those hold something sensitive, block them in the
+  firewall for this machine, or switch servers of users off.
+- To keep one user from filling up the server, a job of a user handles at most
+  500,000 items per side, and 100,000 in one folder on a server of their own.
+  A report lists at most 20,000 lines and is kept for 30 to 365 days. The
+  bandwidth limits of the user apply too.
+- Jobs of the server go first. A user's run that is in the way stops and
+  continues afterwards.
 
 ## Good to know
 

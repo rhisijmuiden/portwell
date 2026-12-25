@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	mrand "math/rand/v2"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"sort"
@@ -697,5 +698,85 @@ func TestValidate(t *testing.T) {
 	}
 	if !nested("/a", "/a/b") || !nested("/", "/x") || nested("/a", "/ab") || !nested("/A", "/a") {
 		t.Error("nested")
+	}
+}
+
+// A user without the right to delete cannot do so by choosing the side
+// where the file is gone.
+func TestConflictWithoutDeleteRight(t *testing.T) {
+	b := newBed(t, ModeTwoWay)
+	b.c.Conflict = ConflictAsk
+	b.tune = func(r *Runner) { r.Ends[A].NoDelete = true }
+	b.put(A, "f", "one")
+	b.must()
+	b.put(A, "f", "changed")
+	b.rm(B, "f")
+	res := b.must()
+	if len(res.Open) != 1 {
+		t.Fatalf("%+v", res)
+	}
+	b.pick = map[string]string{res.Open[0].Key: "b"}
+	if res = b.must(); len(res.Open) != 1 || !exists(b.file(A, "f")) {
+		t.Fatalf("deleted without the right: %+v", res)
+	}
+	b.tune = nil
+	if b.must(); exists(b.file(A, "f")) {
+		t.Fatal("the choice was not carried out")
+	}
+}
+
+func exists(p string) bool { _, err := os.Stat(p); return err == nil }
+
+func TestLimits(t *testing.T) {
+	b := newBed(t, ModeTwoWay)
+	for i := range 50 {
+		b.put(A, fmt.Sprintf("f%d", i), "x")
+	}
+	b.tune = func(r *Runner) { r.MaxLines = 10 }
+	b.must()
+	if last := b.log[len(b.log)-1]; len(b.log) != 11 || last.Reason != SkipMore || last.Detail != "40" {
+		t.Fatalf("%d lines, last %+v", len(b.log), last)
+	}
+	// Items that are left alone count as well.
+	b = newBed(t, ModeTwoWay)
+	for i := range 50 {
+		if err := os.Symlink("x", b.file(A, fmt.Sprintf("l%d", i))); err != nil {
+			t.Skip("no symbolic links here")
+		}
+	}
+	b.tune = func(r *Runner) { r.MaxEntries = 40 }
+	if res := b.run(); res.Status != StatusFailed || !strings.Contains(res.Error, "too many files") {
+		t.Fatalf("%+v", res)
+	}
+}
+
+type panicking struct{ afero.Fs }
+
+func (panicking) Open(string) (afero.File, error) { panic("slice bounds out of range") }
+
+func TestPanicIsAFailure(t *testing.T) {
+	b := newBed(t, ModeTwoWay)
+	b.put(A, "f", "x")
+	b.wrap[A] = func(f afero.Fs) afero.Fs { return panicking{f} }
+	if res := b.run(); res.Status != StatusFailed {
+		t.Fatalf("%+v", res)
+	}
+}
+
+func TestAddresses(t *testing.T) {
+	own := []netip.Prefix{netip.MustParsePrefix("2a02:a44e:1234:1::/64"), netip.MustParsePrefix("93.184.216.10/32")}
+	for a, want := range map[string]bool{
+		"93.184.216.34": true, "2606:2800:220:1::1": true,
+		"2a02:a44e:1234:1::10": false, "93.184.216.10": false, "::ffff:93.184.216.10": false, "10.0.0.1": false, "fe80::1%eth0": false,
+	} {
+		if got := allowedAddr(netip.MustParseAddr(a), nil, own); got != want {
+			t.Errorf("%s: %v", a, got)
+		}
+	}
+	if !allowedAddr(netip.MustParseAddr("2a02:a44e:1234:1::10"), []string{"2a02:a44e:1234:1::10"}, own) {
+		t.Error("an address the administrator allowed was refused")
+	}
+	if len(ownNets()) == 0 {
+		t.Error("the networks of this machine are not known")
 	}
 }

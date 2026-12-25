@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -32,6 +33,10 @@ type Options struct {
 	BaseURL func() string
 	// Settle is how long a file must be left alone before it is copied.
 	Settle time.Duration
+	// Throttle returns what holds up the transfers of a user (nil = none).
+	Throttle func(userID string) func(in, out int)
+	// Recheck is how often the rights of a user are checked during a run.
+	Recheck time.Duration
 	// Tick is how often the schedule is checked.
 	Tick time.Duration
 }
@@ -41,6 +46,10 @@ const (
 	maxServerRuns = 3
 	maxUserRuns   = 3
 	userDeadline  = 12 * time.Hour
+	userTurn      = 2 * time.Hour // a user's run makes room for others after this
+	userListing   = 100_000       // items in one folder on a user's own server
+	minUserLog    = 30            // days the reports of users are kept
+	maxUserLog    = 365
 )
 
 // Errors for the API.
@@ -56,6 +65,7 @@ type Service struct {
 	mu      sync.Mutex
 	active  map[string]*activeRun // by job
 	pending []request
+	taken   map[string]request // taken from pending, about to run or to wait again
 	closing bool
 	wg      sync.WaitGroup
 	owners  sync.Mutex // one check of the owners at a time
@@ -66,6 +76,7 @@ type request struct {
 	origin   string // auto, retry, manual, approved
 	username string
 	preview  bool
+	server   bool // a job of the server, these go first
 	approval *Approval
 }
 
@@ -78,6 +89,7 @@ type activeRun struct {
 	runner  *Runner
 	cancel  context.CancelFunc
 	why     string // reason of a cancellation by Portwell itself
+	again   bool   // made room for another run, comes back after it
 }
 
 // place is a folder on a system; id is the same for every way Portwell
@@ -108,7 +120,10 @@ func New(o Options) *Service {
 	if o.Tick <= 0 {
 		o.Tick = 15 * time.Second
 	}
-	return &Service{o: o, active: map[string]*activeRun{}}
+	if o.Recheck <= 0 {
+		o.Recheck = 5 * time.Minute
+	}
+	return &Service{o: o, active: map[string]*activeRun{}, taken: map[string]request{}}
 }
 
 // ---------------------------------------------------------------- jobs
@@ -164,6 +179,9 @@ func (s *Service) Encode(ctx context.Context, j *store.SyncJob, c *Config) error
 		set := s.Settings(ctx)
 		if c.Schedule.Mode == ScheduleMinutes && c.Schedule.Every < set.MinMinutes {
 			return fmt.Errorf("jobs can run at most every %d minutes", set.MinMinutes)
+		}
+		if c.LogDays < minUserLog || c.LogDays > maxUserLog {
+			return fmt.Errorf("keep the reports between %d and %d days", minUserLog, maxUserLog)
 		}
 		// What a user's job deletes or replaces can always come back, and
 		// its mail goes to that user only.
@@ -302,13 +320,22 @@ func (s *Service) shareEnd(ctx context.Context, view *vfs.UserFs, u *store.User,
 			}{vfs.PermDelete, "delete"})
 		}
 	}
+	noDelete := !t.Mount.Perm.Has(vfs.PermDelete)
 	for _, n := range need {
 		if !t.Mount.Perm.Has(n.p) {
 			return nil, fmt.Errorf("%s: this job needs the right to %s in this folder", e.Path, n.name)
 		}
 	}
 	e.Resolved = &Location{BackendID: t.Mount.BackendID, Path: t.BackendPath()}
-	return s.storageEnd(ctx, t.Mount.BackendID, t.BackendPath(), u, t.Mount, t.Path, c)
+	x, err := s.storageEnd(ctx, t.Mount.BackendID, t.BackendPath(), u, t.Mount, t.Path, c)
+	if err != nil {
+		return nil, err
+	}
+	x.NoDelete = noDelete
+	if s.o.Throttle != nil {
+		x.Throttle = s.o.Throttle(u.ID)
+	}
+	return x, nil
 }
 
 func (s *Service) remoteEnd(ctx context.Context, e *Endpoint, c *Config, owner *store.User) (*end, error) {
@@ -322,12 +349,12 @@ func (s *Service) remoteEnd(ctx context.Context, e *Endpoint, c *Config, owner *
 	}
 	cfg = remoteConfig(cfg)
 	if e.Remote.Guarded {
-		cfg.DialControl = dialControl(set.Networks)
+		guardRemote(&cfg, set)
 	}
 	x := &end{close: func() {}, place: placeOf(e.Remote.Type, cfg, e.Path)}
 	x.Name, x.conns = cfg.Host+": "+e.Path, conns(e.Remote.Type, cfg)
 	x.open = func(ctx context.Context) error {
-		b, err := openTimeout(ctx, e.Remote.Type, cfg)
+		b, err := s.openRemote(ctx, e.Remote.Type, cfg)
 		if err != nil {
 			return err
 		}
@@ -340,6 +367,12 @@ func (s *Service) remoteEnd(ctx context.Context, e *Endpoint, c *Config, owner *
 		return nil
 	}
 	return x, nil
+}
+
+// guardRemote applies the rules for a server that a user entered.
+func guardRemote(cfg *vfs.BackendConfig, set Settings) {
+	cfg.DialControl = dialControl(set.Networks)
+	cfg.MaxListing = userListing
 }
 
 // remoteConfig keeps the fields a remote server uses.
@@ -368,6 +401,9 @@ func conns(typ string, c vfs.BackendConfig) int {
 
 const defaultWorkers = 4
 
+// pruneTime is how long clearing the recycle bin of a server may take.
+const pruneTime = 10 * time.Minute
+
 // workers returns how many files to copy at the same time. A copy between
 // two folders of one FTP connection pool needs two connections.
 func workers(ends [2]*end, places []place) (int, error) {
@@ -389,6 +425,27 @@ func workers(ends [2]*end, places []place) (int, error) {
 
 const connectTimeout = time.Minute
 
+var (
+	errSignIn  = errors.New("the server refused the user name, password or key")
+	errConnect = errors.New("no connection with this server. Check the address, the port and the kind of server")
+)
+
+// openRemote connects to a server from a job. For a server that a user
+// entered the details of a failure stay in the log of Portwell: they would
+// tell which addresses and ports can be reached from this server.
+func (s *Service) openRemote(ctx context.Context, typ string, c vfs.BackendConfig) (vfs.Backend, error) {
+	b, err := openTimeout(ctx, typ, c)
+	var key *vfs.HostKeyError
+	if err == nil || c.DialControl == nil || errors.Is(err, errInternal) || errors.As(err, &key) {
+		return b, err
+	}
+	s.o.Log.Info("a server of a user could not be reached", "host", c.Host, "port", c.Port, "err", err)
+	if vfs.IsSignInError(err) {
+		return nil, errSignIn
+	}
+	return nil, errConnect
+}
+
 func openTimeout(ctx context.Context, typ string, c vfs.BackendConfig) (vfs.Backend, error) {
 	type opened struct {
 		b   vfs.Backend
@@ -396,8 +453,9 @@ func openTimeout(ctx context.Context, typ string, c vfs.BackendConfig) (vfs.Back
 	}
 	ch := make(chan opened, 1)
 	go func() {
-		b, err := vfs.Open(typ, c)
-		ch <- opened{b, err}
+		var o opened
+		o.err = safely(func() (err error) { o.b, err = vfs.Open(typ, c); return err })
+		ch <- o
 	}()
 	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
 	defer cancel()
@@ -456,7 +514,8 @@ type RemoteDir struct {
 }
 
 // Browse lists the folders in dir on a server that was entered in a job.
-// guarded applies the rules for users.
+// guarded applies the rules for users; they also apply to a server that a
+// user entered earlier.
 func (s *Service) Browse(ctx context.Context, r *Remote, dir string, guarded bool) ([]RemoteDir, error) {
 	if !contains(RemoteTypes(), r.Type) {
 		return nil, errors.New("choose the type of server")
@@ -465,14 +524,14 @@ func (s *Service) Browse(ctx context.Context, r *Remote, dir string, guarded boo
 	if strings.ContainsFunc(cfg.Host+cfg.Username+cfg.Password+dir, isControl) {
 		return nil, errors.New("the details contain characters that are not allowed")
 	}
-	if guarded {
-		set := s.Settings(ctx)
-		if !set.Remotes {
-			return nil, errors.New("servers of your own are not allowed in sync jobs")
-		}
-		cfg.DialControl = dialControl(set.Networks)
+	set := s.Settings(ctx)
+	if guarded && !set.Remotes {
+		return nil, errors.New("servers of your own are not allowed in sync jobs")
 	}
-	b, err := openTimeout(ctx, r.Type, cfg)
+	if guarded || r.Guarded {
+		guardRemote(&cfg, set)
+	}
+	b, err := s.openRemote(ctx, r.Type, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -483,8 +542,9 @@ func (s *Service) Browse(ctx context.Context, r *Remote, dir string, guarded boo
 	}
 	ch := make(chan listed, 1)
 	go func() {
-		fis, err := vfs.ReadDir(b, vfs.Clean(dir))
-		ch <- listed{fis, err}
+		var l listed
+		l.err = safely(func() (err error) { l.fis, err = vfs.ReadDir(b, vfs.Clean(dir)); return err })
+		ch <- l
 	}()
 	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
 	defer cancel()
@@ -569,7 +629,7 @@ func (s *Service) due(ctx context.Context) {
 				origin = "retry"
 			}
 		}
-		s.queue(request{jobID: j.ID, origin: origin})
+		s.queue(request{jobID: j.ID, origin: origin, server: j.OwnerID == ""})
 	}
 	s.kick(ctx)
 }
@@ -580,6 +640,9 @@ func (s *Service) queue(r request) bool {
 	defer s.mu.Unlock()
 	if s.active[r.jobID] != nil || s.closing {
 		return false
+	}
+	if t, ok := s.taken[r.jobID]; ok && (t.origin == r.origin && t.preview == r.preview || r.origin == "auto" || r.origin == "retry") {
+		return true
 	}
 	for i, p := range s.pending {
 		if p.jobID == r.jobID {
@@ -603,7 +666,7 @@ func (s *Service) Start(ctx context.Context, jobID, username string, preview boo
 	if j.Held {
 		return ErrHeld
 	}
-	r := request{jobID: jobID, origin: "manual", username: username, preview: preview}
+	r := request{jobID: jobID, origin: "manual", username: username, preview: preview, server: j.OwnerID == ""}
 	if approve != nil {
 		var res Result
 		if approve.JobID != jobID || json.Unmarshal(approve.Summary, &res) != nil {
@@ -623,18 +686,30 @@ func (s *Service) kick(ctx context.Context) {
 	s.mu.Lock()
 	list := s.pending
 	s.pending = nil
+	for _, r := range list {
+		s.taken[r.jobID] = r
+	}
 	s.mu.Unlock()
+	slices.SortStableFunc(list, func(a, b request) int {
+		switch {
+		case a.server == b.server:
+			return 0
+		case a.server:
+			return -1
+		}
+		return 1
+	})
 	var wait []request
 	for _, r := range list {
 		if started := s.start(ctx, r); !started {
 			wait = append(wait, r)
 		}
 	}
-	if len(wait) == 0 {
-		return
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	for _, r := range list {
+		delete(s.taken, r.jobID)
+	}
 	if s.closing {
 		return
 	}
@@ -677,6 +752,9 @@ func (s *Service) start(ctx context.Context, r request) bool {
 	servers, users := 0, 0
 	for _, a := range s.active {
 		if a.job.ID == j.ID || overlap(a.places, places) || (j.OwnerID != "" && a.job.OwnerID == j.OwnerID) {
+			if j.OwnerID == "" && a.job.OwnerID != "" && a.job.ID != j.ID {
+				a.yield("Stopped: a job of the server needs this folder. This job continues after it")
+			}
 			s.mu.Unlock()
 			return false
 		}
@@ -687,6 +765,14 @@ func (s *Service) start(ctx context.Context, r request) bool {
 		}
 	}
 	if (j.OwnerID == "" && servers >= maxServerRuns) || (j.OwnerID != "" && users >= maxUserRuns) {
+		if j.OwnerID != "" {
+			for _, a := range s.active {
+				if a.job.OwnerID != "" && time.Since(a.started) > userTurn {
+					a.yield("Stopped to give others a turn. This job continues after them")
+					break
+				}
+			}
+		}
 		s.mu.Unlock()
 		return false
 	}
@@ -703,13 +789,26 @@ func (s *Service) start(ctx context.Context, r request) bool {
 	s.wg.Add(1)
 	s.mu.Unlock()
 
-	if cerr := s.o.Store.CreateSyncRun(ctx, run); cerr != nil {
-		s.o.Log.Error("sync run could not start", "job", j.Name, "err", cerr)
+	forget := func() {
 		cancel()
 		s.mu.Lock()
 		delete(s.active, j.ID)
 		s.mu.Unlock()
 		s.wg.Done()
+	}
+	// The job can have been changed, deleted or put on hold just before the
+	// run was in the list, where Cancel looks.
+	switch now, gerr := s.o.Store.GetSyncJob(ctx, j.ID); {
+	case gerr != nil || now.Held || now.OwnerID != j.OwnerID:
+		forget()
+		return true
+	case !now.UpdatedAt.Equal(j.UpdatedAt):
+		forget()
+		return false
+	}
+	if cerr := s.o.Store.CreateSyncRun(ctx, run); cerr != nil {
+		s.o.Log.Error("sync run could not start", "job", j.Name, "err", cerr)
+		forget()
 		return true
 	}
 	if !r.preview {
@@ -719,16 +818,69 @@ func (s *Service) start(ctx context.Context, r request) bool {
 	go func() {
 		defer s.wg.Done()
 		defer cancel()
+		if owner != nil && err == nil {
+			go s.recheck(rctx, j, places)
+		}
 		s.execute(rctx, a, r, c, owner, ends, places, err)
 		s.mu.Lock()
 		delete(s.active, j.ID)
-		closing := s.closing
+		closing, again := s.closing, a.again
 		s.mu.Unlock()
+		if again {
+			s.queue(r)
+		}
 		if !closing {
 			s.kick(context.Background())
 		}
 	}()
 	return true
+}
+
+// yield stops a user's run that has to make room; mu is held.
+func (a *activeRun) yield(why string) {
+	if a.why == "" {
+		a.why, a.again = why, true
+		a.cancel()
+	}
+}
+
+// recheck stops a user's run when the rights it started with are gone.
+func (s *Service) recheck(ctx context.Context, j *store.SyncJob, places []place) {
+	tick := time.NewTicker(s.o.Recheck)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		if why := s.revoked(ctx, j, places); why != "" && ctx.Err() == nil {
+			s.Cancel(j.ID, "Stopped: "+why)
+			return
+		}
+	}
+}
+
+func (s *Service) revoked(ctx context.Context, j *store.SyncJob, places []place) string {
+	owner, err := s.o.Store.GetUser(ctx, j.OwnerID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return ""
+	}
+	if err != nil || !s.Allowed(ctx, owner) {
+		return "the account of the owner cannot be used any more"
+	}
+	c, err := s.Decode(j)
+	if err != nil {
+		return ""
+	}
+	_, now, err := s.resolve(ctx, c, owner)
+	switch {
+	case err != nil:
+		return err.Error()
+	case !slices.Equal(now, places):
+		return "a folder of this job is somewhere else now"
+	}
+	return ""
 }
 
 func (s *Service) next(j *store.SyncJob, c *Config, t time.Time) *time.Time {
@@ -770,7 +922,7 @@ func (s *Service) execute(ctx context.Context, a *activeRun, r request, c *Confi
 	if s.o.Safety != nil && owner == nil && res.Changes() > 0 {
 		s.o.Safety.RecountSoon()
 	}
-	s.audited(a, res)
+	s.audited(a, c, res)
 	s.settle(bg, a, c, owner, res, prev)
 }
 
@@ -844,7 +996,12 @@ func (s *Service) do(ctx context.Context, a *activeRun, r request, c *Config, ow
 	}
 	seq := 0
 	var logMu sync.Mutex
+	most, lines := 0, 0
+	if owner != nil {
+		most, lines = maxUserEntries, maxUserLines
+	}
 	run := &Runner{
+		MaxEntries: most, MaxLines: lines,
 		Config: c, JobID: j.ID, Ends: [2]*End{&ends[A].End, &ends[B].End}, State: state, Choices: choices,
 		Approval: r.approval, Preview: a.preview, Settle: s.o.Settle, Workers: n,
 		Save: func(ch map[string]*State) error {
@@ -894,7 +1051,17 @@ func (s *Service) do(ctx context.Context, a *activeRun, r request, c *Config, ow
 		}
 		for _, e := range ends {
 			if e.bin != nil {
-				e.bin.prune()
+				// Closing the connection afterwards ends what still goes on.
+				done := make(chan struct{})
+				go func() {
+					defer close(done)
+					_ = safely(func() error { e.bin.prune(); return nil })
+				}()
+				select {
+				case <-done:
+				case <-ctx.Done():
+				case <-time.After(pruneTime):
+				}
 			}
 		}
 	}
@@ -947,7 +1114,11 @@ func (s *Service) settle(ctx context.Context, a *activeRun, c *Config, owner *st
 		case !j.Enabled:
 			failures = 0 // started by hand, the person is looking at it
 		case failures <= c.Retries:
-			retry := now.Add(time.Duration(c.RetryMinutes) * time.Minute)
+			wait := c.RetryMinutes
+			if owner != nil {
+				wait = max(wait, s.Settings(ctx).MinMinutes)
+			}
+			retry := now.Add(time.Duration(wait) * time.Minute)
 			if next == nil || retry.Before(*next) {
 				next = &retry
 			}
@@ -1030,6 +1201,9 @@ func (s *Service) Active() map[string]Active {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := map[string]Active{}
+	for id, p := range s.taken {
+		out[id] = Active{Waiting: true, Preview: p.preview}
+	}
 	for _, p := range s.pending {
 		out[p.jobID] = Active{Waiting: true, Preview: p.preview}
 	}
@@ -1130,6 +1304,55 @@ func (s *Service) CheckOwners(ctx context.Context) {
 	}
 }
 
+// MayResolve checks the choice of which file to keep. Choosing a side where
+// the file is gone deletes it on the other, which takes the right to delete.
+func (s *Service) MayResolve(ctx context.Context, j *store.SyncJob, keys []string, choice string) error {
+	if j.OwnerID == "" || choice == "both" {
+		return nil
+	}
+	owner, err := s.o.Store.GetUser(ctx, j.OwnerID)
+	if err != nil {
+		return err
+	}
+	c, err := s.Decode(j)
+	if err != nil {
+		return err
+	}
+	ends, _, err := s.resolve(ctx, c, owner)
+	if err != nil {
+		return err
+	}
+	keep := A
+	if choice == B.String() {
+		keep = B
+	}
+	if !ends[keep.other()].NoDelete {
+		return nil
+	}
+	list, err := s.o.Store.ListSyncConflicts(ctx, j.ID)
+	if err != nil {
+		return err
+	}
+	for _, x := range list {
+		var d ConflictData
+		if contains(keys, x.Key) && (json.Unmarshal(x.Data, &d) != nil || d.Files[keep] == nil) {
+			return fmt.Errorf("%s: choosing this side deletes the file on the other, and you do not have the right to delete there", d.Path)
+		}
+	}
+	return nil
+}
+
+// Remotes names the servers outside Portwell that a job uses.
+func (c *Config) Remotes() string {
+	out := []string{}
+	for _, e := range []*Endpoint{&c.A, &c.B} {
+		if e.Remote != nil {
+			out = append(out, e.Remote.Type+"://"+e.Remote.Config.Host+path.Join("/", e.Path))
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
 // OwnerState says why the jobs of a user are on hold ("" = they are not).
 func (s *Service) OwnerState(ctx context.Context, ownerID string) string {
 	u, err := s.o.Store.GetUser(ctx, ownerID)
@@ -1208,7 +1431,7 @@ func (s *Service) event(j *store.SyncJob, action string, ok bool, detail string)
 	s.o.Audit.Add(e)
 }
 
-func (s *Service) audited(a *activeRun, res Result) {
+func (s *Service) audited(a *activeRun, c *Config, res Result) {
 	if res.Status == StatusOK && res.Changes() == 0 {
 		return // a run that found nothing to do is in the job's own history
 	}
@@ -1217,6 +1440,9 @@ func (s *Service) audited(a *activeRun, res Result) {
 		d.Copies[A]+d.Copies[B], d.Updates[A]+d.Updates[B], d.Deletes[A]+d.Deletes[B], res.Failed)
 	if res.Error != "" {
 		detail += ": " + res.Error
+	}
+	if c != nil && c.Remotes() != "" {
+		detail += " (" + c.Remotes() + ")"
 	}
 	if s.o.Audit != nil {
 		s.o.Audit.Add(store.AuditEvent{UserID: a.job.OwnerID, Username: a.job.OwnerName, Protocol: "sync", Action: "sync_run", Path: a.job.Name, Bytes: a.run.Bytes, OK: res.Status == StatusOK, Detail: detail})

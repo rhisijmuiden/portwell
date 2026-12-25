@@ -87,6 +87,7 @@ type planner struct {
 	traits  [2]vfs.Traits
 	state   map[string]*State
 	choices map[string]string // conflicts somebody decided: a, b or both
+	locked  [2]bool           // sides where nothing may be deleted
 	now     time.Time
 
 	p       *Plan
@@ -96,9 +97,9 @@ type planner struct {
 	taken   map[string]bool    // names given to conflict copies
 }
 
-func makePlan(c *Config, a, b *Scan, ta, tb vfs.Traits, state map[string]*State, choices map[string]string, now time.Time) *Plan {
+func makePlan(c *Config, a, b *Scan, ta, tb vfs.Traits, state map[string]*State, choices map[string]string, locked [2]bool, now time.Time) *Plan {
 	pl := &planner{
-		c: c, scan: [2]*Scan{a, b}, traits: [2]vfs.Traits{ta, tb}, state: state, choices: choices, now: now,
+		c: c, scan: [2]*Scan{a, b}, traits: [2]vfs.Traits{ta, tb}, state: state, choices: choices, locked: locked, now: now,
 		p:       &Plan{Records: map[string]*State{}, Files: [2]int64{a.Files, b.Files}},
 		blocked: map[string]bool{"/": false},
 		alive:   [2]map[string]bool{{}, {}},
@@ -430,6 +431,9 @@ func (pl *planner) oneSided(k string, e [2]*Entry, st *State, known bool, change
 		// Deleted here and changed there: the change wins, unless somebody
 		// wants to decide.
 		choice := pl.choices[k]
+		if choice == gone.String() && pl.locked[has] {
+			choice = "" // the choice is still to be made
+		}
 		if choice == "" && pl.c.Conflict == ConflictAsk {
 			pl.stay(k)
 			pl.p.Conflicts = append(pl.p.Conflicts, &Op{Kind: OpConflict, Key: k, To: gone, Path: e[has].Path, Src: e[has]})

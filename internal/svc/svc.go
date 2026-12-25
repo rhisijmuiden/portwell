@@ -284,6 +284,7 @@ func run(ctx context.Context, cfgPath string, underService bool, ready chan<- er
 	syncSvc = syncer.New(syncer.Options{
 		Store: st, VFS: vfsMgr, Safety: protect, Audit: activity, Mail: mailSvc, Log: log,
 		BaseURL: func() string { return srv.BaseURL() }, Settle: 3 * time.Second,
+		Throttle: func(userID string) func(in, out int) { return bw.Throttle(userID, "sync") },
 	})
 	collector := stats.New(st, reg, log)
 	// The alert engine and statistics collector write to the database when
