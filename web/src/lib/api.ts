@@ -200,7 +200,9 @@ export interface UserGrant { shareId: string; shareName: string; permissions: Pe
 
 export interface UserFolderInput { id?: string; name: string; backendId: string; path: string; permissions: Perm[] }
 
-export type BackendType = 'local' | 'smb' | 'nfs' | 'ftp'
+export type BackendType = 'local' | 'smb' | 'nfs' | 'ftp' | 'sftp' | 'onedrive' | 's3' | 'azure' | 'gdrive' | 'dropbox' | 'webdav'
+
+export type S3Provider = 'AWS' | 'Cloudflare' | 'Wasabi' | 'Backblaze' | 'DigitalOcean' | 'Scaleway' | 'Minio' | 'Other'
 
 export interface BackendConfig {
   path?: string
@@ -217,6 +219,43 @@ export interface BackendConfig {
   skipTlsVerify?: boolean
   maxConnections?: number
   root?: string
+  // sftp
+  privateKey?: string
+  keyPassphrase?: string
+  hostKey?: string
+  // onedrive
+  driveKind?: 'user' | 'site'
+  driveUser?: string
+  siteUrl?: string
+  library?: string
+  useSso?: boolean
+  tenantId?: string
+  clientId?: string
+  clientSecret?: string
+  // s3
+  provider?: S3Provider
+  endpoint?: string
+  region?: string
+  bucket?: string
+  accessKey?: string
+  /** s3 and azure */
+  secretKey?: string
+  // azure
+  account?: string
+  container?: string
+  // gdrive
+  serviceAccount?: string
+  sharedDrive?: string
+  impersonate?: string
+  folderId?: string
+  // dropbox
+  appKey?: string
+  appSecret?: string
+  token?: string
+  teamSpace?: boolean
+  // webdav
+  url?: string
+  vendor?: 'nextcloud' | 'owncloud' | 'other'
 }
 
 export interface Backend {
@@ -227,6 +266,11 @@ export interface Backend {
   config: BackendConfig
   status: string
   shareCount: number
+  /** Files that are on the server but not yet at the cloud provider. */
+  pendingUploads?: number
+  pendingBytes?: number
+  /** Part of pendingUploads: the last attempt failed, Portwell retries. */
+  failingUploads?: number
   createdAt: string
   updatedAt: string
 }
@@ -237,10 +281,14 @@ export interface TestResult {
   ok: boolean
   entries: number
   writable: boolean
+  writeError?: string
   freeBytes?: number
   totalBytes?: number
   latencyMs: number
   error?: string
+  /** sftp: the server's key is not trusted yet; hostKey is its fingerprint. */
+  hostKeyUnknown?: boolean
+  hostKey?: string
 }
 
 export interface Grant {
@@ -528,6 +576,7 @@ export const api = {
   deleteBackend: (id: string) => request<{ ok: boolean }>('DELETE', `/storage/backends/${enc(id)}`),
   testBackend: (b: BackendInput & { id?: string }) => request<TestResult>('POST', '/storage/test', b),
   testSavedBackend: (id: string) => request<TestResult>('POST', `/storage/backends/${enc(id)}/test`, {}),
+  dropboxToken: (b: { appKey: string; appSecret: string; code: string; id?: string }) => request<{ token: string }>('POST', '/storage/dropbox/token', b),
   browseBackend: (id: string, path: string) => request<{ path: string; parent: string; folders: string[] }>('GET', `/storage/backends/${enc(id)}/browse?path=${enc(path)}`),
 
   shares: () => request<Share[]>('GET', '/shares'),

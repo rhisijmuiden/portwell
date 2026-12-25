@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, CornerLeftUp, Folder, FolderTree, Home, Plus, Trash2, User, UsersRound, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router'
 import { Checkbox, ConfirmButton, EmptyState, ErrorNote, Field, Input, Modal, PermBadges, PermPicker, Select, StatusDot, Table, Td, Th, Toggle } from '../components/form'
 import { Badge, Button, Card, Mono, PageHeader } from '../components/ui'
 import { api, type GrantInput, type Share, type ShareInput } from '../lib/api'
@@ -11,7 +12,10 @@ export function Shares() {
   const { t } = useTranslation()
   const shares = useQuery({ queryKey: ['shares'], queryFn: api.shares, refetchInterval: 30_000 })
   const backends = useQuery({ queryKey: ['backends'], queryFn: api.backends })
-  const [editing, setEditing] = useState<Share | 'new' | null>(null)
+  // /shares?new=<storage id> opens the form for that storage (link on the Storage page).
+  const [params, setParams] = useSearchParams()
+  const newOn = params.get('new') ?? ''
+  const [editing, setEditing] = useState<Share | 'new' | null>(newOn ? 'new' : null)
   const noBackends = backends.data && backends.data.length === 0
   return (
     <>
@@ -79,12 +83,12 @@ export function Shares() {
           </Table>
         )}
       </Card>
-      {editing && <ShareModal share={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <ShareModal share={editing === 'new' ? null : editing} initialBackend={newOn} onClose={() => { setEditing(null); if (newOn) setParams({}, { replace: true }) }} />}
     </>
   )
 }
 
-function ShareModal({ share, onClose }: { share: Share | null; onClose: () => void }) {
+function ShareModal({ share, initialBackend, onClose }: { share: Share | null; initialBackend: string; onClose: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const backends = useQuery({ queryKey: ['backends'], queryFn: api.backends })
@@ -93,7 +97,7 @@ function ShareModal({ share, onClose }: { share: Share | null; onClose: () => vo
   const [v, setV] = useState<ShareInput>(() =>
     share
       ? { name: share.name, backendId: share.backendId, path: share.path, description: share.description, enabled: share.enabled }
-      : { name: '', backendId: '', path: '/', description: '', enabled: true },
+      : { name: '', backendId: initialBackend, path: '/', description: '', enabled: true },
   )
   const [grants, setGrants] = useState<GrantInput[]>(() => (share?.grants ?? []).map((g) => ({ subjectType: g.subjectType, subjectId: g.subjectId, permissions: g.permissions })))
   const [browsing, setBrowsing] = useState(false)
