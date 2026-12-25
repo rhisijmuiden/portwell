@@ -174,6 +174,10 @@ func (m *Manager) Backend(ctx context.Context, id string) (Backend, error) {
 	return b, nil
 }
 
+// Storage returns a backend that is looked up again for every call, so work
+// that takes hours survives a reconnect. Nothing is hidden from the caller.
+func (m *Manager) Storage(id string) afero.Fs { return &lazyFs{m: m, id: id} }
+
 // cached returns the open backend, or the error of an attempt that failed a
 // moment ago.
 func (m *Manager) cached(rec *store.Backend) (Backend, error, bool) { //nolint:staticcheck // ok goes last
@@ -538,6 +542,13 @@ func (l *lazyFs) ReadDir(n string) ([]fs.FileInfo, error) {
 	}
 	return ReadDir(b, n)
 }
+func (l *lazyFs) ReadDirLinks(n string) ([]fs.FileInfo, error) {
+	b, err := l.b()
+	if err != nil {
+		return nil, err
+	}
+	return ReadDirLinks(b, n)
+}
 func (l *lazyFs) Free() (int64, int64, error) {
 	b, err := l.b()
 	if err != nil {
@@ -610,4 +621,8 @@ func (e *ensureDirFs) Mkdir(n string, p os.FileMode) error { e.ensure(); return 
 func (e *ensureDirFs) ReadDir(n string) ([]fs.FileInfo, error) {
 	e.ensure()
 	return ReadDir(e.Fs, n)
+}
+func (e *ensureDirFs) ReadDirLinks(n string) ([]fs.FileInfo, error) {
+	e.ensure()
+	return ReadDirLinks(e.Fs, n)
 }

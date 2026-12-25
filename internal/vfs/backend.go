@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
 	"syscall"
@@ -74,8 +75,20 @@ type BackendConfig struct {
 	// themselves, and is never stored.
 	DialControl func(network, address string, c syscall.RawConn) error `json:"-"`
 
+	// MaxListing is the most entries read from one folder of an FTP or SFTP
+	// server (0 = a high default for FTP, no limit for SFTP). It keeps a hostile server from filling
+	// the memory, and is never stored.
+	MaxListing int `json:"-"`
+
 	// id is the id of the storage backend (empty for a connection test).
 	id string
+}
+
+func (c BackendConfig) maxListing() int {
+	if c.MaxListing > 0 {
+		return c.MaxListing
+	}
+	return defaultMaxListing
 }
 
 // CloudConfig holds the settings of the cloud types.
@@ -218,11 +231,45 @@ type rootedBackend struct {
 
 func (r *rootedBackend) Close() error { return r.closer.Close() }
 
+// ReadDirLinks implements LinkLister.
+func (r *rootedBackend) ReadDirLinks(n string) ([]fs.FileInfo, error) { return ReadDirLinks(r.Fs, n) }
+
 func (r *rootedBackend) Free() (int64, int64, error) {
 	if f, ok := r.inner.(Freer); ok {
 		return f.Free()
 	}
 	return 0, 0, errors.ErrUnsupported
+}
+
+// Identity names the system behind a backend and the folder of it that is
+// the root. Two backends with the same id reach the same files, and a
+// backend whose id changed reaches other files than before. Passwords are
+// not part of it.
+func Identity(typ string, c BackendConfig) (id, root string) {
+	host := strings.ToLower(strings.TrimSpace(c.Host))
+	root = Clean(c.Root)
+	switch typ {
+	case TypeLocal:
+		return typ, Clean(strings.ReplaceAll(c.Path, `\`, "/"))
+	case TypeSMB:
+		return fmt.Sprintf("%s|%s|%d|%s", typ, host, c.Port, strings.ToLower(strings.Trim(c.Share, `/\`))), root
+	case TypeNFS:
+		return fmt.Sprintf("%s|%s|%d|%s", typ, host, c.Port, c.Export), root
+	case TypeSFTP:
+		// Accounts of one server see the same files, unless they are locked
+		// into a folder of their own; the probe file settles that.
+		port := c.Port
+		if port == 0 {
+			port = 22
+		}
+		return fmt.Sprintf("%s|%s|%d|%s", typ, host, port, c.Username), root
+	}
+	if IsCloud(typ) {
+		c.Root = ""
+		return cloudPlace(typ, c), root
+	}
+	// Every account sees files of its own.
+	return fmt.Sprintf("%s|%s|%d|%s", typ, host, c.Port, c.Username), root
 }
 
 // TestResult describes a connection test.
@@ -288,4 +335,12 @@ func Test(ctx context.Context, typ string, c BackendConfig) TestResult {
 	case <-ctx.Done():
 		return TestResult{Error: "timed out", Latency: time.Since(start) / time.Millisecond}
 	}
+}
+
+// IsSignInError reports that a server was reached but refused the account.
+func IsSignInError(err error) bool {
+	if err == nil {
+		return false
+	}
+	return ftpCode(err) == 530 || strings.Contains(err.Error(), "ssh: unable to authenticate")
 }

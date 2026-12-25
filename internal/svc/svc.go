@@ -35,6 +35,7 @@ import (
 	"github.com/rhisijmuiden/portwell/internal/server"
 	"github.com/rhisijmuiden/portwell/internal/stats"
 	"github.com/rhisijmuiden/portwell/internal/store"
+	"github.com/rhisijmuiden/portwell/internal/syncer"
 	"github.com/rhisijmuiden/portwell/internal/updater"
 	"github.com/rhisijmuiden/portwell/internal/version"
 	"github.com/rhisijmuiden/portwell/internal/vfs"
@@ -216,8 +217,11 @@ func run(ctx context.Context, cfgPath string, underService bool, ready chan<- er
 	alertEngine := alerts.New(st, mailSvc, log, func() string { return srv.BaseURL() })
 	activity.OnEvent = alertEngine.Observe
 	entraSvc := entra.New(st, box, log)
-	entraSvc.OnUserDisabled = reg.KickUser
-	go entraSvc.Run(ctx)
+	var syncSvc *syncer.Service
+	entraSvc.OnUserDisabled = func(id string) {
+		reg.KickUser(id)
+		syncSvc.CheckOwners(ctx)
+	}
 	vfsMgr.SSOApp = func(ctx context.Context) (string, string, string, error) {
 		set, err := entraSvc.Load(ctx)
 		return set.TenantID, set.ClientID, set.ClientSecret, err
@@ -277,20 +281,28 @@ func run(ctx context.Context, cfgPath string, underService bool, ready chan<- er
 	protect := safety.New(ctx, safety.Options{Store: st, VFS: vfsMgr, Audit: activity, Mail: mailSvc, Log: log, BaseURL: func() string { return srv.BaseURL() }})
 	vfsMgr.SetGuard(protect)
 	go protect.Run(ctx)
+	syncSvc = syncer.New(syncer.Options{
+		Store: st, VFS: vfsMgr, Safety: protect, Audit: activity, Mail: mailSvc, Log: log,
+		BaseURL: func() string { return srv.BaseURL() }, Settle: 3 * time.Second,
+		Throttle: func(userID string) func(in, out int) { return bw.Throttle(userID, "sync") },
+	})
 	collector := stats.New(st, reg, log)
 	// The alert engine and statistics collector write to the database when
 	// they stop, so wait for them before the database closes.
 	bgCtx, bgCancel := context.WithCancel(ctx)
 	var bg sync.WaitGroup
-	bg.Add(2)
+	bg.Add(3)
 	go func() { defer bg.Done(); alertEngine.Run(bgCtx) }()
 	go func() { defer bg.Done(); collector.Run(bgCtx) }()
 	defer func() { bgCancel(); bg.Wait() }()
 	srv = server.New(server.Options{
 		Config: cfg, Store: st, Updates: upd, UI: webui.FS(), Log: log, Box: box, VFS: vfsMgr,
 		Presence: reg, Audit: activity, Auth: authn, Entra: entraSvc, Protocols: protoMgr, Docker: docker,
-		Mail: mailSvc, Backup: backupSvc, Safety: protect, Alerts: alertEngine, Stats: collector, Guard: guard, Bandwidth: bw,
+		Mail: mailSvc, Backup: backupSvc, Safety: protect, Sync: syncSvc, Alerts: alertEngine, Stats: collector, Guard: guard, Bandwidth: bw,
 	})
+	// These send mail with links to the server, which exists from here on.
+	go entraSvc.Run(ctx)
+	go func() { defer bg.Done(); syncSvc.Run(bgCtx) }()
 	srv.ApplySecurity(secSet)
 	protoSet, err := protocols.Load(ctx, st, docker)
 	if err != nil {

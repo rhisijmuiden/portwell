@@ -150,18 +150,28 @@ func (s *Service) Trash(t vfs.Target) (bool, error) {
 	if !isDir && size == 0 {
 		return false, nil // nothing worth keeping
 	}
+	moved, err := s.recycle(ctx, b, t, size, isDir)
+	if err != nil && !moved {
+		s.o.Log.Warn("moving to the recycle bin failed, deleting for good", "backend", t.Mount.BackendID, "path", src, "err", err)
+		return false, nil
+	}
+	return true, err
+}
+
+// recycle moves an item to the recycle bin. moved is true when only the
+// registration failed; the item is back in its place then.
+func (s *Service) recycle(ctx context.Context, b afero.Fs, t vfs.Target, size int64, isDir bool) (moved bool, err error) {
+	src := t.BackendPath()
 	item := &store.BinItem{ID: store.NewID(), Kind: store.BinTrash, BackendID: t.Mount.BackendID, Path: src, IsDir: isDir, Size: size}
 	item.UserID, item.Username = username(t.User)
 	dir := path.Join(trashDir, item.ID)
 	item.Stored = path.Join(dir, path.Base(src))
 	if err := b.MkdirAll(dir, 0o750); err != nil {
-		s.o.Log.Warn("recycle bin unavailable, deleting for good", "backend", t.Mount.BackendID, "path", src, "err", err)
-		return false, nil
+		return false, err
 	}
 	if err := b.Rename(src, item.Stored); err != nil {
 		_ = b.Remove(dir)
-		s.o.Log.Warn("moving to the recycle bin failed, deleting for good", "backend", t.Mount.BackendID, "path", src, "err", err)
-		return false, nil
+		return false, err
 	}
 	if err := s.o.Store.AddBinItem(ctx, item); err != nil {
 		_ = b.Rename(item.Stored, src)
@@ -170,6 +180,27 @@ func (s *Service) Trash(t vfs.Target) (bool, error) {
 	}
 	s.quota.changed(t, -size, isDir)
 	return true, nil
+}
+
+// Recycle moves a file to the recycle bin for a sync job. Where Trash
+// deletes for good when the bin is off or fails, this returns an error and
+// leaves the file where it is.
+func (s *Service) Recycle(t vfs.Target) error {
+	ctx, cancel := bg()
+	defer cancel()
+	b, err := s.backend(ctx, t.Mount.BackendID)
+	if err != nil {
+		return err
+	}
+	fi, err := b.Stat(t.BackendPath())
+	if err != nil {
+		return err
+	}
+	if fi.IsDir() {
+		return fmt.Errorf("%s is a folder", t.BackendPath())
+	}
+	_, err = s.recycle(ctx, b, t, fi.Size(), false)
+	return err
 }
 
 // treeSize adds up the files in a folder, visiting at most limit entries.
@@ -398,26 +429,53 @@ func (s *Service) Preserve(t vfs.Target) *vfs.Preserved {
 	if err != nil || fi.IsDir() || fi.Size() == 0 {
 		return nil
 	}
+	p, err := s.preserve(ctx, b, t, fi)
+	if err != nil {
+		s.o.Log.Warn("cannot keep a file version", "path", src, "err", err)
+		return nil
+	}
+	return p
+}
+
+// KeepVersion is Preserve for a sync job: it keeps the file whatever the
+// settings are, or returns an error and leaves it where it is.
+func (s *Service) KeepVersion(t vfs.Target) (*vfs.Preserved, error) {
+	ctx, cancel := bg()
+	defer cancel()
+	b, err := s.backend(ctx, t.Mount.BackendID)
+	if err != nil {
+		return nil, err
+	}
+	fi, err := b.Stat(t.BackendPath())
+	if err != nil {
+		return nil, err
+	}
+	if fi.IsDir() {
+		return nil, fmt.Errorf("%s is a folder", t.BackendPath())
+	}
+	return s.preserve(ctx, b, t, fi)
+}
+
+func (s *Service) preserve(ctx context.Context, b afero.Fs, t vfs.Target, fi fs.FileInfo) (*vfs.Preserved, error) {
+	src := t.BackendPath()
 	v := &store.FileVersion{ID: store.NewID(), BackendID: t.Mount.BackendID, Path: src, Size: fi.Size(), ModTime: fi.ModTime()}
 	v.UserID, v.Username = username(t.User)
 	v.Stored = path.Join(versionsDir, v.ID)
 	if err := b.MkdirAll(versionsDir, 0o750); err != nil {
-		s.o.Log.Warn("cannot keep a file version", "path", src, "err", err)
-		return nil
+		return nil, err
 	}
 	if err := b.Rename(src, v.Stored); err != nil {
-		s.o.Log.Warn("cannot keep a file version", "path", src, "err", err)
-		return nil
+		return nil, err
 	}
 	if err := s.o.Store.AddVersion(ctx, v); err != nil {
 		_ = b.Rename(v.Stored, src)
-		return nil
+		return nil, err
 	}
 	s.quota.changed(t, -v.Size, false)
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
-		s.trimVersions(t.Mount.BackendID, src, set.Keep)
+		s.trimVersions(t.Mount.BackendID, src, s.Settings().Versions.Keep)
 	}()
 	undo := func() {
 		ctx, cancel := bg()
@@ -437,7 +495,7 @@ func (s *Service) Preserve(t vfs.Target) *vfs.Preserved {
 		}
 		return own
 	}
-	return &vfs.Preserved{Undo: undo, Replaced: replaced}
+	return &vfs.Preserved{Undo: undo, Replaced: replaced}, nil
 }
 
 // trimVersions keeps the newest keep versions of a file.

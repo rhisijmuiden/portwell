@@ -498,8 +498,17 @@ func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 		_ = s.store.DeleteUserSessions(r.Context(), u.ID)
 		s.presence.KickUser(u.ID)
 	}
+	s.checkSyncOwners(r)
 	s.auditWeb(r, nil, "user_updated", true, u.Username)
 	writeJSON(w, http.StatusOK, s.userView(r, u))
+}
+
+// checkSyncOwners puts the sync jobs of an account on hold as soon as it is
+// disabled or deleted.
+func (s *Server) checkSyncOwners(r *http.Request) {
+	if s.sync != nil {
+		s.sync.CheckOwners(r.Context())
+	}
 }
 
 func (s *Server) adminViaGroup(r *http.Request, u *store.User) bool {
@@ -563,6 +572,7 @@ func (s *Server) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 		storeError(w, err)
 		return
 	}
+	s.checkSyncOwners(r)
 	s.auditWeb(r, nil, "user_deleted", true, u.Username)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

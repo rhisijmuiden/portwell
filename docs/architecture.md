@@ -35,6 +35,7 @@ binary runs on Windows (as a service), Linux (systemd) and in Docker.
 | `internal/presence` | Live connections and the folder each one is in (feeds the UI and phase 3's live presence) |
 | `internal/audit` | Batched activity log, 180 days retention |
 | `internal/secret` | AES-GCM sealing of stored secrets with `<dataDir>/secret.key` |
+| `internal/syncer` | Sync jobs: scans both sides, plans against the state of the last run (three-way), checks the guards, copies through a temporary file; queue, retries, holds and mails |
 | `internal/updater` | Picks the newest release per channel, downloads it, verifies `checksums.txt`, swaps the binary (with rollback) |
 | `internal/svc` | Wraps [kardianos/service](https://github.com/kardianos/service) for Windows SCM and systemd; restarts after an update |
 | `internal/webui` | `embed.FS` with the built UI |

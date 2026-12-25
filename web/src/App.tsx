@@ -30,6 +30,8 @@ import { Users } from './pages/Users'
 import { Protection } from './protection/Protection'
 import { Quotas } from './protection/Quotas'
 import { Trash } from './protection/Trash'
+import { SyncJobPage } from './sync/SyncJobPage'
+import { SyncPage } from './sync/SyncPage'
 
 function adminRouter() {
   return createBrowserRouter([
@@ -41,6 +43,8 @@ function adminRouter() {
         { path: 'connections', element: <Connections /> },
         { path: 'files', element: <Files /> },
         { path: 'links', element: <Links admin /> },
+        { path: 'sync', element: <SyncPage /> },
+        { path: 'sync/:id', element: <SyncJobPage /> },
         { path: 'settings', element: <Settings /> },
         { path: 'users', element: <Users /> },
         { path: 'groups', element: <Groups /> },
@@ -66,7 +70,7 @@ function adminRouter() {
   ])
 }
 
-function userRouter() {
+function userRouter(sync: boolean) {
   return createBrowserRouter([
     {
       path: '/',
@@ -75,6 +79,7 @@ function userRouter() {
         { index: true, element: <Navigate to="/files" replace /> },
         { path: 'files', element: <Files /> },
         { path: 'links', element: <Links /> },
+        ...(sync ? [{ path: 'sync', element: <SyncPage /> }, { path: 'sync/:id', element: <SyncJobPage /> }] : []),
         { path: 'trash', element: <Trash /> },
         { path: 'account', element: <Account /> },
         { path: 'connect', element: <Connect /> },
@@ -97,7 +102,8 @@ function SignedIn() {
   const session = useQuery({ queryKey: ['session'], queryFn: api.session })
   const admin = !!session.data?.admin
   const authenticated = !!session.data?.authenticated
-  const router = useMemo(() => (authenticated ? (admin ? adminRouter() : userRouter()) : null), [authenticated, admin])
+  const sync = !!session.data?.sync
+  const router = useMemo(() => (authenticated ? (admin ? adminRouter() : userRouter(sync)) : null), [authenticated, admin, sync])
   if (inviteMatch && !authenticated) return <Invite token={decodeURIComponent(inviteMatch[1])} />
   if (session.isLoading) {
     return (

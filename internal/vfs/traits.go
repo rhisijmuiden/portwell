@@ -84,6 +84,31 @@ func (r *rootedBackend) Refresh(string) { Refresh(r.inner, "/") }
 func (r *rootedBackend) Traits() Traits { return TraitsOf(r.inner) }
 
 // Traits implements Traiter.
+func (l *lazyFs) Traits() (t Traits) {
+	_ = l.call(func(b Backend) error { t = TraitsOf(b); return nil })
+	return t
+}
+
+// Flush implements Flusher.
+func (l *lazyFs) Flush(ctx context.Context) error {
+	return l.call(func(b Backend) error { return Flush(ctx, b) })
+}
+
+// Refresh implements Refresher.
+func (l *lazyFs) Refresh(dir string) {
+	_ = l.call(func(b Backend) error { Refresh(b, dir); return nil })
+}
+
+// Traits implements Traiter.
+func (s *subFs) Traits() Traits { return TraitsOf(s.fs) }
+
+// Flush implements Flusher.
+func (s *subFs) Flush(ctx context.Context) error { return Flush(ctx, s.fs) }
+
+// Refresh implements Refresher.
+func (s *subFs) Refresh(dir string) { Refresh(s.fs, s.p(dir)) }
+
+// Traits implements Traiter.
 func (l *localFs) Traits() Traits {
 	return Traits{WindowsNames: windowsNames, CaseInsensitive: windowsNames}
 }

@@ -1,0 +1,439 @@
+{
+  "nav": {
+    "sync": "Sync jobs"
+  },
+  "mail": {
+    "templates": {
+      "sync_report": "Sync report",
+      "sync_digest": "Sync status mail",
+      "sync_held": "Sync jobs on hold"
+    },
+    "templateUse": {
+      "sync_report": "Sent after a sync run, or when it keeps failing.",
+      "sync_digest": "The daily or weekly overview people subscribe to.",
+      "sync_held": "To administrators when an account with sync jobs goes away."
+    }
+  },
+  "activity": {
+    "actions": {
+      "sync_run": "Synchronised",
+      "sync_held": "Sync job put on hold",
+      "sync_released": "Sync job resumed",
+      "sync_job_created": "Created sync job",
+      "sync_job_changed": "Changed sync job",
+      "sync_job_enabled": "Activated sync job",
+      "sync_job_disabled": "Paused sync job",
+      "sync_job_deleted": "Deleted sync job",
+      "sync_started": "Started sync job",
+      "sync_approved": "Approved blocked sync run",
+      "sync_cancelled": "Stopped sync job",
+      "sync_taken_over": "Took over sync job",
+      "sync_resolved": "Resolved sync conflicts",
+      "sync_settings_changed": "Changed sync access"
+    }
+  },
+  "sync": {
+    "title": "Sync jobs",
+    "desc": "Keep your folders the same as a folder or server somewhere else.",
+    "descAdmin": "Every sync job on this server, yours and those of users.",
+    "add": "New sync job",
+    "back": "All sync jobs",
+    "open": "Open",
+    "runNow": "Sync now",
+    "stop": "Stop",
+    "pause": "Pause",
+    "activate": "Activate",
+    "preview": "Preview",
+    "previewTitle": "Preview: nothing has been changed yet",
+    "delete": "Delete sync job",
+    "deleteConfirm": "Click again to delete, files stay",
+    "limit": "You have reached the maximum of {{count}} sync jobs.",
+    "empty": "No sync jobs yet",
+    "emptyDesc": "Pick two folders and choose how they stay the same. For example an FTP server and a folder of yours.",
+    "emptyDescAdmin": "Pick two systems and choose how they stay the same. For example a NAS and a Windows file server.",
+    "search": "Search by name, person or folder",
+    "noMatch": "No sync jobs match this filter.",
+    "ownerServer": "Server job",
+    "ownerUser": "Of {{name}}",
+    "next": "Next: {{date}}",
+    "neverRan": "Has not run yet",
+    "neverRanDesc": "The report of every run appears here.",
+    "side": "Side {{side}}",
+    "lastRuns": "Last runs",
+    "changes_one": "{{count}} change",
+    "changes_other": "{{count}} changes",
+    "changes_zero": "nothing to do",
+    "waitingText": "Waiting for its turn",
+    "scanned": "{{a}} on A, {{b}} on B",
+    "allJobs": "All sync jobs",
+    "onlyChanges": "Hide runs without changes",
+    "noRuns": "Nothing to report",
+    "noRunsDesc": "Runs that changed something or went wrong appear here.",
+    "tabs": {
+      "jobs": "Overview",
+      "reports": "Reports",
+      "access": "Access"
+    },
+    "filter": {
+      "all": "All",
+      "attention": "Needs attention",
+      "server": "Of the server",
+      "users": "Of users"
+    },
+    "tile": {
+      "jobs": "Active",
+      "ofTotal": "of {{count}} in total",
+      "attention": "Need attention",
+      "attentionSub": "See the marked jobs",
+      "allGood": "Everything runs well",
+      "files": "Changes, last 24 hours",
+      "runs": "Runs, last 24 hours",
+      "failed": "{{count}} went wrong"
+    },
+    "state": {
+      "ok": "In sync",
+      "running": "Syncing",
+      "preview": "Making a preview",
+      "waiting": "Waiting",
+      "retrying": "Trying again",
+      "failed": "Failing",
+      "blocked": "Needs approval",
+      "held": "On hold",
+      "conflicts": "Conflicts",
+      "partial": "Partly synced",
+      "cancelled": "Stopped",
+      "paused": "Paused",
+      "new": "Not run yet"
+    },
+    "run": {
+      "running": "Running",
+      "ok": "Synced",
+      "partial": "Partly synced",
+      "failed": "Failed",
+      "blocked": "Held back",
+      "cancelled": "Stopped"
+    },
+    "origin": {
+      "auto": "On schedule",
+      "retry": "New attempt",
+      "manual": "Started by hand",
+      "approved": "After approval"
+    },
+    "phase": {
+      "connect": "Connecting",
+      "scan": "Comparing folders",
+      "compare": "Comparing contents",
+      "copy": "Copying",
+      "delete": "Cleaning up",
+      "finish": "Finishing"
+    },
+    "kind": {
+      "storage": "Storage",
+      "share": "My folders",
+      "remote": "Other server"
+    },
+    "schedule": {
+      "everyMinutes_one": "Every minute",
+      "everyMinutes_other": "Every {{count}} minutes",
+      "manual": "Only by hand"
+    },
+    "mode": {
+      "two_way": {
+        "name": "Two-way",
+        "desc": "New and changed files go both ways. The usual choice.",
+        "rule": "New and changed files go both ways."
+      },
+      "backup": {
+        "name": "Backup",
+        "desc": "B gets everything new from A and never loses a file.",
+        "rule": "New and changed files go from A to B. Nothing is ever deleted on B."
+      },
+      "mirror": {
+        "name": "Mirror",
+        "desc": "B becomes an exact copy of A, deletions included.",
+        "rule": "B becomes an exact copy of A, deletions included.",
+        "warn": "Files that only exist on B are deleted. Look at the preview before you activate this job."
+      }
+    },
+    "deletes": {
+      "title": "Carry over deletions",
+      "desc": "Switch one off and that side keeps everything, like a kind of backup.",
+      "fromA": "Deleted on A? Then delete on B too",
+      "fromAOn": "B follows deletions on A.",
+      "fromAOff": "B keeps the file. It does not come back on A.",
+      "fromB": "Deleted on B? Then delete on A too",
+      "fromBOn": "A follows deletions on B.",
+      "fromBOff": "A keeps the file. It does not come back on B.",
+      "both": "Deletions too.",
+      "onA": "A follows deletions on B, but B keeps what is deleted on A.",
+      "onB": "B follows deletions on A, but A keeps what is deleted on B.",
+      "none": "Deletions are not carried over."
+    },
+    "where": {
+      "intro": "Choose the two folders. Side A is where it starts; with two-way sync the order does not matter.",
+      "a": "From",
+      "b": "To",
+      "kind": "Where is this folder?",
+      "storage": "Storage",
+      "chooseStorage": "Choose storage",
+      "noStorage": "Connect a NAS or file server under Storage first.",
+      "change": "Change"
+    },
+    "remote": {
+      "type": "Type of server",
+      "ftp": "FTP / FTPS",
+      "sftp": "SFTP (SSH)",
+      "plain": "Your password and files travel unencrypted. Only use this if the server cannot do better.",
+      "folder": "Folder on the server",
+      "connect": "Connect and choose a folder",
+      "private": "The password is stored encrypted and only used for this job.",
+      "keyHint": "Instead of a password, if the server asks for a key.",
+      "trusted": "Trusted host key:",
+      "keyNew": "Is this really the right server? Compare this fingerprint with the one its administrator gave you.",
+      "keyChanged": "The host key of this server changed. That can mean someone is in between. Only continue if you know why.",
+      "trust": "Trust and continue"
+    },
+    "wizard": {
+      "title": "New sync job",
+      "edit": "Edit {{name}}",
+      "steps": "Steps",
+      "back": "Back",
+      "next": "Next",
+      "activate": "Activate",
+      "swap": "Swap direction",
+      "name": "Name",
+      "again": "New preview",
+      "previewDesc": "See what the first run would do. The job is saved as paused; nothing is copied or deleted yet.",
+      "step": {
+        "where": "Folders",
+        "how": "Direction",
+        "rules": "Rules",
+        "when": "Schedule and mail",
+        "check": "Check"
+      }
+    },
+    "rules": {
+      "conflict": "Changed on both sides at the same time?",
+      "conflicts": {
+        "keep_both": "Keep both versions",
+        "newest": "The newest wins",
+        "ask": "Ask me",
+        "a": "Side A wins",
+        "b": "Side B wins"
+      },
+      "conflictHint": {
+        "keep_both": "The older version gets another name next to the newer one. Nothing gets lost.",
+        "newest": "The version that was saved last replaces the other one.",
+        "ask": "The file stays as it is on both sides until you choose.",
+        "a": "The version on A replaces the one on B.",
+        "b": "The version on B replaces the one on A."
+      },
+      "safety": "Safety net",
+      "recoverable": "Keep deleted and replaced files recoverable",
+      "recoverableDesc": "They go to the recycle bin and version history first.",
+      "guard": "Stop when unusually much would disappear",
+      "guardDesc": "Protects against ransomware, an empty disk or a wrong folder. The run then waits for approval.",
+      "guardPercent": "Stop above this share of the files (%)",
+      "files": "Files and speed",
+      "exclude": "Skip these files",
+      "excludeHint": "One pattern per line, for example *.bak or /Archive/*.",
+      "verify": "Check every copy",
+      "verifyDesc": "Reads files back after copying. Safer, but slower.",
+      "limit": "Speed limit (MB/s)",
+      "limitHint": "Leave empty for full speed.",
+      "noLimit": "No limit"
+    },
+    "when": {
+      "schedule": "When does it run?",
+      "modes": {
+        "minutes": "Every few minutes",
+        "hourly": "Every few hours",
+        "daily": "Daily",
+        "weekly": "Weekly",
+        "manual": "Only by hand"
+      },
+      "min_one": "At least {{count}} minute.",
+      "min_other": "At least {{count}} minutes.",
+      "retry": "When something goes wrong",
+      "retryDesc": "The job stays on. Portwell tries again first, and only then sends a mail.",
+      "retries": "Number of retries",
+      "retryMinutes": "Minutes between retries",
+      "mail": "Mail",
+      "mailWhen": "Send a mail",
+      "mail_failure": "When it keeps failing",
+      "mail_always": "After every run",
+      "mail_never": "Never",
+      "emailsHint": "Goes to your own address.",
+      "emailsHintAdmin": "Separate with commas. Empty: all administrators."
+    },
+    "report": {
+      "wouldOn": "Would change on {{side}}",
+      "changedOn": "Changed on {{side}}",
+      "hasFiles_one": "{{count}} file before",
+      "hasFiles_other": "{{count}} files before",
+      "new": "New",
+      "updated": "Updated",
+      "deleted": "Deleted",
+      "received": "{{size}} received",
+      "toReceive": "{{size}} to receive",
+      "failed": "{{count}} failed",
+      "skipped": "{{count}} skipped",
+      "conflicts_one": "{{count}} conflict",
+      "conflicts_other": "{{count}} conflicts",
+      "search": "Search files",
+      "filter": "Show",
+      "all": "Everything",
+      "more": "Show more",
+      "nothing": "Nothing to do: both sides were the same already.",
+      "nothingToDo": "Nothing to do: both sides are the same.",
+      "noMatch": "No files match this filter."
+    },
+    "action": {
+      "copy": "New",
+      "update": "Updated",
+      "delete": "Deleted",
+      "keep_both": "Both versions kept",
+      "conflict": "Conflict",
+      "skip": "Skipped",
+      "mkdir": "Folder created",
+      "rmdir": "Folder removed",
+      "compare": "Contents compared"
+    },
+    "reason": {
+      "more": "items not listed",
+      "link": "link or shortcut to another place",
+      "name": "name that not every system can handle",
+      "other_name": "name not allowed on the other side",
+      "case": "two names that only differ in capitals",
+      "type": "file on one side, folder on the other",
+      "unreadable": "could not be read",
+      "deep": "too many nested folders",
+      "changing": "still being written, follows next time",
+      "moved_on": "changed during the run, follows next time",
+      "infected": "refused by the virus scanner",
+      "not_empty": "folder is not empty",
+      "conflict": "waits for a choice"
+    },
+    "col": {
+      "when": "When",
+      "job": "Sync job",
+      "result": "Result",
+      "toA": "To A",
+      "toB": "To B",
+      "data": "Data",
+      "took": "Took"
+    },
+    "history": {
+      "title": "Report",
+      "score_one": "{{good}} of the last {{count}} run went well",
+      "score_other": "{{good}} of the last {{count}} runs went well",
+      "legend": "The higher the bar, the more files changed. {{size}} transferred in these runs. Click a bar for the details."
+    },
+    "fact": {
+      "schedule": "Schedule",
+      "safety": "Safety net",
+      "onError": "When it fails",
+      "owner": "Owner",
+      "recoverable": "Deleted files stay recoverable",
+      "permanent": "Deleted files are gone for good",
+      "guard": "Stops above {{n}}% of the files",
+      "noGuard": "No limit on deletions",
+      "retries_one": "{{count}} new attempt",
+      "retries_other": "{{count}} new attempts",
+      "mail_failure": "Then a mail",
+      "mail_always": "Mail after every run",
+      "noMail": "No mail"
+    },
+    "held": {
+      "title_one": "{{count}} sync job is on hold",
+      "title_other": "{{count}} sync jobs are on hold",
+      "one": "This sync job is on hold",
+      "desc": "Ask an administrator for more information.",
+      "descAdmin": "Nothing is lost. Take a job over to let it run again as a job of the server.",
+      "disabled": "the account of {{name}} is disabled",
+      "deleted": "the account of {{name}} no longer exists",
+      "not_allowed": "{{name}} no longer has the right to use sync jobs"
+    },
+    "takeOver": {
+      "button": "Take over",
+      "title": "Take over {{name}}?",
+      "text": "This job now belongs to {{name}} and becomes a job of the server.",
+      "after": "It then keeps running whatever happens to that account, and no longer depends on the rights of that person."
+    },
+    "blocked": {
+      "title": "This run is waiting for your approval",
+      "empty": "Side {{side}} suddenly looks empty. Carrying that over would delete {{count}} files.",
+      "deletes": "It would delete {{count}} files on side {{side}}, more than the limit you set.",
+      "replaces": "It would replace {{count}} files on side {{side}}, more than the limit you set.",
+      "help": "Nothing has been changed. Check whether this is right before you approve.",
+      "look": "View files",
+      "approve": "Approve",
+      "sure": "Click again to carry out"
+    },
+    "retry": {
+      "title": "Attempt {{n}} of {{max}} coming up",
+      "next": "Next attempt: {{date}}."
+    },
+    "failedTitle_one": "The last run failed",
+    "failedTitle_other": "The last {{count}} runs failed",
+    "failedKeeps": "The job stays on and tries again at the next scheduled time.",
+    "conflict": {
+      "title_one": "{{count}} file changed on both sides",
+      "title_other": "{{count}} files changed on both sides",
+      "desc": "They stay as they are until you choose which version to keep.",
+      "choose": "Choose",
+      "modalDesc": "Choose which version both sides get.",
+      "newest": "Newest",
+      "gone": "Deleted here",
+      "forAll": "For all of them:",
+      "keep_a": "Keep A",
+      "keep_b": "Keep B",
+      "keep_both": "Keep both",
+      "done": "All choices are made. The job carries them out now."
+    },
+    "digest": {
+      "button": "Status mail",
+      "title": "Status mail",
+      "desc": "An overview of your sync jobs by mail: what ran, what came in and what went wrong.",
+      "every": "How often",
+      "off": "No status mail",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "weekday": "Day",
+      "time": "Time",
+      "all": "All sync jobs on the server",
+      "allDesc": "Off: only the jobs of the server itself.",
+      "to": "Goes to {{email}}.",
+      "noEmail": "Your account has no e-mail address yet.",
+      "noMail": "The mail server is not set up yet, so nothing is sent.",
+      "token": "Sign in with your own account to get status mails."
+    },
+    "access": {
+      "title": "Who may create sync jobs?",
+      "desc": "Administrators always can. Their jobs belong to the server.",
+      "nobody": "Administrators only",
+      "nobodyDesc": "Users do not see the menu.",
+      "selected": "Selected people",
+      "selectedDesc": "Groups and users you choose.",
+      "everyone": "Everyone",
+      "everyoneDesc": "Every user with an account.",
+      "groups": "Groups",
+      "users": "Users",
+      "noGroups": "No groups yet.",
+      "noUsers": "No users found.",
+      "find": "Search users",
+      "minMinutes": "Shortest time between runs (minutes)",
+      "minMinutesHint": "Keeps the server free for others.",
+      "maxJobs": "Sync jobs per user",
+      "maxJobsHint": "Paused jobs count too.",
+      "rights": "A job can only do what its owner may do in the folder. When the account is disabled or loses this right, the jobs go on hold right away and administrators get a mail.",
+      "remotes": "Servers of their own",
+      "remotesDesc": "FTP and SFTP servers that users enter in their own sync job.",
+      "allowRemotes": "Users may enter their own server",
+      "allowRemotesDesc": "Only addresses on the internet. Your internal network stays closed.",
+      "networks": "Internal addresses that are allowed",
+      "networksHint": "One address or network per line. Empty: none.",
+      "saved": "Saved"
+    }
+  }
+}

@@ -30,6 +30,10 @@ such as [Zoraxy](https://zoraxy.aroz.org/).
 - **Web file manager:** drag & drop, previews, search, sharing links with
   password, expiry, download limit and file drop, live presence of
   colleagues in the same folder.
+- **Sync jobs:** keep a NAS, a file server or an FTP server the same, two-way
+  or one-way, with a preview, a brake on mass deletion, reports and status
+  mails; users can have their own within their rights
+  ([guide](docs/sync.md)).
 - **Mail:** your own SMTP server (STARTTLS/TLS, OAuth2 for Microsoft 365 and
   Gmail, DKIM), branded templates for invitations, password links, sharing
   links and backup reports, in English and Dutch.
@@ -108,6 +112,7 @@ internal/config   YAML config + PORTWELL_* environment overrides
 internal/mail     SMTP client (TLS, OAuth2, DKIM) and branded mail templates
 internal/server   REST API (/api/v1) and embedded web UI
 internal/store    SQLite (default) or PostgreSQL, migrations
+internal/syncer   Sync jobs: planner, engine, schedule and reports
 internal/svc      Windows service / systemd integration
 internal/updater  GitHub release check, verified self-update
 web/              React + TypeScript + Tailwind admin UI (English + Dutch)
@@ -117,7 +122,8 @@ packaging/        Windows installer (Inno Setup), Linux deb/rpm + install.sh
 See [docs/architecture.md](docs/architecture.md),
 [docs/configuration.md](docs/configuration.md),
 [docs/web-file-manager.md](docs/web-file-manager.md),
-[docs/mail.md](docs/mail.md), [docs/backups.md](docs/backups.md) and
+[docs/mail.md](docs/mail.md), [docs/backups.md](docs/backups.md),
+[docs/sync.md](docs/sync.md) and
 [docs/file-protection.md](docs/file-protection.md).
 
 ## Roadmap

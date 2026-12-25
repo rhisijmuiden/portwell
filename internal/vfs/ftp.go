@@ -3,7 +3,6 @@ package vfs
 import (
 	"crypto/tls"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"net"
@@ -23,10 +22,14 @@ import (
 // transfer at a time, so a small pool is kept and each open file holds its
 // own connection until it is closed.
 type ftpFs struct {
-	cfg  BackendConfig
-	sem  chan struct{}
-	mu   sync.Mutex
-	idle []*ftp.ServerConn
+	cfg BackendConfig
+	max int // entries in one folder
+	sem chan struct{}
+
+	mu     sync.Mutex
+	idle   []*ftpConn
+	open   map[*ftpConn]bool // all connections, idle or not
+	closed bool
 }
 
 func newFTP(cfg BackendConfig) (*ftpFs, error) {
@@ -34,7 +37,7 @@ func newFTP(cfg BackendConfig) (*ftpFs, error) {
 	if n <= 0 {
 		n = 8
 	}
-	f := &ftpFs{cfg: cfg, sem: make(chan struct{}, n)}
+	f := &ftpFs{cfg: cfg, max: cfg.maxListing(), sem: make(chan struct{}, n), open: map[*ftpConn]bool{}}
 	c, err := f.get()
 	if err != nil {
 		return nil, err
@@ -43,39 +46,22 @@ func newFTP(cfg BackendConfig) (*ftpFs, error) {
 	return f, nil
 }
 
-func (f *ftpFs) dial() (*ftp.ServerConn, error) {
+func (f *ftpFs) dial() (*ftpConn, error) {
 	port := f.cfg.Port
-	tlsCfg := &tls.Config{ServerName: f.cfg.Host, InsecureSkipVerify: f.cfg.SkipTLSVerify, MinVersion: tls.VersionTLS12}
-	opts := []ftp.DialOption{ftp.DialWithTimeout(15 * time.Second), ftp.DialWithShutTimeout(10 * time.Second)}
-	switch f.cfg.TLS {
-	case "explicit":
-		opts = append(opts, ftp.DialWithExplicitTLS(tlsCfg))
-	case "implicit":
-		opts = append(opts, ftp.DialWithTLS(tlsCfg))
-		if port == 0 {
+	if port == 0 {
+		port = 21
+		if f.cfg.TLS == "implicit" {
 			port = 990
 		}
 	}
-	if port == 0 {
-		port = 21
-	}
-	c, err := ftp.Dial(net.JoinHostPort(f.cfg.Host, strconv.Itoa(port)), opts...)
-	if err != nil {
-		return nil, fmt.Errorf("ftp: connect: %w", err)
-	}
-	user := f.cfg.Username
-	if user == "" {
-		user = "anonymous"
-	}
-	if err := c.Login(user, f.cfg.Password); err != nil {
-		c.Quit()
-		return nil, fmt.Errorf("ftp: sign in: %w", err)
-	}
-	return c, nil
+	tlsCfg := &tls.Config{ServerName: f.cfg.Host, InsecureSkipVerify: f.cfg.SkipTLSVerify, MinVersion: tls.VersionTLS12}
+	// The dialer is also used for data connections, whose address the server
+	// chooses, so DialControl guards those as well.
+	return ftpDial(f.cfg, net.JoinHostPort(f.cfg.Host, strconv.Itoa(port)), tlsCfg, net.Dialer{Timeout: 15 * time.Second, Control: f.cfg.DialControl})
 }
 
 // get returns a ready connection, waiting when the pool is exhausted.
-func (f *ftpFs) get() (*ftp.ServerConn, error) {
+func (f *ftpFs) get() (*ftpConn, error) {
 	select {
 	case f.sem <- struct{}{}:
 	case <-time.After(60 * time.Second):
@@ -83,7 +69,12 @@ func (f *ftpFs) get() (*ftp.ServerConn, error) {
 	}
 	for {
 		f.mu.Lock()
-		var c *ftp.ServerConn
+		if f.closed {
+			f.mu.Unlock()
+			<-f.sem
+			return nil, fs.ErrClosed
+		}
+		var c *ftpConn
 		if n := len(f.idle); n > 0 {
 			c, f.idle = f.idle[n-1], f.idle[:n-1]
 		}
@@ -91,53 +82,96 @@ func (f *ftpFs) get() (*ftp.ServerConn, error) {
 		if c == nil {
 			break
 		}
-		if c.NoOp() == nil {
+		c.begin(0)
+		if c.call(c.NoOp) == nil {
+			c.begin(0)
 			return c, nil
 		}
-		c.Quit()
+		f.drop(c)
 	}
 	c, err := f.dial()
 	if err != nil {
 		<-f.sem
 		return nil, err
 	}
+	f.mu.Lock()
+	closed := f.closed
+	if !closed {
+		f.open[c] = true
+	}
+	f.mu.Unlock()
+	if closed {
+		c.kill()
+		<-f.sem
+		return nil, fs.ErrClosed
+	}
+	c.begin(0)
 	return c, nil
 }
 
-func (f *ftpFs) put(c *ftp.ServerConn, broken bool) {
-	if broken {
-		c.Quit()
-	} else {
-		f.mu.Lock()
+func (f *ftpFs) drop(c *ftpConn) {
+	f.mu.Lock()
+	delete(f.open, c)
+	f.mu.Unlock()
+	c.quit()
+}
+
+func (f *ftpFs) put(c *ftpConn, broken bool) {
+	f.mu.Lock()
+	keep := !broken && !f.closed
+	if keep {
 		f.idle = append(f.idle, c)
-		f.mu.Unlock()
+	}
+	f.mu.Unlock()
+	if !keep {
+		f.drop(c)
 	}
 	<-f.sem
 }
 
-func (f *ftpFs) do(fn func(c *ftp.ServerConn) error) error {
+// ftpBroken reports whether a connection cannot be used after err.
+func ftpBroken(err error) bool {
+	return isConnErr(err) || errors.Is(err, io.EOF) || ftpRefused(err)
+}
+
+// ftpRefused reports an answer that is not worth asking for again.
+func ftpRefused(err error) bool {
+	return errors.Is(err, errListing) || errors.Is(err, errReplySize) || errors.Is(err, errFTPReply)
+}
+
+func (f *ftpFs) do(fn func(c *ftpConn) error) error {
 	for attempt := 0; ; attempt++ {
 		c, err := f.get()
 		if err != nil {
 			return err
 		}
-		err = fn(c)
-		broken := isConnErr(err) || errors.Is(err, io.EOF)
+		err = c.call(func() error { return fn(c) })
+		broken := ftpBroken(err)
 		f.put(c, broken)
-		if attempt == 0 && broken {
+		if attempt == 0 && broken && !ftpRefused(err) {
 			continue
 		}
 		return err
 	}
 }
 
+// list reads a folder.
+func (f *ftpFs) list(c *ftpConn, p string) ([]*ftp.Entry, error) {
+	c.begin(f.max)
+	defer c.begin(0)
+	return c.List(p)
+}
+
+// Close ends all connections, also those in use.
 func (f *ftpFs) Close() error {
 	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, c := range f.idle {
-		c.Quit()
+	f.closed = true
+	open := f.open
+	f.open, f.idle = map[*ftpConn]bool{}, nil
+	f.mu.Unlock()
+	for c := range open {
+		c.kill()
 	}
-	f.idle = nil
 	return nil
 }
 
@@ -175,19 +209,19 @@ func (f *ftpFs) Name() string { return "ftp" }
 func (f *ftpFs) Stat(name string) (fs.FileInfo, error) {
 	p := Clean(name)
 	if p == "/" {
-		if err := f.do(func(c *ftp.ServerConn) error { _, err := c.List("/"); return err }); err != nil {
+		if err := f.do(func(c *ftpConn) error { _, err := f.list(c, "/"); return err }); err != nil {
 			return nil, ftpErr("stat", name, err)
 		}
 		return dirInfo("/", time.Time{}), nil
 	}
 	var fi fs.FileInfo
-	err := f.do(func(c *ftp.ServerConn) error {
+	err := f.do(func(c *ftpConn) error {
 		if e, err := c.GetEntry(p); err == nil && e != nil {
 			e.Name = path.Base(p)
 			fi = entryInfo(e)
 			return nil
 		}
-		ents, err := c.List(path.Dir(p))
+		ents, err := f.list(c, path.Dir(p))
 		if err != nil {
 			return err
 		}
@@ -205,9 +239,14 @@ func (f *ftpFs) Stat(name string) (fs.FileInfo, error) {
 	return fi, nil
 }
 
-func (f *ftpFs) ReadDir(name string) ([]fs.FileInfo, error) {
+func (f *ftpFs) ReadDir(name string) ([]fs.FileInfo, error) { return f.readDir(name, false) }
+
+// ReadDirLinks implements LinkLister, as far as the server tells.
+func (f *ftpFs) ReadDirLinks(name string) ([]fs.FileInfo, error) { return f.readDir(name, true) }
+
+func (f *ftpFs) readDir(name string, links bool) ([]fs.FileInfo, error) {
 	var ents []*ftp.Entry
-	if err := f.do(func(c *ftp.ServerConn) (err error) { ents, err = c.List(Clean(name)); return err }); err != nil {
+	if err := f.do(func(c *ftpConn) (err error) { ents, err = f.list(c, Clean(name)); return err }); err != nil {
 		return nil, ftpErr("readdir", name, err)
 	}
 	out := make([]fs.FileInfo, 0, len(ents))
@@ -215,7 +254,11 @@ func (f *ftpFs) ReadDir(name string) ([]fs.FileInfo, error) {
 		if e.Name == "." || e.Name == ".." || e.Name == "" {
 			continue
 		}
-		out = append(out, entryInfo(e))
+		fi := entryInfo(e)
+		if links && e.Type == ftp.EntryTypeLink {
+			fi.(*info).mode |= fs.ModeSymlink
+		}
+		out = append(out, fi)
 	}
 	return out, nil
 }
@@ -262,7 +305,7 @@ func (f *ftpFs) OpenFile(name string, flag int, _ os.FileMode) (afero.File, erro
 }
 
 func (f *ftpFs) Mkdir(name string, _ os.FileMode) error {
-	return ftpErr("mkdir", name, f.do(func(c *ftp.ServerConn) error { return c.MakeDir(Clean(name)) }))
+	return ftpErr("mkdir", name, f.do(func(c *ftpConn) error { return c.MakeDir(Clean(name)) }))
 }
 
 func (f *ftpFs) MkdirAll(name string, perm os.FileMode) error {
@@ -290,7 +333,7 @@ func (f *ftpFs) Remove(name string) error {
 	if err != nil {
 		return err
 	}
-	return ftpErr("remove", name, f.do(func(c *ftp.ServerConn) error {
+	return ftpErr("remove", name, f.do(func(c *ftpConn) error {
 		if fi.IsDir() {
 			return c.RemoveDir(Clean(name))
 		}
@@ -308,22 +351,43 @@ func (f *ftpFs) RemoveAll(name string) error {
 	} else if err != nil {
 		return err
 	}
-	return ftpErr("removeall", name, f.do(func(c *ftp.ServerConn) error {
-		if fi.IsDir() {
-			return c.RemoveDirRecur(Clean(name))
+	return f.removeTree(Clean(name), fi.IsDir(), 0)
+}
+
+func (f *ftpFs) removeTree(p string, dir bool, depth int) error {
+	if dir {
+		if depth > 200 {
+			return &fs.PathError{Op: "removeall", Path: p, Err: errors.New("too many nested folders")}
 		}
-		return c.Delete(Clean(name))
+		fis, err := f.ReadDir(p)
+		if err != nil {
+			return err
+		}
+		for _, fi := range fis {
+			if strings.Contains(fi.Name(), "/") {
+				return &fs.PathError{Op: "removeall", Path: p, Err: errFTPReply}
+			}
+			if err := f.removeTree(path.Join(p, fi.Name()), fi.IsDir(), depth+1); err != nil {
+				return err
+			}
+		}
+	}
+	return ftpErr("removeall", p, f.do(func(c *ftpConn) error {
+		if dir {
+			return c.RemoveDir(p)
+		}
+		return c.Delete(p)
 	}))
 }
 
 func (f *ftpFs) Rename(o, n string) error {
-	return ftpErr("rename", o, f.do(func(c *ftp.ServerConn) error { return c.Rename(Clean(o), Clean(n)) }))
+	return ftpErr("rename", o, f.do(func(c *ftpConn) error { return c.Rename(Clean(o), Clean(n)) }))
 }
 
 func (f *ftpFs) Chmod(string, os.FileMode) error { return nil }
 func (f *ftpFs) Chown(string, int, int) error    { return nil }
 func (f *ftpFs) Chtimes(name string, _, m time.Time) error {
-	return f.do(func(c *ftp.ServerConn) error {
+	return f.do(func(c *ftpConn) error {
 		if !c.IsSetTimeSupported() {
 			return nil
 		}
@@ -345,7 +409,7 @@ type ftpFile struct {
 	pos  int64
 
 	// reading
-	conn *ftp.ServerConn
+	conn *ftpConn
 	resp *ftp.Response
 
 	// writing
@@ -361,7 +425,8 @@ func (f *ftpFile) Name() string { return f.name }
 
 func (f *ftpFile) closeRead() {
 	if f.resp != nil {
-		err := f.resp.Close()
+		f.conn.begin(0)
+		err := f.conn.call(f.resp.Close)
 		f.fs.put(f.conn, err != nil)
 		f.resp, f.conn = nil, nil
 	}
@@ -385,9 +450,10 @@ func (f *ftpFile) readLocked(p []byte) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		r, err := c.RetrFrom(f.name, uint64(f.pos))
+		var r *ftp.Response
+		err = c.call(func() (err error) { r, err = c.RetrFrom(f.name, uint64(f.pos)); return err })
 		if err != nil {
-			f.fs.put(c, isConnErr(err))
+			f.fs.put(c, ftpBroken(err))
 			return 0, ftpErr("read", f.name, err)
 		}
 		f.conn, f.resp = c, r
@@ -454,18 +520,20 @@ func (f *ftpFile) startWrite() error {
 	}
 	pr, pw := io.Pipe()
 	f.pw, f.done, f.started = pw, make(chan error, 1), true
+	start := f.pos
 	go func() {
-		var err error
-		switch {
-		case f.appendMode:
-			err = c.Append(f.name, pr)
-		case f.pos > 0:
-			err = c.StorFrom(f.name, pr, uint64(f.pos))
-		default:
-			err = c.Stor(f.name, pr)
-		}
+		err := c.call(func() error {
+			switch {
+			case f.appendMode:
+				return c.Append(f.name, pr)
+			case start > 0:
+				return c.StorFrom(f.name, pr, uint64(start))
+			default:
+				return c.Stor(f.name, pr)
+			}
+		})
 		pr.CloseWithError(err)
-		f.fs.put(c, isConnErr(err))
+		f.fs.put(c, ftpBroken(err))
 		f.done <- err
 	}()
 	return nil

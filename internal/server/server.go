@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -28,6 +29,7 @@ import (
 	"github.com/rhisijmuiden/portwell/internal/security"
 	"github.com/rhisijmuiden/portwell/internal/stats"
 	"github.com/rhisijmuiden/portwell/internal/store"
+	"github.com/rhisijmuiden/portwell/internal/syncer"
 	"github.com/rhisijmuiden/portwell/internal/updater"
 	"github.com/rhisijmuiden/portwell/internal/version"
 	"github.com/rhisijmuiden/portwell/internal/vfs"
@@ -54,6 +56,7 @@ type Options struct {
 	Alerts    *alerts.Engine
 	Stats     *stats.Collector
 	Safety    *safety.Service
+	Sync      *syncer.Service
 	Docker    bool
 	// Guard applies IP access rules; Bandwidth throttles transfers. Both
 	// are created when nil.
@@ -90,6 +93,10 @@ type Server struct {
 	mfa       *mfaTickets
 	alerts    *alerts.Engine
 	stats     *stats.Collector
+	sync      *syncer.Service
+	// syncCreate makes the limit on jobs per user hold.
+	syncCreate sync.Mutex
+	remotes    remoteLimits
 	// storageCache keeps the free space of the backends for a minute.
 	storageCache storageCache
 }
@@ -102,7 +109,7 @@ func New(o Options) *Server {
 		entra: o.Entra, protocols: o.Protocols, mail: o.Mail, backup: o.Backup, safety: o.Safety, docker: o.Docker, trusted: ParseCIDRs(o.Config.HTTP.TrustedProxies),
 	}
 	s.web = newWebPresence(s)
-	s.alerts, s.stats = o.Alerts, o.Stats
+	s.alerts, s.stats, s.sync = o.Alerts, o.Stats, o.Sync
 	s.uploads = newUploadNotifier(s)
 	s.guard, s.bandwidth, s.mfa = o.Guard, o.Bandwidth, newMFATickets()
 	if s.guard == nil {
@@ -316,6 +323,30 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/backups/restore", admin(s.handleRestore))
 	mux.HandleFunc("GET /api/v1/backups/runs", admin(s.handleListRuns))
 	mux.HandleFunc("GET /api/v1/backups/runs/{id}", admin(s.handleGetRun))
+
+	// Sync jobs. Users have their own, administrators see all of them.
+	syncUser := s.syncUser
+	mux.HandleFunc("GET /api/v1/sync/jobs", syncUser(s.handleListSyncJobs))
+	mux.HandleFunc("POST /api/v1/sync/jobs", syncUser(s.handleCreateSyncJob))
+	mux.HandleFunc("GET /api/v1/sync/jobs/{id}", syncUser(s.handleGetSyncJob))
+	mux.HandleFunc("PUT /api/v1/sync/jobs/{id}", syncUser(s.handleUpdateSyncJob))
+	mux.HandleFunc("DELETE /api/v1/sync/jobs/{id}", syncUser(s.handleDeleteSyncJob))
+	mux.HandleFunc("PUT /api/v1/sync/jobs/{id}/enabled", syncUser(s.handleEnableSyncJob))
+	mux.HandleFunc("POST /api/v1/sync/jobs/{id}/run", syncUser(s.handleRunSyncJob))
+	mux.HandleFunc("GET /api/v1/sync/jobs/{id}/preview", syncUser(s.handleSyncPreview))
+	mux.HandleFunc("POST /api/v1/sync/jobs/{id}/cancel", syncUser(s.handleCancelSyncJob))
+	mux.HandleFunc("POST /api/v1/sync/jobs/{id}/takeover", admin(s.handleTakeOverSyncJob))
+	mux.HandleFunc("GET /api/v1/sync/jobs/{id}/conflicts", syncUser(s.handleSyncConflicts))
+	mux.HandleFunc("POST /api/v1/sync/jobs/{id}/conflicts", syncUser(s.handleResolveSync))
+	mux.HandleFunc("GET /api/v1/sync/runs", syncUser(s.handleListSyncRuns))
+	mux.HandleFunc("GET /api/v1/sync/runs/{id}", syncUser(s.handleGetSyncRun))
+	mux.HandleFunc("GET /api/v1/sync/runs/{id}/items", syncUser(s.handleSyncItems))
+	mux.HandleFunc("GET /api/v1/sync/runs/{id}/export", syncUser(s.handleSyncExport))
+	mux.HandleFunc("POST /api/v1/sync/remote/browse", syncUser(s.handleBrowseRemote))
+	mux.HandleFunc("GET /api/v1/sync/settings", admin(s.handleGetSyncSettings))
+	mux.HandleFunc("PUT /api/v1/sync/settings", admin(s.handlePutSyncSettings))
+	mux.HandleFunc("GET /api/v1/sync/digest", syncUser(s.handleGetSyncDigest))
+	mux.HandleFunc("PUT /api/v1/sync/digest", syncUser(s.handlePutSyncDigest))
 
 	mux.HandleFunc("GET /api/v1/connections", admin(s.handleConnections))
 	mux.HandleFunc("DELETE /api/v1/connections/{id}", admin(s.handleKick))

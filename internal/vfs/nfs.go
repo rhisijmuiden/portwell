@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path"
 	"strings"
@@ -246,8 +247,20 @@ func (n *nfsFs) Chmod(name string, mode os.FileMode) error {
 		return t.Setattr(nfsPath(name), nfs.Sattr3{Mode: nfs.SetMode{SetIt: true, Mode: uint32(mode.Perm())}})
 	})
 }
-func (n *nfsFs) Chown(string, int, int) error               { return nil }
-func (n *nfsFs) Chtimes(string, time.Time, time.Time) error { return nil }
+func (n *nfsFs) Chown(string, int, int) error { return nil }
+
+// Chtimes keeps the modification time of a copied file.
+func (n *nfsFs) Chtimes(name string, _, m time.Time) error {
+	if m.Unix() < 0 || m.Unix() > math.MaxUint32 {
+		return nil // NFSv3 cannot store it
+	}
+	return n.do(func(t *nfs.Target) error {
+		return t.Setattr(nfsPath(name), nfs.Sattr3{Mtime: nfs.SetTime{
+			SetIt: nfs.SetToClientTime,
+			Time:  nfs.NFS3Time{Seconds: uint32(m.Unix()), Nseconds: uint32(m.Nanosecond())},
+		}})
+	})
+}
 
 // nfsFile adapts nfs.File to afero.File.
 type nfsFile struct {

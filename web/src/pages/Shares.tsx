@@ -243,7 +243,7 @@ export function FolderBrowser({ backendId, start, onPick }: { backendId: string;
         {q.isLoading && <p className="px-3 py-3 text-[13px] text-muted">{t('common.loading')}</p>}
         {q.error && <p className="px-3 py-3 text-[13px] text-danger">{(q.error as Error).message}</p>}
         {q.data && q.data.folders.length === 0 && <p className="px-3 py-3 text-[13px] text-muted">{t('shares.noFolders')}</p>}
-        {q.data?.folders.map((f) => (
+        {q.data?.folders.filter((f) => f !== '.portwell').map((f) => (
           <button key={f} type="button" onClick={() => setPath(join(path, f))} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-surface-2">
             <Folder className="size-4 text-primary" />
             {f}

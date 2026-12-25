@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/rhisijmuiden/portwell/internal/alerts"
 	"github.com/rhisijmuiden/portwell/internal/audit"
@@ -23,6 +24,7 @@ import (
 	"github.com/rhisijmuiden/portwell/internal/secret"
 	"github.com/rhisijmuiden/portwell/internal/stats"
 	"github.com/rhisijmuiden/portwell/internal/store"
+	"github.com/rhisijmuiden/portwell/internal/syncer"
 	"github.com/rhisijmuiden/portwell/internal/updater"
 	"github.com/rhisijmuiden/portwell/internal/vfs"
 )
@@ -71,15 +73,17 @@ func newTestServer(t *testing.T, cfg config.Config, st *store.Store, ui fstest.M
 	eng := alerts.New(st, ms, log, nil)
 	act.OnEvent = eng.Observe
 	col := stats.New(st, reg, log)
+	sy := syncer.New(syncer.Options{Store: st, VFS: mgr, Safety: prot, Audit: act, Mail: ms, Log: log, Tick: 50 * time.Millisecond, Recheck: 100 * time.Millisecond})
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{}, 2)
+	done := make(chan struct{}, 3)
+	go func() { sy.Run(ctx); done <- struct{}{} }()
 	go func() { eng.Run(ctx); done <- struct{}{} }()
 	go func() { col.Run(ctx); done <- struct{}{} }()
-	t.Cleanup(func() { cancel(); <-done; <-done })
+	t.Cleanup(func() { cancel(); <-done; <-done; <-done })
 	return New(Options{
 		Config: cfg, Store: st, Updates: &updater.Manager{Source: noReleases{}, InstallMode: updater.ModeManual}, UI: ui, Log: log,
 		Box: box, VFS: mgr, Presence: reg, Audit: act, Auth: authn, Entra: entra.New(st, box, log), Mail: ms, Backup: bs, Safety: prot,
-		Alerts: eng, Stats: col,
+		Alerts: eng, Stats: col, Sync: sy,
 	})
 }
 

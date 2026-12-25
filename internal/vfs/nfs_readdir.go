@@ -3,6 +3,7 @@ package vfs
 import (
 	"errors"
 	"io/fs"
+	"path"
 
 	"github.com/willscott/go-nfs-client/nfs"
 	"github.com/willscott/go-nfs-client/nfs/rpc"
@@ -69,7 +70,11 @@ func nfsReadDir(t *nfs.Target, auth rpc.Auth, dir string) ([]fs.FileInfo, error)
 			cookie = e.Entry.Cookie
 			if e.Entry.FileName != "." && e.Entry.FileName != ".." {
 				ent := e.Entry
-				out = append(out, &ent)
+				fi, err := nfsEntryInfo(t, dir, &ent)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, fi)
 			}
 		}
 		var eof bool
@@ -85,4 +90,35 @@ func nfsReadDir(t *nfs.Target, auth rpc.Auth, dir string) ([]fs.FileInfo, error)
 		verf = ok.CookieVerf
 	}
 	return nil, errors.New("nfs: directory listing did not end")
+}
+
+// nfsEntryInfo completes a listing entry: servers may leave out the
+// attributes, and links and devices must not look like ordinary files.
+func nfsEntryInfo(t *nfs.Target, dir string, e *nfs.EntryPlus) (fs.FileInfo, error) {
+	attr := &e.Attr.Attr
+	if !e.Attr.IsSet {
+		fi, _, err := t.Lookup(path.Join(dir, e.FileName))
+		if errors.Is(err, fs.ErrNotExist) {
+			return &info{name: e.FileName, mode: fs.ModeIrregular}, nil // removed meanwhile
+		}
+		if err != nil {
+			return nil, err
+		}
+		a, ok := fi.(*nfs.Fattr)
+		if !ok {
+			return withName(fi, e.FileName), nil
+		}
+		attr = a
+	}
+	mode := fs.FileMode(attr.FileMode) & fs.ModePerm
+	switch attr.Type {
+	case nfs.NF3Reg:
+	case nfs.NF3Dir:
+		mode |= fs.ModeDir
+	case nfs.NF3Lnk:
+		mode |= fs.ModeSymlink
+	default:
+		mode |= fs.ModeIrregular
+	}
+	return &info{name: e.FileName, size: attr.Size(), mode: mode, mtime: attr.ModTime()}, nil
 }
