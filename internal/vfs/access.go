@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"path"
+	"strings"
 
 	"github.com/spf13/afero"
 
@@ -13,8 +14,9 @@ import (
 
 // AccessKeeper is implemented by backends that can keep the permissions of
 // the storage intact when Portwell, which runs under its own service
-// account, creates or replaces files for somebody else. Today that is NTFS
-// on local folders; other backends return errors.ErrUnsupported.
+// account, creates or replaces files for somebody else: NTFS on local
+// folders and, for CopyAccess, SMB shares. Others return
+// errors.ErrUnsupported.
 type AccessKeeper interface {
 	ownerSetter
 	// CopyAccess gives to the owner and the permissions set directly on
@@ -49,6 +51,12 @@ func CopyAccess(fsys afero.Fs, from, to string) (own bool, err error) {
 }
 
 func (s *subFs) SetOwner(n, a string) error { return SetOwner(s.fs, s.p(n), a) }
+
+func (s *subFs) CopyAccess(o, n string) (bool, error) { return CopyAccess(s.fs, s.p(o), s.p(n)) }
+
+func (r *rootedBackend) SetOwner(n, a string) error { return SetOwner(r.Fs, n, a) }
+
+func (r *rootedBackend) CopyAccess(o, n string) (bool, error) { return CopyAccess(r.Fs, o, n) }
 func (l *lazyFs) SetOwner(n, a string) error {
 	return l.call(func(b Backend) error { return SetOwner(b, n, a) })
 }
@@ -60,6 +68,18 @@ func (r *reservedFs) SetOwner(n, a string) error {
 		return err
 	}
 	return SetOwner(r.Fs, n, a)
+}
+
+// changesFolder reports whether a move needs the permissions of the new
+// folder. NTFS keeps the inherited entries of the old folder, which locks
+// people out who only have access to the new one. Files going into
+// ReservedDir keep theirs, so they come back unchanged.
+func changesFolder(o, n string) bool {
+	o, n = Clean(o), Clean(n)
+	if strings.Contains(n+"/", ReservedDir+"/") { // n may include the backend's root folder
+		return false
+	}
+	return !strings.EqualFold(path.Dir(o), path.Dir(n))
 }
 
 // owner is the Windows account that should own what a user creates. An

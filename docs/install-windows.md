@@ -50,10 +50,13 @@ or a local user) and everything the user creates belongs to that account. For
 Microsoft 365 users this is automatic when their e-mail address is also their
 Active Directory sign-in name (UPN).
 
-On an **SMB share**, files belong to the account of the storage connection,
-and the file server applies the permissions. A file moved between folders
-there keeps the permissions of the old folder. When Portwell runs on the file
-server itself, use a local folder instead.
+On an **SMB share**, files belong to the account of the storage connection.
+They inherit the permissions of their folder, so give people access through
+the folder and not through CREATOR OWNER. Moving, restoring and replacing
+work as described above. When the account may not change permissions (it has
+Modify instead of Full control, or Portwell runs on Linux), a moved item is
+replaced by a copy that inherits from its new folder. That takes longer for
+large files, and permissions set on the item itself are not kept.
 
 Portwell does not check NTFS permissions when a user opens a file; give access
 with shares and groups.
