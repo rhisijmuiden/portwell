@@ -54,7 +54,7 @@ func TestSMBCopyAndMove(t *testing.T) {
 			t.Fatalf("%s is damaged (%d bytes, want %d)", name, len(got), len(data))
 		}
 	}
-	view := vfs.NewUserFs([]*vfs.Mount{{Name: "S", Fs: vfs.Sub(b, "/move-test"), Perm: vfs.PermRead | vfs.PermWrite | vfs.PermDelete}})
+	view := vfs.NewUserFs([]*vfs.Mount{{Name: "S", Fs: vfs.Sub(b, "/move-test"), Perm: vfs.PermAll}})
 	must(t, view.Copy("/S/a/big.wav", "/S/a/copy.wav"))
 	same("/move-test/a/copy.wav")
 
