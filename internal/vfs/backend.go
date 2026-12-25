@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/spf13/afero"
@@ -51,6 +52,11 @@ type BackendConfig struct {
 
 	// smb, nfs, ftp: folder on the server used as the root.
 	Root string `json:"root,omitempty"`
+
+	// DialControl can refuse a connection before it is made (see
+	// net.Dialer.Control). It is set for servers that ordinary users enter
+	// themselves, and is never stored.
+	DialControl func(network, address string, c syscall.RawConn) error `json:"-"`
 }
 
 // SecretFields are sealed in the database and masked in the API.

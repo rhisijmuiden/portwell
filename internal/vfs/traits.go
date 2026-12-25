@@ -1,6 +1,9 @@
 package vfs
 
-import "runtime"
+import (
+	"context"
+	"runtime"
+)
 
 // Traits describes how a storage backend differs from an ordinary file
 // system. The zero value is a normal disk or share. Sync jobs use it to pick
@@ -21,6 +24,14 @@ type Traits struct {
 	// ReparseFiles: files marked as links in a listing can be ordinary files
 	// (deduplicated files on a Windows file server).
 	ReparseFiles bool
+	// NoModTimes: modification times cannot be set or do not come back as
+	// they were set, so they only tell whether this side changed.
+	NoModTimes bool
+	// CaseInsensitive: names that differ only in case are the same file.
+	CaseInsensitive bool
+	// WriteBack: Close returns when the file is safe on this server and the
+	// upload to the provider follows; Flush waits for it.
+	WriteBack bool
 }
 
 // Traiter is implemented by backends that are not an ordinary file system.
@@ -34,14 +45,49 @@ func TraitsOf(b any) Traits {
 	return Traits{}
 }
 
+// Flusher is implemented by backends with the WriteBack trait.
+type Flusher interface {
+	// Flush waits until everything written so far reached the provider. It
+	// returns an error when uploads keep failing.
+	Flush(ctx context.Context) error
+}
+
+// Flush waits for pending uploads; other backends have none.
+func Flush(ctx context.Context, b any) error {
+	if f, ok := b.(Flusher); ok {
+		return f.Flush(ctx)
+	}
+	return nil
+}
+
+// Refresher is implemented by backends that cache folder listings.
+type Refresher interface {
+	// Refresh forgets the cached listings of dir and everything below it.
+	Refresh(dir string)
+}
+
+// Refresh makes the next listing of dir come from the storage itself.
+func Refresh(b any, dir string) {
+	if r, ok := b.(Refresher); ok {
+		r.Refresh(dir)
+	}
+}
+
+// Flush implements Flusher.
+func (r *rootedBackend) Flush(ctx context.Context) error { return Flush(ctx, r.inner) }
+
+// Refresh implements Refresher. The whole backend is refreshed, because the
+// root folder inside it is not known here.
+func (r *rootedBackend) Refresh(string) { Refresh(r.inner, "/") }
+
 // Traits implements Traiter.
 func (r *rootedBackend) Traits() Traits { return TraitsOf(r.inner) }
 
 // Traits implements Traiter.
-func (l *localFs) Traits() Traits { return Traits{WindowsNames: windowsNames} }
+func (l *localFs) Traits() Traits { return Traits{WindowsNames: windowsNames, CaseInsensitive: windowsNames} }
 
 // Traits implements Traiter.
-func (s *smbFs) Traits() Traits { return Traits{WindowsNames: true, ReparseFiles: true} }
+func (s *smbFs) Traits() Traits { return Traits{WindowsNames: true, CaseInsensitive: true, ReparseFiles: true} }
 
 // Traits implements Traiter.
 func (f *ftpFs) Traits() Traits { return Traits{CoarseTimes: true} }

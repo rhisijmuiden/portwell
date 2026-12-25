@@ -46,7 +46,9 @@ func newFTP(cfg BackendConfig) (*ftpFs, error) {
 func (f *ftpFs) dial() (*ftp.ServerConn, error) {
 	port := f.cfg.Port
 	tlsCfg := &tls.Config{ServerName: f.cfg.Host, InsecureSkipVerify: f.cfg.SkipTLSVerify, MinVersion: tls.VersionTLS12}
-	opts := []ftp.DialOption{ftp.DialWithTimeout(15 * time.Second), ftp.DialWithShutTimeout(10 * time.Second)}
+	// The dialer is also used for data connections, whose address the server
+	// chooses, so DialControl guards those as well.
+	opts := []ftp.DialOption{ftp.DialWithDialer(net.Dialer{Control: f.cfg.DialControl}), ftp.DialWithTimeout(15 * time.Second), ftp.DialWithShutTimeout(10 * time.Second)}
 	switch f.cfg.TLS {
 	case "explicit":
 		opts = append(opts, ftp.DialWithExplicitTLS(tlsCfg))
