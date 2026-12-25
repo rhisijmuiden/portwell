@@ -249,6 +249,21 @@ func ReadDir(fsys afero.Fs, name string) ([]fs.FileInfo, error) {
 	return f.Readdir(-1)
 }
 
+// LinkLister is implemented by storage whose ReadDir shows what symbolic
+// links point to.
+type LinkLister interface {
+	// ReadDirLinks lists a folder with links as links.
+	ReadDirLinks(name string) ([]fs.FileInfo, error)
+}
+
+// ReadDirLinks lists a folder and never follows symbolic links in it.
+func ReadDirLinks(fsys afero.Fs, name string) ([]fs.FileInfo, error) {
+	if l, ok := fsys.(LinkLister); ok {
+		return l.ReadDirLinks(name)
+	}
+	return ReadDir(fsys, name)
+}
+
 // isWrite reports whether open flags ask for write access.
 func isWrite(flag int) bool {
 	return flag&(os.O_WRONLY|os.O_RDWR|os.O_APPEND|os.O_CREATE|os.O_TRUNC) != 0

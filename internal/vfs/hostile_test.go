@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
@@ -239,5 +240,21 @@ func TestSFTPMeter(t *testing.T) {
 				t.Errorf("reader %d, limit %d: %d bytes, %v", i, limit, len(got), err)
 			}
 		}
+	}
+}
+
+func TestFTPReadDirLinks(t *testing.T) {
+	t.Parallel()
+	port := hostileFTP(t, none, func(w io.Writer) {
+		fmt.Fprint(w, "lrwxrwxrwx 1 u g 1 Jan 1 2020 current -> /app\r\n-rw-r--r-- 1 u g 1 Jan 1 2020 file\r\n")
+	})
+	b, err := Open(TypeFTP, BackendConfig{Host: "127.0.0.1", Port: port, Root: "/x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	fis, err := ReadDirLinks(b, "/")
+	if err != nil || len(fis) != 2 || fis[0].Mode()&fs.ModeSymlink == 0 || !fis[1].Mode().IsRegular() {
+		t.Fatalf("%v %v", fis, err)
 	}
 }

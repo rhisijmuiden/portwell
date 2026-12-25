@@ -272,3 +272,38 @@ func TestSFTPLinksAndReplace(t *testing.T) {
 		t.Fatalf("left behind: %v", left)
 	}
 }
+
+// What sync uses: links show as links, whatever wraps the backend.
+func TestSFTPReadDirLinks(t *testing.T) {
+	t.Parallel()
+	if os.PathSeparator != '/' {
+		t.Skip("the test server uses POSIX paths")
+	}
+	port, key, _ := sshServer(t)
+	base := t.TempDir()
+	os.MkdirAll(filepath.Join(base, "backup"), 0o755)
+	os.MkdirAll(filepath.Join(base, "app"), 0o755)
+	os.WriteFile(filepath.Join(base, "app", "live.db"), []byte("x"), 0o600)
+	os.Symlink(filepath.Join(base, "app"), filepath.Join(base, "backup", "current"))
+	os.Symlink(filepath.Join(base, "app", "live.db"), filepath.Join(base, "backup", "file"))
+	for _, root := range []string{"", base} {
+		b, err := Open(TypeSFTP, BackendConfig{Host: "127.0.0.1", Port: port, Username: "u", Password: "pw", HostKey: key, Root: root})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer b.Close()
+		dir := "/backup"
+		if root == "" {
+			dir = filepath.Join(base, dir)
+		}
+		fis, err := ReadDirLinks(Sub(b, dir), "/")
+		if err != nil || len(fis) != 2 {
+			t.Fatalf("%v %v", fis, err)
+		}
+		for _, fi := range fis {
+			if fi.Mode()&fs.ModeSymlink == 0 || fi.IsDir() {
+				t.Errorf("root %q: %s is not shown as a link: %v", root, fi.Name(), fi.Mode())
+			}
+		}
+	}
+}

@@ -90,7 +90,8 @@ the shortest time between runs and the number of jobs per user.
   firewall for this machine, or switch servers of users off.
 - To keep one user from filling up the server, a job of a user handles at most
   500,000 items per side, and 100,000 in one folder on a server of their own.
-  A report lists at most 20,000 lines and is kept for 30 to 365 days. The
+  A report lists at most 20,000 lines and is kept for 30 to 365 days; lines about
+  skipped items for 7 days. The
   bandwidth limits of the user apply too.
 - Jobs of the server go first. A user's run that is in the way stops and
   continues afterwards.

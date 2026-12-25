@@ -542,6 +542,13 @@ func (l *lazyFs) ReadDir(n string) ([]fs.FileInfo, error) {
 	}
 	return ReadDir(b, n)
 }
+func (l *lazyFs) ReadDirLinks(n string) ([]fs.FileInfo, error) {
+	b, err := l.b()
+	if err != nil {
+		return nil, err
+	}
+	return ReadDirLinks(b, n)
+}
 func (l *lazyFs) Free() (int64, int64, error) {
 	b, err := l.b()
 	if err != nil {
@@ -614,4 +621,8 @@ func (e *ensureDirFs) Mkdir(n string, p os.FileMode) error { e.ensure(); return 
 func (e *ensureDirFs) ReadDir(n string) ([]fs.FileInfo, error) {
 	e.ensure()
 	return ReadDir(e.Fs, n)
+}
+func (e *ensureDirFs) ReadDirLinks(n string) ([]fs.FileInfo, error) {
+	e.ensure()
+	return ReadDirLinks(e.Fs, n)
 }

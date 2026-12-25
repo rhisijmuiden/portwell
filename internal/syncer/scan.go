@@ -175,7 +175,7 @@ func scan(ctx context.Context, fsys afero.Fs, o scanOptions) (*Scan, error) {
 						continue
 					}
 					var fis []fs.FileInfo
-					err := safely(func() (err error) { fis, err = vfs.ReadDir(fsys, dir); return err })
+					err := safely(func() (err error) { fis, err = vfs.ReadDirLinks(fsys, dir); return err })
 					if n := count.Add(int64(len(fis))); o.onEntries != nil {
 						o.onEntries(int(n))
 					}

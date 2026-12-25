@@ -1332,7 +1332,7 @@ func (r *Runner) delete(ctx context.Context, o *Op) error {
 		return &skipError{side: o.To.other(), reason: SkipMoved}
 	}
 	if o.Kind == OpRmdir {
-		fis, err := vfs.ReadDir(e.FS, o.Path)
+		fis, err := vfs.ReadDirLinks(e.FS, o.Path)
 		if errors.Is(err, fs.ErrNotExist) {
 			r.remember(o.Key, nil)
 			return nil

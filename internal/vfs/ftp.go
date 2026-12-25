@@ -239,7 +239,12 @@ func (f *ftpFs) Stat(name string) (fs.FileInfo, error) {
 	return fi, nil
 }
 
-func (f *ftpFs) ReadDir(name string) ([]fs.FileInfo, error) {
+func (f *ftpFs) ReadDir(name string) ([]fs.FileInfo, error) { return f.readDir(name, false) }
+
+// ReadDirLinks implements LinkLister, as far as the server tells.
+func (f *ftpFs) ReadDirLinks(name string) ([]fs.FileInfo, error) { return f.readDir(name, true) }
+
+func (f *ftpFs) readDir(name string, links bool) ([]fs.FileInfo, error) {
 	var ents []*ftp.Entry
 	if err := f.do(func(c *ftpConn) (err error) { ents, err = f.list(c, Clean(name)); return err }); err != nil {
 		return nil, ftpErr("readdir", name, err)
@@ -249,7 +254,11 @@ func (f *ftpFs) ReadDir(name string) ([]fs.FileInfo, error) {
 		if e.Name == "." || e.Name == ".." || e.Name == "" {
 			continue
 		}
-		out = append(out, entryInfo(e))
+		fi := entryInfo(e)
+		if links && e.Type == ftp.EntryTypeLink {
+			fi.(*info).mode |= fs.ModeSymlink
+		}
+		out = append(out, fi)
 	}
 	return out, nil
 }

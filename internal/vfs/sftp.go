@@ -301,6 +301,24 @@ func (s *sftpFs) Stat(name string) (out fs.FileInfo, err error) {
 	return out, err
 }
 
+// ReadDirLinks implements LinkLister.
+func (s *sftpFs) ReadDirLinks(name string) (out []fs.FileInfo, err error) {
+	err = s.follow("readdir", name, func(c *sftp.Client, p string) error {
+		fis, err := s.readDir(c, p)
+		if err != nil {
+			return err
+		}
+		out = make([]fs.FileInfo, 0, len(fis))
+		for _, fi := range fis {
+			i := sftpInfo(fi, fi.Name()).(*info)
+			i.mode |= fi.Mode() & fs.ModeType
+			out = append(out, i)
+		}
+		return nil
+	})
+	return out, err
+}
+
 func (s *sftpFs) ReadDir(name string) (out []fs.FileInfo, err error) {
 	err = s.follow("readdir", name, func(c *sftp.Client, p string) error {
 		fis, err := s.readDir(c, p)

@@ -50,6 +50,8 @@ func (s *subFs) OpenFile(n string, f int, m os.FileMode) (afero.File, error) {
 
 func (s *subFs) ReadDir(n string) ([]fs.FileInfo, error) { return ReadDir(s.fs, s.p(n)) }
 
+func (s *subFs) ReadDirLinks(n string) ([]fs.FileInfo, error) { return ReadDirLinks(s.fs, s.p(n)) }
+
 func (s *subFs) Free() (int64, int64, error) {
 	if f, ok := s.fs.(Freer); ok {
 		return f.Free()

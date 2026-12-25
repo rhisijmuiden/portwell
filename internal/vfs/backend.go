@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
 	"syscall"
@@ -229,6 +230,9 @@ type rootedBackend struct {
 }
 
 func (r *rootedBackend) Close() error { return r.closer.Close() }
+
+// ReadDirLinks implements LinkLister.
+func (r *rootedBackend) ReadDirLinks(n string) ([]fs.FileInfo, error) { return ReadDirLinks(r.Fs, n) }
 
 func (r *rootedBackend) Free() (int64, int64, error) {
 	if f, ok := r.inner.(Freer); ok {

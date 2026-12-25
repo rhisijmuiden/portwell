@@ -50,6 +50,7 @@ const (
 	userListing   = 100_000       // items in one folder on a user's own server
 	minUserLog    = 30            // days the reports of users are kept
 	maxUserLog    = 365
+	userSkipDays  = 7 // days the lines about skipped items are kept
 )
 
 // Errors for the API.
@@ -68,6 +69,7 @@ type Service struct {
 	taken   map[string]request // taken from pending, about to run or to wait again
 	closing bool
 	wg      sync.WaitGroup
+	kicks   sync.Mutex // one kick at a time
 	owners  sync.Mutex // one check of the owners at a time
 }
 
@@ -683,6 +685,8 @@ func (s *Service) Start(ctx context.Context, jobID, username string, preview boo
 
 // kick starts the waiting jobs there is room for.
 func (s *Service) kick(ctx context.Context) {
+	s.kicks.Lock()
+	defer s.kicks.Unlock()
 	s.mu.Lock()
 	list := s.pending
 	s.pending = nil
@@ -707,14 +711,14 @@ func (s *Service) kick(ctx context.Context) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, r := range list {
-		delete(s.taken, r.jobID)
-	}
+	taken := s.taken
+	s.taken = map[string]request{}
 	if s.closing {
 		return
 	}
 	for _, r := range wait {
-		dup := s.active[r.jobID] != nil
+		_, wanted := taken[r.jobID] // Cancel takes it out
+		dup := !wanted || s.active[r.jobID] != nil
 		for _, p := range s.pending {
 			dup = dup || p.jobID == r.jobID
 		}
@@ -730,6 +734,9 @@ func (s *Service) start(ctx context.Context, r request) bool {
 	j, err := s.o.Store.GetSyncJob(ctx, r.jobID)
 	if err != nil || j.Held {
 		return true // deleted or put on hold in the meantime
+	}
+	if !j.Enabled && (r.origin == "auto" || r.origin == "retry") {
+		return true // switched off in the meantime
 	}
 	var owner *store.User
 	c, err := s.Decode(j)
@@ -749,14 +756,19 @@ func (s *Service) start(ctx context.Context, r request) bool {
 		s.mu.Unlock()
 		return true
 	}
+	if _, wanted := s.taken[j.ID]; !wanted {
+		s.mu.Unlock()
+		return true // cancelled in the meantime
+	}
 	servers, users := 0, 0
+	var inWay []*activeRun // runs of users that a job of the server can stop
 	for _, a := range s.active {
 		if a.job.ID == j.ID || overlap(a.places, places) || (j.OwnerID != "" && a.job.OwnerID == j.OwnerID) {
-			if j.OwnerID == "" && a.job.OwnerID != "" && a.job.ID != j.ID {
-				a.yield("Stopped: a job of the server needs this folder. This job continues after it")
+			if j.OwnerID != "" || a.job.OwnerID == "" || a.job.ID == j.ID {
+				s.mu.Unlock()
+				return false
 			}
-			s.mu.Unlock()
-			return false
+			inWay = append(inWay, a)
 		}
 		if a.job.OwnerID == "" {
 			servers++
@@ -772,6 +784,13 @@ func (s *Service) start(ctx context.Context, r request) bool {
 					break
 				}
 			}
+		}
+		s.mu.Unlock()
+		return false
+	}
+	if len(inWay) > 0 {
+		for _, a := range inWay {
+			a.yield("Stopped: a job of the server needs this folder. This job continues after it")
 		}
 		s.mu.Unlock()
 		return false
@@ -1181,6 +1200,11 @@ func (s *Service) prune(ctx context.Context) {
 		if err := s.o.Store.PruneSyncRuns(ctx, j.ID, now.AddDate(0, 0, -days), now.AddDate(0, 0, -7)); err != nil {
 			s.o.Log.Warn("old sync runs could not be removed", "job", j.Name, "err", err)
 		}
+		if j.OwnerID != "" {
+			if err := s.o.Store.PruneSyncSkips(ctx, j.ID, now.AddDate(0, 0, -userSkipDays)); err != nil {
+				s.o.Log.Warn("old lines of sync reports could not be removed", "job", j.Name, "err", err)
+			}
+		}
 	}
 	_ = s.o.Store.PruneSyncRuns(ctx, "", now.AddDate(0, 0, -90), now.AddDate(0, 0, -7))
 }
@@ -1231,8 +1255,9 @@ func (s *Service) Cancel(jobID, why string) {
 			break
 		}
 	}
+	delete(s.taken, jobID)
 	if a := s.active[jobID]; a != nil {
-		a.why = why
+		a.why, a.again = why, false
 		a.cancel()
 	}
 }

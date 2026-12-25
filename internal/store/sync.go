@@ -432,6 +432,13 @@ func (s *Store) PruneSyncRuns(ctx context.Context, jobID string, before, idle ti
 	return err
 }
 
+// PruneSyncSkips removes the lines about skipped items from older runs of a
+// job. A folder full of links would otherwise repeat them in every run.
+func (s *Store) PruneSyncSkips(ctx context.Context, jobID string, before time.Time) error {
+	_, err := s.db.ExecContext(ctx, s.q(`DELETE FROM sync_items WHERE action = 'skip' AND run_id IN (SELECT id FROM sync_runs WHERE job_id = ? AND started_at < ?)`), jobID, before.UTC())
+	return err
+}
+
 // ---------------------------------------------------------------- audit log
 
 // SyncItem is one line of a run's audit log.
