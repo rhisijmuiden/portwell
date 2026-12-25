@@ -84,10 +84,14 @@ func (r *rootedBackend) Refresh(string) { Refresh(r.inner, "/") }
 func (r *rootedBackend) Traits() Traits { return TraitsOf(r.inner) }
 
 // Traits implements Traiter.
-func (l *localFs) Traits() Traits { return Traits{WindowsNames: windowsNames, CaseInsensitive: windowsNames} }
+func (l *localFs) Traits() Traits {
+	return Traits{WindowsNames: windowsNames, CaseInsensitive: windowsNames}
+}
 
 // Traits implements Traiter.
-func (s *smbFs) Traits() Traits { return Traits{WindowsNames: true, CaseInsensitive: true, ReparseFiles: true} }
+func (s *smbFs) Traits() Traits {
+	return Traits{WindowsNames: true, CaseInsensitive: true, ReparseFiles: true}
+}
 
 // Traits implements Traiter.
 func (f *ftpFs) Traits() Traits { return Traits{CoarseTimes: true} }
