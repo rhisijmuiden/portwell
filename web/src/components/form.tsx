@@ -2,7 +2,6 @@ import clsx from 'clsx'
 import { Check, Copy, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Perm } from '../lib/api'
 import { Button } from './ui'
 
 const control =
@@ -71,50 +70,8 @@ export function Checkbox({ checked, onChange, label, disabled }: { checked: bool
   )
 }
 
-export const allPerms: Perm[] = ['read', 'write', 'delete']
+export { allPerms, PermBadges, PermPicker, permPresets, presetOf } from './perms'
 
-/** Read / write / delete chips. */
-export function PermPicker({ value, onChange, disabled }: { value: Perm[]; onChange: (v: Perm[]) => void; disabled?: boolean }) {
-  const { t } = useTranslation()
-  return (
-    <div className="inline-flex rounded-md border border-border bg-surface p-0.5">
-      {allPerms.map((p) => {
-        const on = value.includes(p)
-        return (
-          <button
-            key={p}
-            type="button"
-            disabled={disabled}
-            aria-pressed={on}
-            onClick={() => onChange(on ? value.filter((x) => x !== p) : allPerms.filter((x) => x === p || value.includes(x)))}
-            className={clsx(
-              'h-7 rounded-[5px] px-2.5 text-[12.5px] font-medium transition-colors disabled:opacity-50',
-              on ? 'bg-primary-soft text-primary-soft-fg' : 'text-muted hover:text-fg',
-            )}
-          >
-            {t(`perm.${p}`)}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-export function PermBadges({ perms }: { perms: Perm[] }) {
-  const { t } = useTranslation()
-  if (perms.length === 0) return <span className="text-[12.5px] text-muted">{t('perm.none')}</span>
-  return (
-    <span className="inline-flex flex-wrap gap-1">
-      {perms.map((p) => (
-        <span key={p} className="rounded bg-surface-2 px-1.5 py-0.5 text-[11.5px] font-medium text-muted ring-1 ring-border ring-inset">
-          {t(`perm.${p}`)}
-        </span>
-      ))}
-    </span>
-  )
-}
-
-/** A modal dialog using the native <dialog> element. */
 export function Modal({ open, onClose, title, description, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; description?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)

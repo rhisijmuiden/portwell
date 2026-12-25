@@ -202,7 +202,7 @@ func (m *Manager) UserAccess(ctx context.Context, u *store.User) ([]Access, erro
 			if g.Perms != nil {
 				direct[g.ShareID] = ParsePerm(*g.Perms)
 			} else {
-				direct[g.ShareID] = PermRead
+				direct[g.ShareID] = PermReadOnly
 			}
 		case g.SubjectType == "group" && inGroup[g.SubjectID] != nil:
 			grp := inGroup[g.SubjectID]

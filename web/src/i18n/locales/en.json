@@ -195,10 +195,33 @@
     "justNow": "just now"
   },
   "perm": {
-    "read": "Read",
-    "write": "Write",
+    "list": "List",
+    "listDesc": "See what is in a folder",
+    "download": "Download",
+    "downloadDesc": "Open, preview, copy and download files",
+    "upload": "Upload",
+    "uploadDesc": "Add new files",
+    "append": "Append",
+    "appendDesc": "Add to existing files and resume uploads",
+    "overwrite": "Overwrite",
+    "overwriteDesc": "Replace existing files",
+    "rename": "Rename / move",
+    "renameDesc": "Rename and move files and folders",
     "delete": "Delete",
-    "none": "No access"
+    "deleteDesc": "Delete files and folders",
+    "mkdir": "Create folders",
+    "mkdirDesc": "Make new folders",
+    "none": "No access",
+    "preset": "Permission set",
+    "rights": "Rights",
+    "customise": "Customise",
+    "presets": {
+      "readOnly": "Read only",
+      "uploadOnly": "Upload only",
+      "readWrite": "Read & write",
+      "full": "Full access",
+      "custom": "Custom"
+    }
   },
   "invite": {
     "title": "Welcome, {{name}}",
@@ -309,7 +332,19 @@
       "path": "Folder on the storage",
       "pathHint": "The folder is created when you save if it does not exist yet.",
       "permissions": "Permissions",
-      "needRead": "At least Read is required."
+      "needRead": "At least List is required."
+    },
+    "grants": {
+      "title": "Rights per share",
+      "desc": "Set this user's rights on a share directly. This replaces what they get there through groups, so you can give one person more or fewer rights without a separate group.",
+      "add": "Add share",
+      "empty": "No rights set for this user. They get the rights of their groups.",
+      "noShares": "There are no shares yet.",
+      "viaGroups": "Via groups:",
+      "nothingViaGroups": "nothing",
+      "hasViaGroups": "has access via groups",
+      "remove": "Remove (use group rights again)",
+      "noAccess": "No access (overrides groups)."
     }
   },
   "groups": {

@@ -163,8 +163,109 @@ func (s *Server) validFolder(r *http.Request, in folderInput) (*store.UserFolder
 		}
 	}
 	perm := vfs.ParsePerm(strings.Join(in.Permissions, ","))
-	if !perm.Has(vfs.PermRead) {
-		return nil, fmt.Errorf("folder %q needs at least read permission", name)
+	if !perm.Has(vfs.PermList) {
+		return nil, fmt.Errorf("folder %q needs at least the list permission", name)
 	}
 	return &store.UserFolder{ID: in.ID, Name: name, BackendID: in.BackendID, Path: vfs.Clean(p), Perms: perm.String()}, nil
+}
+
+// userGrantView is a share permission set directly for one user.
+type userGrantView struct {
+	ShareID     string   `json:"shareId"`
+	ShareName   string   `json:"shareName"`
+	Permissions []string `json:"permissions"`
+}
+
+type userGrantInput struct {
+	ShareID     string   `json:"shareId"`
+	Permissions []string `json:"permissions"`
+}
+
+func (s *Server) userGrantViews(r *http.Request, userID string) ([]userGrantView, error) {
+	gs, err := s.store.UserGrants(r.Context(), userID)
+	if err != nil {
+		return nil, err
+	}
+	shares, err := s.store.ListShares(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	names := map[string]string{}
+	for _, sh := range shares {
+		names[sh.ID] = sh.Name
+	}
+	out := make([]userGrantView, 0, len(gs))
+	for _, g := range gs {
+		p := vfs.PermReadOnly
+		if g.Perms != nil {
+			p = vfs.ParsePerm(*g.Perms)
+		}
+		out = append(out, userGrantView{ShareID: g.ShareID, ShareName: names[g.ShareID], Permissions: p.Strings()})
+	}
+	return out, nil
+}
+
+func (s *Server) handleUserGrants(w http.ResponseWriter, r *http.Request) {
+	u, err := s.store.GetUser(r.Context(), r.PathValue("id"))
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	out, err := s.userGrantViews(r, u.ID)
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// handleSetUserGrants replaces the share permissions set directly for a
+// user. They replace what the user gets through groups on those shares; an
+// empty list takes the share away from the user.
+func (s *Server) handleSetUserGrants(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u, err := s.store.GetUser(ctx, r.PathValue("id"))
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	var in []userGrantInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	shares, err := s.store.ListShares(ctx)
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	known := map[string]bool{}
+	for _, sh := range shares {
+		known[sh.ID] = true
+	}
+	seen := map[string]bool{}
+	gs := make([]store.Grant, 0, len(in))
+	for _, g := range in {
+		if !known[g.ShareID] {
+			badRequest(w, "Unknown share.")
+			return
+		}
+		if seen[g.ShareID] {
+			badRequest(w, "A share is listed twice.")
+			return
+		}
+		seen[g.ShareID] = true
+		p := vfs.ParsePerm(strings.Join(g.Permissions, ",")).String()
+		gs = append(gs, store.Grant{ShareID: g.ShareID, SubjectType: "user", SubjectID: u.ID, Perms: &p})
+	}
+	if err := s.store.SetUserGrants(ctx, u.ID, gs); err != nil {
+		storeError(w, err)
+		return
+	}
+	s.auditWeb(r, nil, "user_grants_changed", true, u.Username)
+	out, err := s.userGrantViews(r, u.ID)
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }

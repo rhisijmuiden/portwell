@@ -131,14 +131,14 @@ func (u *UserFs) resolve(op, name string) (*Mount, string, error) {
 	return m, rest, nil
 }
 
-// PermAt returns the user's permissions at a path (root: read only).
+// PermAt returns the user's permissions at a path (root: list only).
 func (u *UserFs) PermAt(name string) Perm {
 	m, _, err := u.resolve("perm", name)
 	if err != nil {
 		return 0
 	}
 	if m == nil {
-		return PermRead
+		return PermList
 	}
 	return m.Perm
 }
@@ -196,7 +196,7 @@ func (u *UserFs) ReadDir(name string) ([]fs.FileInfo, error) {
 	if m == nil {
 		return u.rootInfos(), nil
 	}
-	if !m.Perm.Has(PermRead) {
+	if !m.Perm.Has(PermList) {
 		return nil, errPerm("readdir", name)
 	}
 	return ReadDir(m.Fs, rest)
@@ -227,17 +227,18 @@ func (u *UserFs) OpenFile(name string, flag int, perm os.FileMode) (afero.File, 
 	if rest == "/" && write {
 		return nil, errPerm("open", name)
 	}
+	appendFrom := int64(-1) // append right only: no writes before this offset
 	if write {
-		if !m.Perm.Has(PermWrite) {
-			return nil, errPerm("open", name)
+		op, need := writeNeeds(m.Fs, rest, flag)
+		if !m.Perm.Has(need) {
+			return nil, errPerm(op, name)
 		}
-		// Replacing existing content needs delete rights (upload-only shares).
-		if !m.Perm.Has(PermDelete) {
-			if fi, err := m.Fs.Stat(rest); err == nil && fi.Size() > 0 && flag&(os.O_TRUNC|os.O_APPEND) != 0 {
-				return nil, errPerm("overwrite", name)
+		if op == "append" && !m.Perm.Has(PermOverwrite) {
+			if fi, err := m.Fs.Stat(rest); err == nil {
+				appendFrom = fi.Size()
 			}
 		}
-	} else if !m.Perm.Has(PermRead) {
+	} else if !m.Perm.Any(PermList | PermDownload) {
 		return nil, errPerm("open", name)
 	}
 	t := Target{User: u.user, Mount: m, Path: rest}
@@ -286,16 +287,31 @@ func (u *UserFs) OpenFile(name string, flag int, perm os.FileMode) (afero.File, 
 		return nil, err
 	}
 	if fi, err := f.Stat(); err == nil && fi.IsDir() {
+		if !write && !m.Perm.Has(PermList) {
+			f.Close()
+			return nil, errPerm("open", name)
+		}
 		u.dir(name)
 		if rest == "/" {
 			return &namedFile{File: f, name: m.Name}, nil
 		}
 		return f, nil
 	}
+	if !write && !m.Perm.Has(PermDownload) {
+		f.Close()
+		return nil, errPerm("open", name)
+	}
 	if created || (kept != nil && !kept.Replaced()) {
 		u.own(m, rest)
 	}
 	u.dir(path.Dir(Clean(name)))
+	if appendFrom >= 0 {
+		start := int64(0) // a plain open starts writing at offset 0
+		if flag&os.O_APPEND != 0 {
+			start = appendFrom // the OS writes every Write at the end
+		}
+		f = &appendOnlyFile{File: f, min: appendFrom, pos: start}
+	}
 	if limit > 0 {
 		f = &limitedFile{File: f, left: limit}
 	}
@@ -311,7 +327,7 @@ func (u *UserFs) Mkdir(name string, perm os.FileMode) error {
 	if m == nil || rest == "/" {
 		return &fs.PathError{Op: "mkdir", Path: name, Err: fs.ErrExist}
 	}
-	if !m.Perm.Has(PermWrite) {
+	if !m.Perm.Has(PermMkdir) {
 		return errPerm("mkdir", name)
 	}
 	if perm == 0 {
@@ -333,7 +349,7 @@ func (u *UserFs) MkdirAll(name string, perm os.FileMode) error {
 	if m == nil || rest == "/" {
 		return nil
 	}
-	if !m.Perm.Has(PermWrite) {
+	if !m.Perm.Has(PermMkdir) {
 		return errPerm("mkdir", name)
 	}
 	if perm == 0 {
@@ -400,7 +416,7 @@ func (u *UserFs) Discard(name string) error {
 	if err != nil {
 		return err
 	}
-	if m == nil || rest == "/" || !m.Perm.Has(PermWrite) {
+	if m == nil || rest == "/" || !m.Perm.Has(PermUpload) {
 		return errPerm("remove", name)
 	}
 	if err := m.Fs.Remove(rest); err != nil {
@@ -425,8 +441,8 @@ func (u *UserFs) Rename(oldname, newname string) error {
 	if om == nil || nm == nil || orest == "/" || nrest == "/" {
 		return errPerm("rename", oldname)
 	}
-	if !om.Perm.Has(PermDelete) || !nm.Perm.Has(PermWrite) {
-		return errPerm("rename", oldname)
+	if err := renameAllowed(om, orest, nm, nrest); err != nil {
+		return errPerm(err.Error(), oldname)
 	}
 	from, to := Target{User: u.user, Mount: om, Path: orest}, Target{User: u.user, Mount: nm, Path: nrest}
 	var kept *Preserved
@@ -466,7 +482,10 @@ func (u *UserFs) Copy(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	if sm == nil || dm == nil || drest == "/" || !sm.Perm.Has(PermRead) || !dm.Perm.Has(PermWrite) {
+	if sm == nil || dm == nil || drest == "/" || !sm.Perm.Has(PermDownload) || !dm.Perm.Has(PermUpload) {
+		return errPerm("copy", src)
+	}
+	if fi, err := sm.Fs.Stat(srest); err == nil && fi.IsDir() && !(sm.Perm.Has(PermList) && dm.Perm.Has(PermMkdir)) {
 		return errPerm("copy", src)
 	}
 	if _, err := dm.Fs.Stat(drest); err == nil {
@@ -503,7 +522,7 @@ func (u *UserFs) writable(op, name string) (*Mount, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	if m == nil || rest == "/" || !m.Perm.Has(PermWrite) {
+	if m == nil || rest == "/" || !m.Perm.Any(PermUpload|PermAppend|PermOverwrite) {
 		return nil, "", errPerm(op, name)
 	}
 	return m, rest, nil
@@ -675,4 +694,88 @@ func moveAcross(src afero.Fs, sp string, dst afero.Fs, dp string, created func(s
 		return err
 	}
 	return src.RemoveAll(sp)
+}
+
+// writeNeeds returns the right a write open needs: upload for a new (or
+// empty) file, overwrite to truncate a file with content, append to add to
+// one.
+func writeNeeds(fsys afero.Fs, rest string, flag int) (string, Perm) {
+	fi, err := fsys.Stat(rest)
+	if err != nil || fi.IsDir() || fi.Size() == 0 {
+		return "upload", PermUpload
+	}
+	if flag&os.O_TRUNC != 0 {
+		return "overwrite", PermOverwrite
+	}
+	// A write without O_APPEND at an offset (FTP REST+STOR, SFTP resume)
+	// counts as append; without the overwrite right OpenFile wraps the file
+	// in appendOnlyFile, so it cannot change bytes that were already there.
+	return "append", PermAppend
+}
+
+// appendOnlyFile refuses writes and truncation before min, the size the
+// file had when it was opened by a user who may append but not overwrite.
+type appendOnlyFile struct {
+	afero.File
+	min, pos int64
+}
+
+func (a *appendOnlyFile) Seek(off int64, whence int) (int64, error) {
+	n, err := a.File.Seek(off, whence)
+	if err == nil {
+		a.pos = n
+	}
+	return n, err
+}
+
+func (a *appendOnlyFile) Write(p []byte) (int, error) {
+	if a.pos < a.min {
+		return 0, errPerm("write", a.Name())
+	}
+	n, err := a.File.Write(p)
+	a.pos += int64(n)
+	return n, err
+}
+
+func (a *appendOnlyFile) WriteAt(p []byte, off int64) (int, error) {
+	if off < a.min {
+		return 0, errPerm("write", a.Name())
+	}
+	return a.File.WriteAt(p, off)
+}
+
+func (a *appendOnlyFile) WriteString(s string) (int, error) { return a.Write([]byte(s)) }
+
+func (a *appendOnlyFile) Truncate(size int64) error {
+	if size < a.min {
+		return errPerm("truncate", a.Name())
+	}
+	return a.File.Truncate(size)
+}
+
+// renameAllowed checks a rename or move. Inside one share it needs rename
+// (and overwrite when it replaces a file with content); a move to another
+// share also needs download and delete on the source and upload (plus mkdir
+// for a folder) on the destination.
+func renameAllowed(om *Mount, orest string, nm *Mount, nrest string) error {
+	if !om.Perm.Has(PermRename) {
+		return errors.New("rename")
+	}
+	if om == nm {
+		if fi, err := nm.Fs.Stat(nrest); err == nil && !fi.IsDir() && fi.Size() > 0 && !strings.EqualFold(orest, nrest) && !nm.Perm.Has(PermOverwrite) {
+			return errors.New("overwrite")
+		}
+		return nil
+	}
+	if !om.Perm.Has(PermDownload | PermDelete) {
+		return errors.New("move")
+	}
+	need := PermUpload
+	if fi, err := om.Fs.Stat(orest); err == nil && fi.IsDir() {
+		need |= PermMkdir
+	}
+	if !nm.Perm.Has(need) {
+		return errors.New("move")
+	}
+	return nil
 }

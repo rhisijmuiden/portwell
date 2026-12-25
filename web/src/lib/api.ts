@@ -77,7 +77,8 @@ export interface UpdateStatus {
 
 // ---------------------------------------------------------------- phase 2
 
-export type Perm = 'read' | 'write' | 'delete'
+/** Fine-grained rights, see docs/dev/permissions-contract.md. */
+export type Perm = 'list' | 'download' | 'upload' | 'append' | 'overwrite' | 'rename' | 'delete' | 'mkdir'
 export type Protocol = 'ftp' | 'ftps' | 'sftp' | 'scp' | 'webdav' | 'web'
 
 export interface User {
@@ -193,6 +194,9 @@ export interface UserFolder {
   path: string
   permissions: Perm[]
 }
+
+/** A share permission set directly for one user (overrides groups). */
+export interface UserGrant { shareId: string; shareName: string; permissions: Perm[] }
 
 export interface UserFolderInput { id?: string; name: string; backendId: string; path: string; permissions: Perm[] }
 
@@ -506,6 +510,8 @@ export const api = {
   revokeUserAppPassword: (id: string, pid: string) => request<{ ok: boolean }>('DELETE', `/users/${enc(id)}/app-passwords/${enc(pid)}`),
   revokeUserSSHKey: (id: string, kid: string) => request<{ ok: boolean }>('DELETE', `/users/${enc(id)}/ssh-keys/${enc(kid)}`),
   userAccess: (id: string) => request<ShareAccess[]>('GET', `/users/${enc(id)}/access`),
+  userGrants: (id: string) => request<UserGrant[]>('GET', `/users/${enc(id)}/grants`),
+  setUserGrants: (id: string, grants: { shareId: string; permissions: Perm[] }[]) => request<UserGrant[]>('PUT', `/users/${enc(id)}/grants`, grants),
   userFolders: (id: string) => request<UserFolder[]>('GET', `/users/${enc(id)}/folders`),
   setUserFolders: (id: string, folders: UserFolderInput[]) => request<UserFolder[]>('PUT', `/users/${enc(id)}/folders`, folders),
 

@@ -84,7 +84,7 @@ func TestAdminAndUserFlow(t *testing.T) {
 		"grants": []map[string]any{{"subjectType": "group", "subjectId": groupID, "permissions": nil}},
 	}, 201)
 	grants := sh["grants"].([]any)
-	if eff := grants[0].(map[string]any)["effective"].([]any); len(eff) != 2 {
+	if eff := grants[0].(map[string]any)["effective"].([]any); len(eff) != 4 { // read,write = list,download,upload,mkdir
 		t.Fatalf("effective perms: %v", eff)
 	}
 	admin.do("POST", "/api/v1/shares", map[string]any{"name": "bad/name", "backendId": backendID}, 400)

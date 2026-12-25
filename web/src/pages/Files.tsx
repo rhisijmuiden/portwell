@@ -94,8 +94,13 @@ export function Files() {
   const searching = debounced.length >= 2
   const perms = list.data?.permissions ?? []
   const atRoot = path === '/'
-  const canWrite = !atRoot && perms.includes('write')
+  // Upload/drop needs `upload`, new folder `mkdir`, rename/move `rename`.
+  const canWrite = !atRoot && perms.includes('upload')
+  const canMkdir = !atRoot && perms.includes('mkdir')
+  const canRename = !atRoot && perms.includes('rename')
   const canDelete = !atRoot && perms.includes('delete')
+  const canDownload = atRoot || perms.includes('download')
+  const readOnly = !atRoot && !canWrite && !canMkdir && !canRename && !canDelete
 
   const entries = useMemo(() => {
     const src = searching ? (search.data?.entries ?? []) : (list.data?.entries ?? [])
@@ -181,7 +186,7 @@ export function Files() {
         setSelected(new Set(entries.map((e) => e.path)))
       } else if (ev.key === 'Escape') setSelected(new Set())
       else if ((ev.key === 'Delete' || ev.key === 'Backspace') && selected.size && canDelete) setDialog({ kind: 'delete', paths: [...selected] })
-      else if (ev.key === 'F2' && selEntries.length === 1 && canDelete) setDialog({ kind: 'rename', entry: selEntries[0] })
+      else if (ev.key === 'F2' && selEntries.length === 1 && canRename) setDialog({ kind: 'rename', entry: selEntries[0] })
       else if (ev.key === 'Enter' && selEntries.length === 1) open(selEntries[0])
       else if (ev.key === 'Backspace' && !atRoot) go(parentOf(path))
     }
@@ -256,13 +261,13 @@ export function Files() {
     const rootShare = parentOf(e.path) === '/'
     return [
       { key: 'open', icon: e.isDir ? FolderInput : Eye, label: e.isDir ? t('files.open') : t('files.preview'), run: () => open(e), hidden: multi },
-      { key: 'download', icon: Download, label: multi || e.isDir ? t('files.downloadZip') : t('files.download'), run: () => download(paths) },
+      { key: 'download', icon: Download, label: multi || e.isDir ? t('files.downloadZip') : t('files.download'), run: () => download(paths), hidden: !canDownload },
       { key: 'share', icon: Link2, label: t('files.shareLink'), run: () => setDialog({ kind: 'share', entry: e }), hidden: multi || rootShare },
       { key: 'request', icon: RequestIcon, label: t('request.action'), run: () => setDialog({ kind: 'request', entry: e }), hidden: multi || !e.isDir },
       { key: 'versions', icon: VersionsIcon, label: t('versions.action'), run: () => setDialog({ kind: 'versions', entry: e }), hidden: multi || e.isDir },
-      { key: 'rename', icon: Pencil, label: t('files.rename'), run: () => setDialog({ kind: 'rename', entry: e }), hidden: multi || rootShare || !canDelete },
-      { key: 'move', icon: FolderUp, label: t('files.moveTo'), run: () => setDialog({ kind: 'move', paths }), hidden: rootShare || !canDelete },
-      { key: 'copy', icon: Copy, label: t('files.copyTo'), run: () => setDialog({ kind: 'copy', paths }), hidden: rootShare },
+      { key: 'rename', icon: Pencil, label: t('files.rename'), run: () => setDialog({ kind: 'rename', entry: e }), hidden: multi || rootShare || !canRename },
+      { key: 'move', icon: FolderUp, label: t('files.moveTo'), run: () => setDialog({ kind: 'move', paths }), hidden: rootShare || !canRename },
+      { key: 'copy', icon: Copy, label: t('files.copyTo'), run: () => setDialog({ kind: 'copy', paths }), hidden: rootShare || !canDownload },
       { key: 'delete', icon: Trash2, label: t('files.delete'), run: () => setDialog({ kind: 'delete', paths }), danger: true, hidden: rootShare || !canDelete },
     ].filter((a) => !a.hidden)
   }
@@ -346,10 +351,10 @@ export function Files() {
                   </Menu>
                 )}
               </div>
-              <Button size="sm" icon={<FolderPlus className="size-4" />} disabled={!canWrite} onClick={() => setDialog({ kind: 'mkdir' })}>
+              <Button size="sm" icon={<FolderPlus className="size-4" />} disabled={!canMkdir} onClick={() => setDialog({ kind: 'mkdir' })}>
                 <span className="hidden sm:inline">{t('files.newFolder')}</span>
               </Button>
-              {!atRoot && !canWrite && list.data && <Badge>{t('files.readOnly')}</Badge>}
+              {readOnly && list.data && <Badge>{t('files.readOnly')}</Badge>}
             </div>
           )}
           <div className="relative w-full sm:w-56">

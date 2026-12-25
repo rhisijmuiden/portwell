@@ -195,10 +195,33 @@
     "justNow": "zojuist"
   },
   "perm": {
-    "read": "Lezen",
-    "write": "Schrijven",
+    "list": "Lijst tonen",
+    "listDesc": "Zien wat er in een map staat",
+    "download": "Downloaden",
+    "downloadDesc": "Bestanden openen, bekijken, kopiëren en downloaden",
+    "upload": "Uploaden",
+    "uploadDesc": "Nieuwe bestanden toevoegen",
+    "append": "Aanvullen",
+    "appendDesc": "Aan bestaande bestanden toevoegen en uploads hervatten",
+    "overwrite": "Overschrijven",
+    "overwriteDesc": "Bestaande bestanden vervangen",
+    "rename": "Hernoemen/verplaatsen",
+    "renameDesc": "Bestanden en mappen hernoemen en verplaatsen",
     "delete": "Verwijderen",
-    "none": "Geen toegang"
+    "deleteDesc": "Bestanden en mappen verwijderen",
+    "mkdir": "Map maken",
+    "mkdirDesc": "Nieuwe mappen aanmaken",
+    "none": "Geen toegang",
+    "preset": "Rechtenset",
+    "rights": "Rechten",
+    "customise": "Aanpassen",
+    "presets": {
+      "readOnly": "Alleen lezen",
+      "uploadOnly": "Alleen uploaden",
+      "readWrite": "Lezen en schrijven",
+      "full": "Volledige toegang",
+      "custom": "Aangepast"
+    }
   },
   "invite": {
     "title": "Welkom, {{name}}",
@@ -309,7 +332,19 @@
       "path": "Map op de opslag",
       "pathHint": "Bestaat de map nog niet, dan wordt hij bij opslaan aangemaakt.",
       "permissions": "Rechten",
-      "needRead": "Minimaal Lezen is nodig."
+      "needRead": "Minimaal Lijst tonen is nodig."
+    },
+    "grants": {
+      "title": "Rechten per share",
+      "desc": "Stel de rechten van deze gebruiker op een share rechtstreeks in. Dit vervangt wat de gebruiker daar via groepen krijgt, zodat je één persoon meer of minder rechten geeft zonder aparte groep.",
+      "add": "Share toevoegen",
+      "empty": "Geen rechten ingesteld voor deze gebruiker. De rechten van de groepen gelden.",
+      "noShares": "Er zijn nog geen shares.",
+      "viaGroups": "Via groepen:",
+      "nothingViaGroups": "niets",
+      "hasViaGroups": "heeft toegang via groepen",
+      "remove": "Verwijderen (weer groepsrechten gebruiken)",
+      "noAccess": "Geen toegang (gaat voor op groepen)."
     }
   },
   "groups": {
