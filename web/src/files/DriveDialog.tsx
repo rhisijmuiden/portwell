@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { CopyField, Field, Input, Modal, Select } from '../components/form'
+import { LinkedPassword } from '../components/M365'
 import { api, fileUrl } from '../lib/api'
 
 type OS = 'windows' | 'mac' | 'linux'
@@ -54,6 +55,16 @@ export function DriveDialog({ open, onClose }: { open: boolean; onClose: () => v
             ))}
           </div>
 
+          {d?.m365?.available ? (
+            <LinkedPassword
+              key={os}
+              className="mb-5"
+              name={t('m365.driveName', { os: tabs.find((x) => x.key === os)!.label })}
+              protocols={os === 'linux' ? ['webdav', 'sftp'] : ['webdav']}
+              username={d.username}
+              returnTo="/account?drive=1"
+            />
+          ) : (
           <div className="mb-5 flex items-start gap-3 rounded-lg border border-border bg-surface-2/60 p-3 text-[13px]">
             <KeyRound className="mt-0.5 size-4 shrink-0 text-primary" />
             <div>
@@ -64,6 +75,7 @@ export function DriveDialog({ open, onClose }: { open: boolean; onClose: () => v
               </div>
             </div>
           </div>
+          )}
 
           {os === 'windows' && d && (
             <div className="space-y-5">
@@ -88,7 +100,7 @@ export function DriveDialog({ open, onClose }: { open: boolean; onClose: () => v
                   </a>
                 </div>
                 <ol className="mt-3 list-decimal space-y-1 pl-5 text-[12.5px] text-muted">
-                  {(t('drive.scriptSteps', { returnObjects: true, letter }) as string[]).map((s) => <li key={s}>{s}</li>)}
+                  {(t('drive.scriptSteps', { returnObjects: true, letter }) as string[]).map((s, i) => (d.m365?.available && i === 2 ? t('m365.scriptPaste', { letter }) : s)).map((s) => <li key={s}>{s}</li>)}
                 </ol>
               </div>
               <details className="group rounded-lg border border-border">

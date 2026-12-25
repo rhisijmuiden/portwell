@@ -49,14 +49,24 @@ func (s *Server) handleDriveScript(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, "The server address, user name or label contains characters a script cannot use.")
 		return
 	}
-	script := driveScript(dav, letter, u.Username, label)
+	script := driveScript(dav, letter, u.Username, label, s.microsoftStatus(r, u).Available)
 	name := fmt.Sprintf("Portwell-%s-drive.cmd", letter)
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 	w.Write([]byte(script))
 }
 
-func driveScript(dav *url.URL, letter, username, label string) string {
+func driveScript(dav *url.URL, letter, username, label string, microsoft bool) string {
+	hint := []string{
+		`echo  Sign in with your Portwell user name and an app password`,
+		`echo  (create one under My account ^> App passwords).`,
+	}
+	if microsoft {
+		hint = []string{
+			`echo  Paste the Microsoft 365 linked password that the website shows`,
+			`echo  under Map drive. It keeps working, you only enter it once.`,
+		}
+	}
 	https := dav.Scheme == "https"
 	host := dav.Hostname()
 	ssl := ""
@@ -99,8 +109,8 @@ func driveScript(dav *url.URL, letter, username, label string) string {
 		``,
 		`rem Step 2: map the drive as you (not as administrator), so Explorer shows it.`,
 		`if exist ` + letter + `:\ net use ` + letter + `: /delete /y >nul 2>&1`,
-		`echo  Sign in with your Portwell user name and an app password`,
-		`echo  (create one under My account ^> App passwords).`,
+		hint[0],
+		hint[1],
 		`echo.`,
 		`net use ` + letter + `: "` + dav.String() + `" /user:"` + username + `" * /persistent:yes`,
 		`if errorlevel 1 (`,

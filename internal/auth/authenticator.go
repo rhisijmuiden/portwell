@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -33,6 +34,17 @@ type Authenticator struct {
 	AllowAccountPassword func() bool
 	// OnFailure is called after a failed attempt (activity log).
 	OnFailure func(protocol, username, remoteIP, reason string)
+	// CheckMicrosoft asks whether Entra ID still accepts the user's sign-in
+	// (nil: linked passwords and sign-in codes never work).
+	CheckMicrosoft func(ctx context.Context, u *store.User) error
+	// MicrosoftStrict reports whether ordinary app passwords and SSH keys
+	// of Entra ID accounts need that check too.
+	MicrosoftStrict func(ctx context.Context) bool
+	// Codes are the one-time codes for SFTP (nil: off).
+	Codes *SignInCodes
+
+	mu       sync.Mutex
+	refusals map[string]time.Time // user id -> last logged refusal
 }
 
 // Result is a successful sign-in.
@@ -40,6 +52,43 @@ type Result struct {
 	User   *store.User
 	Method string // password | app-password | ssh-key
 	Detail string // app password or key name
+	// Microsoft is set when the session depends on the user's Microsoft
+	// 365 sign-in, so it must end when that is withdrawn.
+	Microsoft bool
+}
+
+// refusalLogEvery limits how often a refused Microsoft sign-in is logged
+// per user: Windows Explorer keeps trying in the background.
+const refusalLogEvery = 10 * time.Minute
+
+// microsoft checks the user's Microsoft 365 sign-in. A refusal is not a
+// wrong password, so the brute-force protection does not count it.
+func (a *Authenticator) microsoft(ctx context.Context, protocol string, u *store.User, ip string) error {
+	err := errors.New("microsoft 365 file access is not available")
+	if a.CheckMicrosoft != nil {
+		err = a.CheckMicrosoft(ctx, u)
+	}
+	if err == nil {
+		return nil
+	}
+	now := time.Now()
+	a.mu.Lock()
+	logIt := now.Sub(a.refusals[u.ID]) >= refusalLogEvery
+	if logIt {
+		if a.refusals == nil {
+			a.refusals = map[string]time.Time{}
+		}
+		a.refusals[u.ID] = now
+	}
+	a.mu.Unlock()
+	if logIt && a.OnFailure != nil {
+		a.OnFailure(protocol, u.Username, ip, err.Error())
+	}
+	return ErrReauth
+}
+
+func (a *Authenticator) strictFor(ctx context.Context, u *store.User) bool {
+	return u.Source == "entra" && a.MicrosoftStrict != nil && a.MicrosoftStrict(ctx)
 }
 
 func (a *Authenticator) fail(protocol, user, ip, reason string) {
@@ -77,12 +126,26 @@ func (a *Authenticator) Password(ctx context.Context, protocol, username, secret
 				continue
 			}
 			if equalHash(h, ap.Hash) {
+				ms := ap.Linked || a.strictFor(ctx, u)
+				if ms {
+					if err := a.microsoft(ctx, protocol, u, ip); err != nil {
+						return nil, err
+					}
+				}
 				a.Limiter.Success(ip, username)
 				_ = a.Store.TouchAppPassword(ctx, ap.ID)
 				_ = a.Store.TouchLogin(ctx, u.ID)
-				return &Result{User: u, Method: "app-password", Detail: ap.Name}, nil
+				return &Result{User: u, Method: "app-password", Detail: ap.Name, Microsoft: ms}, nil
 			}
 		}
+	}
+	if protocol == ProtoSFTP && a.Codes.redeem(u.ID, secret) {
+		if err := a.microsoft(ctx, protocol, u, ip); err != nil {
+			return nil, err
+		}
+		a.Limiter.Success(ip, username)
+		_ = a.Store.TouchLogin(ctx, u.ID)
+		return &Result{User: u, Method: "microsoft-365", Microsoft: true}, nil
 	}
 	allowPw := a.AllowAccountPassword == nil || a.AllowAccountPassword()
 	// With two-factor sign-in the account password alone must not open the
@@ -94,6 +157,9 @@ func (a *Authenticator) Password(ctx context.Context, protocol, username, secret
 		a.Limiter.Success(ip, username)
 		_ = a.Store.TouchLogin(ctx, u.ID)
 		return &Result{User: u, Method: "password"}, nil
+	}
+	if u.Source != "local" || !u.HasPassword() || !allowPw {
+		VerifyPassword(dummyHash, secret) // take as long as for other accounts
 	}
 	a.fail(protocol, username, ip, "wrong password")
 	return nil, ErrInvalid
@@ -118,7 +184,9 @@ func (a *Authenticator) LocalPassword(ctx context.Context, username, password, i
 	return u, nil
 }
 
-// PublicKey verifies an SSH key for SFTP/SCP.
+// PublicKey looks up an SSH key for SFTP/SCP. SSH clients offer keys before
+// they prove they own them, so when Result.Microsoft is set the caller must
+// call ConfirmMicrosoft after that proof.
 func (a *Authenticator) PublicKey(ctx context.Context, username string, key ssh.PublicKey, ip string) (*Result, error) {
 	if a.Limiter.Blocked(ProtoSFTP, ip, username) {
 		return nil, ErrLocked
@@ -134,7 +202,17 @@ func (a *Authenticator) PublicKey(ctx context.Context, username string, key ssh.
 	}
 	_ = a.Store.TouchSSHKey(ctx, k.ID)
 	_ = a.Store.TouchLogin(ctx, u.ID)
-	return &Result{User: u, Method: "ssh-key", Detail: k.Name}, nil
+	return &Result{User: u, Method: "ssh-key", Detail: k.Name, Microsoft: a.strictFor(ctx, u)}, nil
+}
+
+// ConfirmMicrosoft checks the Microsoft 365 sign-in of a user whose key has
+// been verified.
+func (a *Authenticator) ConfirmMicrosoft(ctx context.Context, protocol, userID, ip string) error {
+	u, err := a.Store.GetUser(ctx, userID)
+	if err != nil || u.Disabled {
+		return ErrInvalid
+	}
+	return a.microsoft(ctx, protocol, u, ip)
 }
 
 // ParseAuthorizedKey validates an OpenSSH public key line.

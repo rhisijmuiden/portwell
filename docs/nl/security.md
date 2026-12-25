@@ -19,6 +19,7 @@ Na *N* mislukte inlogpogingen voor één gebruikersnaam vanaf één adres binnen
 Lokale accounts zetten dit aan onder **Mijn account** en krijgen daarbij 10 herstelcodes die elk één keer werken. Het beleid kan *optioneel*, *verplicht voor beheerders* of *verplicht voor iedereen* zijn. Als het verplicht is, stellen gebruikers het in bij de volgende keer dat ze inloggen. Uitgenodigde gebruikers doen dat direct nadat ze een wachtwoord hebben gekozen.
 
 - Microsoft 365-accounts gebruiken de MFA van Microsoft en vallen hier niet onder.
+- Die inlog werkt ook voor de webdisk, FTP en SFTP, zie [Microsoft 365](../microsoft-365.md#webdisk-ftp-and-sftp) (Engels).
 - Staat inloggen in twee stappen aan, dan accepteren FTP, SFTP en WebDAV het accountwachtwoord niet meer. Alleen app-wachtwoorden en SSH-sleutels werken dan nog.
 - Is een gebruiker zijn telefoon kwijt? Dan reset een beheerder het in het gebruikersvenster. Het admin-token (`portwell reset-token`) is de noodtoegang.
 

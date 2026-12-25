@@ -50,6 +50,30 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
 
+  vulnerabilities:
+    name: Known vulnerabilities (Go)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # Accepted because no fixed version exists:
+      # GO-2026-5051 (go-smb2 ReadDir panic): caught in internal/vfs/smb.go.
+      - name: govulncheck
+        env:
+          ACCEPTED: GO-2026-5051
+        run: |
+          set +e
+          go run golang.org/x/vuln/cmd/govulncheck@latest ./... | tee vuln.txt
+          code=${PIPESTATUS[0]}
+          set -e
+          test "$code" = 0 && exit 0
+          found=$(grep -oE '^Vulnerability #[0-9]+: GO-[0-9-]+' vuln.txt | sed 's/.*: //' | sort -u)
+          test -n "$found" || { echo "govulncheck did not finish"; exit 1; }
+          new=$(echo "$found" | grep -vxE "$ACCEPTED" || true)
+          test -z "$new" || { echo "Not accepted: $new"; exit 1; }
+
   ntfs:
     name: NTFS permissions (Windows)
     runs-on: windows-latest

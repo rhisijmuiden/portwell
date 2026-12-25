@@ -3,6 +3,8 @@ import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 import en from './locales/en.json'
 import nl from './locales/nl.json'
+import m365En from './locales/m365.en.json'
+import m365Nl from './locales/m365.nl.json'
 import protectionEn from './locales/protection.en.json'
 import protectionNl from './locales/protection.nl.json'
 
@@ -25,8 +27,8 @@ export function merge(base: Tree, extra: Tree): Tree {
 }
 
 export const resources = {
-  en: { translation: merge(en as Tree, protectionEn as Tree) },
-  nl: { translation: merge(nl as Tree, protectionNl as Tree) },
+  en: { translation: merge(merge(en as Tree, protectionEn as Tree), m365En as Tree) },
+  nl: { translation: merge(merge(nl as Tree, protectionNl as Tree), m365Nl as Tree) },
 } as const
 
 i18n

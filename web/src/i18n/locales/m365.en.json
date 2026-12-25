@@ -1,0 +1,52 @@
+{
+  "m365": {
+    "title": "Microsoft 365 for drives and apps",
+    "desc": "One password for your drive, FTP and SFTP that works as long as your Microsoft sign-in is valid.",
+    "linked": "Microsoft 365",
+    "statusOk": "Connected",
+    "statusNone": "Not connected",
+    "statusReauth": "Sign in again",
+    "okText": "Portwell checks your Microsoft sign-in in the background. You only store the password once.",
+    "checked": "Last checked {{time}}.",
+    "noneText": "Sign in with Microsoft once to use your drive, FTP and SFTP with your work account.",
+    "reauthText": "Microsoft wants you to sign in again. Your drive and apps then continue with the same password.",
+    "strictText": "Until then, your other app passwords and SSH keys don't work either.",
+    "signIn": "Sign in with Microsoft",
+    "create": "Create password",
+    "createHint": "For Explorer, FileZilla, WinSCP and other clients.",
+    "ready": "Copy the password now and store it in your client. You won't be able to see it again.",
+    "passwordName": "Drive and apps",
+    "driveName": "Drive on {{os}}",
+    "driveHint": "Create a password for this drive. It works as long as your Microsoft sign-in is valid.",
+    "scriptPaste": "Paste the password you created above. Drive {{letter}}: opens in Explorer and comes back after a restart.",
+    "codeLink": "Get an SFTP sign-in code",
+    "signInFailed": "Signing in with Microsoft did not work",
+    "connect": {
+      "title": "Sign in to SFTP",
+      "desc": "Get a code here and type it into your SFTP or SCP client.",
+      "get": "Get code",
+      "getNew": "Get new code",
+      "intro": "Your client asks for a sign-in code. It works once, for 5 minutes.",
+      "enter": "Enter this code in your client, with user name {{username}}.",
+      "copy": "Copy code",
+      "copied": "Copied",
+      "left": "Valid for {{time}}",
+      "expired": "This code has expired.",
+      "private": "Only use the code in your own client. Never give it to anyone else.",
+      "again": "Some clients open extra connections and ask for a new code each time. A password from My account avoids that.",
+      "account": "Go to My account",
+      "unavailable": "Sign-in codes are not available",
+      "unavailableDesc": "This works for Microsoft 365 accounts when an administrator has turned it on. Use an app password or SSH key instead."
+    },
+    "admin": {
+      "fileAccess": "Microsoft 365 for drives, FTP and SFTP",
+      "fileAccessDesc": "Users get a password that only works while Microsoft accepts their sign-in, and can sign in to SFTP through the browser.",
+      "consent": "Portwell asks Microsoft for the extra permission offline_access. Depending on your tenant, an administrator has to grant consent for it first.",
+      "interval": "Check with Microsoft every (minutes)",
+      "intervalHint": "5 to 1440. If you disable an account or choose Revoke sessions in Entra ID, access ends at the next check. A password change alone does not end it.",
+      "strict": "Also apply to app passwords and SSH keys",
+      "strictDesc": "Existing app passwords and SSH keys of Microsoft 365 users also need a valid Microsoft sign-in.",
+      "strictWarn": "After you save, Microsoft 365 users can't use drives, FTP or SFTP until they have signed in on this website once. This includes scripts that use their accounts."
+    }
+  }
+}

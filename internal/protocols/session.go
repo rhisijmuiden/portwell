@@ -32,6 +32,27 @@ type Deps struct {
 	Guard *security.Guard
 	// Bandwidth throttles transfers (nil: unlimited).
 	Bandwidth *bandwidth.Manager
+	// MicrosoftSignIn reports whether people can use their Microsoft 365
+	// sign-in here, and the page to do that ("" when the address is not
+	// known yet). Nil: off.
+	MicrosoftSignIn func() (on bool, page string)
+}
+
+// microsoftSignIn is the nil-safe form of Deps.MicrosoftSignIn.
+func (d *Deps) microsoftSignIn() (on bool, page string) {
+	if d.MicrosoftSignIn == nil {
+		return false, ""
+	}
+	return d.MicrosoftSignIn()
+}
+
+// reauthMessage tells a user how to get their access back.
+func (d *Deps) reauthMessage() string {
+	where := "on the Portwell website"
+	if _, page := d.microsoftSignIn(); page != "" {
+		where = "at " + page
+	}
+	return "Sign in with Microsoft again " + where + ". After that your current password works again."
 }
 
 // allowed reports whether the address may use protocol.
@@ -56,6 +77,7 @@ type SessionOptions struct {
 	RemoteAddr string
 	Client     string
 	Method     string
+	Microsoft  bool // depends on the Microsoft 365 sign-in
 	PathFn     func() string
 	CloseFn    func()
 }
@@ -68,7 +90,7 @@ func OpenSession(ctx context.Context, d *Deps, u *store.User, o SessionOptions) 
 	}
 	conn := d.Presence.Add(presence.Info{
 		UserID: u.ID, Username: u.Username, DisplayName: u.DisplayName, Protocol: o.Protocol,
-		RemoteAddr: o.RemoteAddr, Client: o.Client, PathFn: o.PathFn, CloseFn: o.CloseFn,
+		RemoteAddr: o.RemoteAddr, Client: o.Client, PathFn: o.PathFn, CloseFn: o.CloseFn, Microsoft: o.Microsoft,
 	})
 	ip := hostOnly(o.RemoteAddr)
 	view = view.WithHooks(vfs.Hooks{

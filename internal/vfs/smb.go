@@ -100,13 +100,25 @@ func isConnErr(err error) bool {
 	return strings.Contains(m, "broken pipe") || strings.Contains(m, "connection reset") || strings.Contains(m, "use of closed")
 }
 
+// guardSMB turns a panic of the SMB library into an error: a file server
+// that sends a broken folder listing can cause one (GO-2026-5051, no fixed
+// version of the library exists).
+func guardSMB(sh *smb2.Share, fn func(sh *smb2.Share) error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("the SMB server sent an invalid answer: %v", r)
+		}
+	}()
+	return fn(sh)
+}
+
 func (s *smbFs) do(fn func(sh *smb2.Share) error) error {
 	for attempt := 0; ; attempt++ {
 		sh, err := s.get()
 		if err != nil {
 			return err
 		}
-		err = fn(sh)
+		err = guardSMB(sh, fn)
 		if attempt == 0 && isConnErr(err) {
 			s.reset()
 			continue
@@ -144,6 +156,27 @@ type smbFile struct{ *smb2.File }
 
 func (f smbFile) ReadFrom(r io.Reader) (int64, error) {
 	return f.File.ReadFrom(struct{ io.Reader }{r})
+}
+
+// Readdir and Readdirnames are guarded like the calls on the share.
+func (f smbFile) Readdir(n int) (fis []fs.FileInfo, err error) {
+	gerr := guardSMB(nil, func(*smb2.Share) error {
+		fis, err = f.File.Readdir(n)
+		return nil
+	})
+	if gerr != nil {
+		return nil, gerr
+	}
+	return fis, err
+}
+
+func (f smbFile) Readdirnames(n int) ([]string, error) {
+	fis, err := f.Readdir(n)
+	names := make([]string, len(fis))
+	for i, fi := range fis {
+		names[i] = fi.Name()
+	}
+	return names, err
 }
 
 func (f smbFile) WriteTo(w io.Writer) (int64, error) {

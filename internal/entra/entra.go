@@ -14,9 +14,11 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/rhisijmuiden/portwell/internal/secret"
 	"github.com/rhisijmuiden/portwell/internal/store"
@@ -47,12 +49,24 @@ type Settings struct {
 	SyncIntervalMinutes int `json:"syncIntervalMinutes"`
 	// DefaultGroupID is added to new accounts.
 	DefaultGroupID string `json:"defaultGroupId"`
+	// FileAccess lets users sign in to WebDAV, FTP and SFTP on the strength
+	// of their Microsoft sign-in: linked app passwords and one-time codes.
+	// It asks for the offline_access permission at sign-in.
+	FileAccess bool `json:"fileAccess"`
+	// FileAccessStrict makes ordinary app passwords and SSH keys of Entra
+	// accounts depend on the Microsoft sign-in as well.
+	FileAccessStrict bool `json:"fileAccessStrict"`
+	// FileAccessCheckMinutes is how often Entra ID is asked again.
+	FileAccessCheckMinutes int `json:"fileAccessCheckMinutes"`
 }
 
 var guidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // Validate checks the settings when enabled.
 func (s Settings) Validate() error {
+	if s.FileAccessCheckMinutes < 5 || s.FileAccessCheckMinutes > 1440 {
+		return errors.New("the Microsoft 365 check interval must be between 5 and 1440 minutes")
+	}
 	if !s.Enabled {
 		return nil
 	}
@@ -76,6 +90,10 @@ type Service struct {
 	st  *store.Store
 	box *secret.Box
 	log *slog.Logger
+	// authority is the Microsoft sign-in host (replaced in tests).
+	authority string
+	// checks runs one Entra ID check per user at a time.
+	checks singleflight.Group
 	// OnUserDisabled is called when sync disables an account.
 	OnUserDisabled func(userID string)
 
@@ -84,16 +102,18 @@ type Service struct {
 	provKey  string
 	sync     SyncStatus
 	syncing  bool
+	// checkFailed remembers when a check got no answer.
+	checkFailed map[string]time.Time
 }
 
 // New returns a service.
 func New(st *store.Store, box *secret.Box, log *slog.Logger) *Service {
-	return &Service{st: st, box: box, log: log}
+	return &Service{st: st, box: box, log: log, authority: "https://login.microsoftonline.com", checkFailed: map[string]time.Time{}}
 }
 
 // Load returns the settings with the client secret decrypted.
 func (s *Service) Load(ctx context.Context) (Settings, error) {
-	set := Settings{AutoProvision: true, SyncIntervalMinutes: 60}
+	set := Settings{AutoProvision: true, SyncIntervalMinutes: 60, FileAccessCheckMinutes: defaultCheckMinutes}
 	raw, err := s.st.GetSetting(ctx, SettingsKey)
 	if errors.Is(err, store.ErrNotFound) {
 		return set, nil
@@ -108,6 +128,9 @@ func (s *Service) Load(ctx context.Context) (Settings, error) {
 		return set, err
 	}
 	set.ClientSecret = sec
+	if set.FileAccessCheckMinutes == 0 {
+		set.FileAccessCheckMinutes = defaultCheckMinutes
+	}
 	return set, nil
 }
 
@@ -117,15 +140,27 @@ func (s *Service) Save(ctx context.Context, set Settings) error {
 	for i, d := range set.AllowedDomains {
 		set.AllowedDomains[i] = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(d), "@"))
 	}
+	if set.FileAccessCheckMinutes == 0 {
+		set.FileAccessCheckMinutes = defaultCheckMinutes
+	}
 	if err := set.Validate(); err != nil {
+		return err
+	}
+	old, err := s.Load(ctx)
+	if err != nil {
 		return err
 	}
 	set.ClientSecret = s.box.Seal(set.ClientSecret)
 	b, _ := json.Marshal(set)
+	// Links first: if that fails, the settings stay as they were and saving
+	// again tries both.
+	if err := s.dropLinks(ctx, old, set); err != nil {
+		return err
+	}
 	return s.st.SetSetting(ctx, SettingsKey, string(b))
 }
 
-func issuer(tenant string) string { return "https://login.microsoftonline.com/" + tenant + "/v2.0" }
+func (s *Service) issuer(tenant string) string { return s.authority + "/" + tenant + "/v2.0" }
 
 func (s *Service) oidcProvider(ctx context.Context, tenant string) (*oidc.Provider, error) {
 	s.mu.Lock()
@@ -133,7 +168,7 @@ func (s *Service) oidcProvider(ctx context.Context, tenant string) (*oidc.Provid
 	if s.provider != nil && s.provKey == tenant {
 		return s.provider, nil
 	}
-	p, err := oidc.NewProvider(ctx, issuer(tenant))
+	p, err := oidc.NewProvider(ctx, s.issuer(tenant))
 	if err != nil {
 		return nil, fmt.Errorf("entra id discovery: %w", err)
 	}
@@ -146,12 +181,16 @@ func (s *Service) oauthConfig(ctx context.Context, set Settings, redirect string
 	if err != nil {
 		return nil, nil, err
 	}
+	scopes := []string{oidc.ScopeOpenID, "profile", "email", "User.Read"}
+	if set.FileAccess {
+		scopes = append(scopes, oidc.ScopeOfflineAccess)
+	}
 	return &oauth2.Config{
 		ClientID:     set.ClientID,
 		ClientSecret: set.ClientSecret,
 		Endpoint:     p.Endpoint(),
 		RedirectURL:  redirect,
-		Scopes:       []string{oidc.ScopeOpenID, "profile", "email", "User.Read"},
+		Scopes:       scopes,
 	}, p, nil
 }
 
@@ -271,6 +310,7 @@ func (s *Service) Callback(ctx context.Context, redirect, code string, flow Flow
 			}
 		}
 	}
+	s.saveLink(ctx, set, u, tok)
 	return u, nil
 }
 

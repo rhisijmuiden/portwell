@@ -146,7 +146,7 @@ func (f *ftpServer) AuthUser(cc ftpserver.ClientContext, user, pass string) (ftp
 		proto = "ftps"
 	}
 	sess, err := OpenSession(ctx, f.deps, res.User, SessionOptions{
-		Protocol: proto, RemoteAddr: remote, Client: cc.GetClientVersion(), Method: res.Method,
+		Protocol: proto, RemoteAddr: remote, Client: cc.GetClientVersion(), Method: res.Method, Microsoft: res.Microsoft,
 		PathFn: cc.Path, CloseFn: func() { cc.Close() },
 	})
 	if err != nil {
@@ -160,6 +160,9 @@ func (f *ftpServer) AuthUser(cc ftpserver.ClientContext, user, pass string) (ftp
 func (f *ftpServer) PostAuthMessage(_ ftpserver.ClientContext, _ string, authErr error) string {
 	if errors.Is(authErr, auth.ErrLocked) {
 		return "Too many failed attempts, try again later"
+	}
+	if errors.Is(authErr, auth.ErrReauth) {
+		return f.deps.reauthMessage()
 	}
 	if authErr != nil {
 		return "Sign-in failed. Use your app password (create one in the Portwell web interface)."

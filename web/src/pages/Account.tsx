@@ -2,12 +2,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Folder, HardDriveDownload, KeyRound, Laptop, Lock, Plus, Terminal, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router'
 import { Avatar, Checkbox, ConfirmButton, CopyField, ErrorNote, Field, Input, Modal, PermBadges, Select, Textarea } from '../components/form'
 import { Badge, Button, Card, CardHeader, Mono, PageHeader } from '../components/ui'
 import { api } from '../lib/api'
 import { formatDate, relativeTime } from '../lib/format'
 import { MicrosoftLogo } from './Login'
 import { DriveDialog } from '../files/DriveDialog'
+import { M365Card } from '../components/M365'
 import { TwoFactorCard } from '../components/TwoFactor'
 
 export function Account() {
@@ -55,6 +57,7 @@ export function Account() {
                 </div>
               )}
             </Card>
+            {u.source === 'entra' && <M365Card />}
             <ConnectCard />
             <AppPasswords />
             <SSHKeys />
@@ -72,7 +75,13 @@ export function Account() {
 
 function ConnectCard() {
   const { t } = useTranslation()
-  const [drive, setDrive] = useState(false)
+  // ?drive=1 reopens the dialog after signing in with Microsoft.
+  const [q, setQ] = useSearchParams()
+  const [drive, setDrive] = useState(q.has('drive'))
+  const closeDrive = () => {
+    setDrive(false)
+    if (q.has('drive')) setQ({}, { replace: true })
+  }
   const c = useQuery({ queryKey: ['connection-info'], queryFn: api.connectionInfo })
   const d = c.data
   if (!d) return null
@@ -89,7 +98,7 @@ function ConnectCard() {
         description={t('account.connectDesc', { username: d.username })}
         action={d.webdav.enabled ? <Button size="sm" icon={<HardDriveDownload className="size-4" />} onClick={() => setDrive(true)}>{t('files.mapDrive')}</Button> : undefined}
       />
-      <DriveDialog open={drive} onClose={() => setDrive(false)} />
+      <DriveDialog open={drive} onClose={closeDrive} />
       <div className="space-y-3 p-5">
         {rows.map((r) => (
           <div key={r.label} className="grid items-center gap-1.5 sm:grid-cols-[140px_1fr]">
@@ -133,7 +142,10 @@ function AppPasswords() {
         {list.data?.map((p) => (
           <li key={p.id} className="flex items-center gap-3 px-5 py-3">
             <div className="min-w-0 flex-1">
-              <div className="text-[13.5px] font-medium">{p.name}</div>
+              <div className="flex flex-wrap items-center gap-2 text-[13.5px] font-medium">
+                {p.name}
+                {p.linked && <Badge><MicrosoftLogo className="size-3" />{t('m365.linked')}</Badge>}
+              </div>
               <div className="text-[12px] text-muted">
                 {p.protocols.length ? p.protocols.join(', ').toUpperCase() : t('account.allProtocols')}
                 {' · '}

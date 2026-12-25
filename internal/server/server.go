@@ -229,6 +229,9 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /api/v1/groups", admin(s.handleListGroups))
 	mux.HandleFunc("POST /api/v1/groups", admin(s.handleCreateGroup))
+	mux.HandleFunc("GET /api/v1/me/m365", s.requireUser(s.handleMicrosoftStatus))
+	mux.HandleFunc("POST /api/v1/me/sftp-code", s.requireUser(s.handleSFTPCode))
+
 	mux.HandleFunc("GET /api/v1/groups/{id}", admin(s.handleGetGroup))
 	mux.HandleFunc("PUT /api/v1/groups/{id}", admin(s.handleUpdateGroup))
 	mux.HandleFunc("DELETE /api/v1/groups/{id}", admin(s.handleDeleteGroup))

@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 
 	"golang.org/x/oauth2"
 
@@ -79,6 +80,7 @@ func (s *Server) handleConnectionInfo(w http.ResponseWriter, r *http.Request) {
 		winPath = `\\` + u.Hostname() + ssl + port + strings.ReplaceAll(u.Path, "/", `\`)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
+		"m365":     map[string]bool{"available": p.User != nil && s.microsoftStatus(r, p.User).Available},
 		"username": username,
 		"host":     host,
 		"ftp": map[string]any{
@@ -117,6 +119,9 @@ func (s *Server) handleGetEntra(w http.ResponseWriter, r *http.Request) {
 	v.Permissions = map[string]string{
 		"signIn":    "Microsoft Graph delegated: openid, profile, email, User.Read",
 		"groupSync": "Microsoft Graph application: GroupMember.Read.All, User.Read.All (admin consent)",
+	}
+	if set.FileAccess {
+		v.Permissions["signIn"] += ", offline_access"
 	}
 	writeJSON(w, http.StatusOK, v)
 }
@@ -257,6 +262,10 @@ func (s *Server) getFlow(r *http.Request) (entra.Flow, error) {
 }
 
 func safeReturn(p string) string {
+	// Browsers drop tabs and newlines, which would turn "/\t/host" into "//host".
+	if strings.ContainsFunc(p, unicode.IsControl) {
+		return "/"
+	}
 	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.Contains(p, "\\") {
 		return "/"
 	}
