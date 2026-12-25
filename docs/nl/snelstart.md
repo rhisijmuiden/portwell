@@ -46,6 +46,11 @@ van het serviceaccount. Bij Microsoft 365-gebruikers gaat dat vanzelf als het
 e-mailadres ook de inlognaam in Active Directory is.
 ([details](../install-windows.md#ntfs-permissions))
 
+## Synchronisaties
+
+Houd een NAS, bestandsserver of FTP-server gelijk met een andere map, bij
+**Bestanden > Synchronisaties**. Zie [synchronisaties.md](synchronisaties.md).
+
 ## Updates
 
 Klik rechtsboven op **Info** voor de huidige versie, **Controleren op
