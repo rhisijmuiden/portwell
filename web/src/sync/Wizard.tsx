@@ -100,7 +100,7 @@ export function Wizard({ job, options, onClose, onDone }: { job?: SyncJob; optio
               const Icon = modeIcon[m]
               return (
                 <button key={m} type="button" role="radio" aria-checked={c.mode === m} onClick={() => set({ mode: m })}
-                  className={clsx('rounded-lg border p-4 text-left', c.mode === m ? 'border-primary bg-primary-soft/60 ring-2 ring-[var(--pw-ring)]' : 'border-border hover:border-border-strong')}>
+                  className={clsx('flex flex-col items-start rounded-lg border p-4 text-left', c.mode === m ? 'border-primary bg-primary-soft/60 ring-2 ring-[var(--pw-ring)]' : 'border-border hover:border-border-strong')}>
                   <Icon className="size-5 text-primary" strokeWidth={1.75} aria-hidden />
                   <span className="mt-2 block text-[13.5px] font-semibold">{t(`sync.mode.${m}.name`)}</span>
                   <span className="mt-0.5 block text-[12.5px] text-muted">{t(`sync.mode.${m}.desc`)}</span>

@@ -37,7 +37,7 @@ export function RunReport({ run, labels }: { run: SyncRun; labels?: [string, str
                 </div>
               ))}
             </dl>
-            <p className="mt-2 text-[12.5px] text-muted tabular-nums">{t('sync.report.received', { size: formatBytes(x.bytes) })}</p>
+            <p className="mt-2 text-[12.5px] text-muted tabular-nums">{t(planned ? 'sync.report.toReceive' : 'sync.report.received', { size: formatBytes(x.bytes) })}</p>
           </div>
         ))}
       </div>

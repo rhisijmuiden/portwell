@@ -270,6 +270,7 @@
       "updated": "Bijgewerkt",
       "deleted": "Verwijderd",
       "received": "{{size}} binnengehaald",
+      "toReceive": "{{size}} binnen te halen",
       "failed": "{{count}} mislukt",
       "skipped": "{{count}} overgeslagen",
       "conflicts_one": "{{count}} conflict",
@@ -318,8 +319,8 @@
     },
     "history": {
       "title": "Rapport",
-      "score_one": "{{good}} van de laatste {{count}} uitvoering ging goed",
-      "score_other": "{{good}} van de laatste {{count}} uitvoeringen gingen goed",
+      "score_one": "{{good}} van de laatste {{count}} uitvoering gelukt",
+      "score_other": "{{good}} van de laatste {{count}} uitvoeringen gelukt",
       "legend": "Hoe hoger de balk, hoe meer bestanden wijzigden. {{size}} overgezet in deze uitvoeringen. Klik op een balk voor de details."
     },
     "fact": {

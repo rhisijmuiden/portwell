@@ -270,6 +270,7 @@
       "updated": "Updated",
       "deleted": "Deleted",
       "received": "{{size}} received",
+      "toReceive": "{{size}} to receive",
       "failed": "{{count}} failed",
       "skipped": "{{count}} skipped",
       "conflicts_one": "{{count}} conflict",

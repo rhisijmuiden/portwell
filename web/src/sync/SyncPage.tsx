@@ -114,7 +114,7 @@ function JobCard({ j, admin }: { j: SyncJob; admin: boolean }) {
           <>
             <RunStrip runs={j.recent} />
             <p className="mt-1.5 flex justify-between gap-3 text-[12.5px] text-muted">
-              <span className="min-w-0 truncate">{last ? `${relativeTime(last.finishedAt ?? last.startedAt, i18n.language, t)}: ${last.error && last.status !== 'ok' ? last.error : t('sync.changes', { count: last.changes })}` : t('sync.neverRan')}</span>
+              <span className="min-w-0 truncate">{last ? `${relativeTime(last.finishedAt ?? last.startedAt, i18n.language, t)}: ${last.status === 'ok' ? t('sync.changes', { count: last.changes }) : last.error || t(`sync.run.${last.status}`)}` : t('sync.neverRan')}</span>
               {j.enabled && !j.held && j.nextRunAt && <span className="shrink-0">{t('sync.next', { date: formatDate(j.nextRunAt, i18n.language) })}</span>}
             </p>
           </>
