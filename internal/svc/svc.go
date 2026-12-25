@@ -199,6 +199,9 @@ func run(ctx context.Context, cfgPath string, underService bool, ready chan<- er
 		return fmt.Errorf("secret key: %w", err)
 	}
 	docker := upd.InstallMode == updater.ModeDocker
+	if err := vfs.SetupCloud(filepath.Join(cfg.DataDir, "cloud-cache"), log); err != nil {
+		return fmt.Errorf("folder for cloud uploads: %w", err)
+	}
 	vfsMgr := vfs.NewManager(st, box, log)
 	defer vfsMgr.Close()
 	reg := presence.New()
@@ -215,6 +218,13 @@ func run(ctx context.Context, cfgPath string, underService bool, ready chan<- er
 	entraSvc := entra.New(st, box, log)
 	entraSvc.OnUserDisabled = reg.KickUser
 	go entraSvc.Run(ctx)
+	vfsMgr.SSOApp = func(ctx context.Context) (string, string, string, error) {
+		set, err := entraSvc.Load(ctx)
+		return set.TenantID, set.ClientID, set.ClientSecret, err
+	}
+	go vfsMgr.RunUploads(ctx, func(name string, files int) {
+		activity.Add(store.AuditEvent{Protocol: "system", Action: "cloud_upload", Path: name, OK: false, Detail: fmt.Sprintf("%d files cannot be uploaded; Portwell keeps trying", files)})
+	})
 
 	secSet, err := security.Load(ctx, st)
 	if err != nil {

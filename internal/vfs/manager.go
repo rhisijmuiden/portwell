@@ -27,8 +27,13 @@ type Manager struct {
 	log   *slog.Logger
 	guard Guard
 
+	// SSOApp returns the app registration of the sign-in settings, for
+	// OneDrive connections that use it.
+	SSOApp func(ctx context.Context) (tenantID, clientID, clientSecret string, err error)
+
 	mu       sync.Mutex
 	backends map[string]*backendEntry
+	opening  map[string]*sync.Mutex // one connection attempt per backend
 }
 
 type backendEntry struct {
@@ -43,7 +48,7 @@ const retryAfter = 20 * time.Second
 
 // NewManager returns a manager.
 func NewManager(st *store.Store, box *secret.Box, log *slog.Logger) *Manager {
-	return &Manager{st: st, box: box, log: log, backends: map[string]*backendEntry{}}
+	return &Manager{st: st, box: box, log: log, backends: map[string]*backendEntry{}, opening: map[string]*sync.Mutex{}}
 }
 
 // SetGuard adds data protection (recycle bin, versions, quotas, virus
@@ -56,17 +61,48 @@ func (m *Manager) DecodeConfig(b *store.Backend) (BackendConfig, error) {
 	if err := json.Unmarshal([]byte(b.Config), &c); err != nil {
 		return c, fmt.Errorf("backend %s: bad config: %w", b.Name, err)
 	}
-	pw, err := m.box.Open(c.Password)
-	if err != nil {
-		return c, err
+	for _, f := range c.Secrets() {
+		v, err := m.box.Open(*f)
+		if err != nil {
+			return c, err
+		}
+		*f = v
 	}
-	c.Password = pw
 	return c, nil
+}
+
+// Unseal decrypts secrets in settings that came from the browser: a Dropbox
+// token travels through it sealed.
+func (m *Manager) Unseal(c *BackendConfig) error {
+	v, err := m.box.Open(c.Token)
+	c.Token = v
+	return err
+}
+
+// Seal encrypts one secret.
+func (m *Manager) Seal(v string) string { return m.box.Seal(v) }
+
+// Prepare fills in the settings that are kept elsewhere.
+func (m *Manager) Prepare(ctx context.Context, typ string, c BackendConfig) (BackendConfig, error) {
+	if typ != TypeOneDrive || !c.UseSSO {
+		return c, nil
+	}
+	if m.SSOApp == nil {
+		return c, errors.New("Microsoft 365 sign-in is not configured")
+	}
+	var err error
+	c.TenantID, c.ClientID, c.ClientSecret, err = m.SSOApp(ctx)
+	if err == nil && (c.TenantID == "" || c.ClientID == "" || c.ClientSecret == "") {
+		err = errors.New("fill in the app registration under Sign-in & SSO first, or enter one for this storage")
+	}
+	return c, err
 }
 
 // EncodeConfig serialises settings with secrets sealed.
 func (m *Manager) EncodeConfig(c BackendConfig) string {
-	c.Password = m.box.Seal(c.Password)
+	for _, f := range c.Secrets() {
+		*f = m.box.Seal(*f)
+	}
 	b, _ := json.Marshal(c)
 	return string(b)
 }
@@ -80,31 +116,53 @@ func (m *Manager) Backend(ctx context.Context, id string) (Backend, error) {
 	if !rec.Enabled {
 		return nil, fmt.Errorf("storage %q is disabled", rec.Name)
 	}
+	if b, err, ok := m.cached(rec); ok {
+		return b, err
+	}
+	// Two connections to one cloud backend would each upload the files that
+	// still wait, so they are opened one at a time.
+	lock := m.openLock(id)
+	lock.Lock()
+	defer lock.Unlock()
+	// The settings may have changed, or the backend may be gone, while this
+	// call waited.
+	if rec, err = m.st.GetBackend(ctx, id); err != nil {
+		return nil, err
+	}
+	if !rec.Enabled {
+		return nil, fmt.Errorf("storage %q is disabled", rec.Name)
+	}
+	if b, err, ok := m.cached(rec); ok {
+		return b, err
+	}
+
 	m.mu.Lock()
-	e := m.backends[id]
-	if e != nil && e.version.Equal(rec.UpdatedAt) {
-		if e.b != nil {
-			m.mu.Unlock()
-			return e.b, nil
-		}
-		if time.Since(e.failed) < retryAfter {
-			m.mu.Unlock()
-			return nil, e.err
-		}
+	old := m.backends[id]
+	if old != nil && old.b != nil {
+		delete(m.backends, id)
 	}
 	m.mu.Unlock()
+	if old != nil && old.b != nil {
+		if IsCloud(rec.Type) {
+			old.b.Close()
+		} else {
+			go old.b.Close()
+		}
+	}
 
 	cfg, err := m.DecodeConfig(rec)
 	if err != nil {
 		return nil, err
 	}
-	b, err := Open(rec.Type, cfg)
+	cfg.id = id
+	cfg, err = m.Prepare(ctx, rec.Type, cfg)
+	var b Backend
+	if err == nil {
+		b, err = Open(rec.Type, cfg)
+	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if old := m.backends[id]; old != nil && old.b != nil {
-		go old.b.Close()
-	}
 	if err != nil {
 		err = fmt.Errorf("storage %q is unavailable: %w", rec.Name, err)
 		m.backends[id] = &backendEntry{version: rec.UpdatedAt, err: err, failed: time.Now()}
@@ -116,14 +174,137 @@ func (m *Manager) Backend(ctx context.Context, id string) (Backend, error) {
 	return b, nil
 }
 
+// cached returns the open backend, or the error of an attempt that failed a
+// moment ago.
+func (m *Manager) cached(rec *store.Backend) (Backend, error, bool) { //nolint:staticcheck // ok goes last
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e := m.backends[rec.ID]
+	if e == nil || !e.version.Equal(rec.UpdatedAt) {
+		return nil, nil, false
+	}
+	if e.b != nil {
+		return e.b, nil, true
+	}
+	return nil, e.err, time.Since(e.failed) < retryAfter
+}
+
+// openLock returns the lock that is held while a backend opens or a cloud
+// backend closes.
+func (m *Manager) openLock(id string) *sync.Mutex {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	lock := m.opening[id]
+	if lock == nil {
+		lock = &sync.Mutex{}
+		m.opening[id] = lock
+	}
+	return lock
+}
+
+// take removes a backend from the open ones.
+func (m *Manager) take(id string) Backend {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e := m.backends[id]
+	delete(m.backends, id)
+	if e == nil {
+		return nil
+	}
+	return e.b
+}
+
 // Invalidate closes a cached backend (after it was changed or deleted).
 func (m *Manager) Invalidate(id string) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	if e := m.backends[id]; e != nil && e.b != nil {
-		go e.b.Close()
+	e := m.backends[id]
+	m.mu.Unlock()
+	if e != nil {
+		if _, ok := e.b.(*cloudFs); ok {
+			// Nobody may open it again before it is closed: the library
+			// would hand out the old connection, with the old credentials.
+			lock := m.openLock(id)
+			lock.Lock()
+			defer lock.Unlock()
+			m.closeCloud(id)
+			return
+		}
 	}
-	delete(m.backends, id)
+	if b := m.take(id); b != nil {
+		go b.Close()
+	}
+}
+
+// closeCloud closes a backend and waits for it (openLock is held).
+func (m *Manager) closeCloud(id string) {
+	if b := m.take(id); b != nil {
+		b.Close()
+	}
+}
+
+// Forget closes a backend that was deleted and removes its cached files.
+func (m *Manager) Forget(id string) {
+	lock := m.openLock(id)
+	lock.Lock()
+	defer lock.Unlock()
+	m.closeCloud(id)
+	removeCloudCache(id)
+}
+
+// SamePlace reports whether two configurations store files in the same
+// place, so uploads that still wait end up where they belong.
+func SamePlace(typA string, a BackendConfig, typB string, b BackendConfig) bool {
+	return cloudPlace(typA, a) == cloudPlace(typB, b)
+}
+
+// Uploads returns the files of a backend that are on their way to the
+// provider.
+func (m *Manager) Uploads(id string) Uploads {
+	m.mu.Lock()
+	e := m.backends[id]
+	m.mu.Unlock()
+	if e != nil {
+		if c, ok := e.b.(*cloudFs); ok {
+			return c.uploads()
+		}
+	}
+	return storedUploads(id)
+}
+
+// RunUploads opens the cloud backends, so uploads that were waiting when
+// Portwell stopped continue, and reports uploads that keep failing. It
+// returns when ctx ends.
+func (m *Manager) RunUploads(ctx context.Context, failing func(name string, files int)) {
+	reported := map[string]bool{}
+	t := time.NewTicker(time.Minute)
+	defer t.Stop()
+	for {
+		bs, err := m.st.ListBackends(ctx)
+		if err != nil && ctx.Err() == nil {
+			m.log.Warn("cloud uploads: list storage", "err", err)
+		}
+		for _, b := range bs {
+			if !b.Enabled || !IsCloud(b.Type) {
+				continue
+			}
+			if _, err := m.Backend(ctx, b.ID); err != nil {
+				continue // logged by Backend, tried again in a minute
+			}
+			n := m.Uploads(b.ID).Failing
+			if n > 0 && !reported[b.ID] {
+				m.log.Warn("files cannot be uploaded to cloud storage", "backend", b.Name, "files", n)
+				if failing != nil {
+					failing(b.Name, n)
+				}
+			}
+			reported[b.ID] = n > 0
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }
 
 // Status reports the connection state of every opened backend.
@@ -145,12 +326,15 @@ func (m *Manager) Status() map[string]string {
 func (m *Manager) Close() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	var wg sync.WaitGroup
 	for id, e := range m.backends {
 		if e.b != nil {
-			e.b.Close()
+			wg.Add(1)
+			go func() { defer wg.Done(); e.b.Close() }()
 		}
 		delete(m.backends, id)
 	}
+	wg.Wait()
 }
 
 // Access is a share or personal folder a user can reach, with the

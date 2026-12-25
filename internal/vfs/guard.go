@@ -18,10 +18,11 @@ import (
 // files. Users never see it.
 const ReservedDir = "/.portwell"
 
-// IsReserved reports whether a backend path is inside ReservedDir.
+// IsReserved reports whether a backend path is inside ReservedDir. Case is
+// ignored, because OneDrive, Dropbox and Windows shares ignore it too.
 func IsReserved(p string) bool {
-	p = Clean(p)
-	return p == ReservedDir || strings.HasPrefix(p, ReservedDir+"/")
+	first, _, _ := strings.Cut(strings.TrimPrefix(Clean(p), "/"), "/")
+	return strings.EqualFold("/"+first, ReservedDir)
 }
 
 // ErrQuotaExceeded is returned when a write would go over a storage quota.
@@ -203,7 +204,7 @@ func (r *reservedFs) Free() (int64, int64, error) {
 func dropReserved(fis []fs.FileInfo) []fs.FileInfo {
 	out := fis[:0]
 	for _, fi := range fis {
-		if "/"+fi.Name() != ReservedDir {
+		if !IsReserved(fi.Name()) {
 			out = append(out, fi)
 		}
 	}
