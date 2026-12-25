@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"path"
 	"runtime"
 	"strings"
 	"sync"
@@ -47,7 +46,7 @@ func (l *localFs) CopyAccess(from, to string) (own bool, err error) {
 	if err != nil {
 		return false, err
 	}
-	err = l.withSecurity(to, windows.WRITE_OWNER, func(h windows.Handle) error {
+	apply := func(h windows.Handle) error {
 		cur, err := windows.GetSecurityInfo(h, windows.SE_FILE_OBJECT, info)
 		if err != nil {
 			return err
@@ -59,24 +58,32 @@ func (l *localFs) CopyAccess(from, to string) (own bool, err error) {
 			return errors.Join(err, applyDACL(h, sd))
 		}
 		return applyDACL(h, sd)
-	})
+	}
+	err = l.withSecurity(to, windows.WRITE_OWNER, apply)
+	if errors.Is(err, fs.ErrPermission) {
+		// Without the right to change the owner, keep the permissions.
+		own, err = true, l.withSecurity(to, 0, func(h windows.Handle) error { return applyDACL(h, sd) })
+	}
 	return own, err
 }
 
 // moved refreshes inherited permissions after a move to another folder.
-// NTFS keeps the inherited entries of the old folder, which locks people
-// out who only have access to the new one. Files going into ReservedDir
-// keep theirs, so they come back unchanged.
 func (l *localFs) moved(o, n string) {
-	if IsReserved(n) || strings.EqualFold(path.Dir(Clean(o)), path.Dir(Clean(n))) {
+	if !changesFolder(o, n) {
 		return
 	}
-	if fi, err := l.root.Lstat(rel(n)); err != nil || fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
-		return // never follow a link to something that was not moved
-	}
-	if err := l.withSecurity(n, 0, inherit); err != nil {
+	if err := l.inherit(n); err != nil {
 		slog.Warn("could not apply the folder permissions to a moved item", "path", n, "err", err)
 	}
+}
+
+// inherit gives an item the inherited permissions of the folder it is in.
+func (l *localFs) inherit(n string) error {
+	fi, err := l.root.Lstat(rel(n))
+	if err != nil || fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
+		return err // never follow a link to something that was not moved
+	}
+	return l.withSecurity(n, 0, inherit)
 }
 
 // withSecurity calls fn with a handle that may change the permissions of
@@ -88,9 +95,16 @@ func (l *localFs) withSecurity(name string, access uint32, fn func(windows.Handl
 		return err
 	}
 	defer f.Close()
-	return withRestorePrivilege(func() error {
+	run := withRestorePrivilege
+	if l.remote { // privileges are the file server's business
+		run = func(fn func() error) error { return fn() }
+	}
+	return run(func() error {
 		h, err := reopen(windows.Handle(f.Fd()), windows.READ_CONTROL|windows.WRITE_DAC|access)
 		if err != nil {
+			if st, ok := err.(windows.NTStatus); ok {
+				err = st.Errno()
+			}
 			return &fs.PathError{Op: "permissions", Path: name, Err: err}
 		}
 		defer windows.CloseHandle(h)

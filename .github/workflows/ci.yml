@@ -58,13 +58,18 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Create a test account
+      - name: Create a test account and share
         shell: pwsh
         run: |
-          $pw = ConvertTo-SecureString ("Aa1!" + [guid]::NewGuid()) -AsPlainText -Force
-          New-LocalUser -Name pwtest -Password $pw | Out-Null
+          $pw = "Aa1!" + [guid]::NewGuid()
+          "::add-mask::$pw"
+          New-LocalUser -Name pwtest -Password (ConvertTo-SecureString $pw -AsPlainText -Force) | Out-Null
+          New-Item -ItemType Directory C:\pwshare | Out-Null
+          New-SmbShare -Name pwshare -Path C:\pwshare -FullAccess Everyone | Out-Null
+          "PORTWELL_TEST_SMB=127.0.0.1:445/pwshare/pwtest/$pw" >> $env:GITHUB_ENV
+          "PORTWELL_TEST_SMB_DIR=C:\pwshare" >> $env:GITHUB_ENV
       - run: go vet ./internal/vfs
-      - run: go test -v -run NTFS ./internal/vfs ./internal/server
+      - run: go test -v -run "NTFS|TestSMB" ./internal/vfs ./internal/server ./internal/protocols
         env:
           PORTWELL_TEST_ACCOUNT: pwtest
 

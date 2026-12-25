@@ -133,7 +133,21 @@ func (s *smbFs) OpenFile(name string, flag int, perm os.FileMode) (afero.File, e
 	if err != nil {
 		return nil, err
 	}
-	return f, nil
+	return smbFile{f}, nil
+}
+
+// smbFile keeps io.Copy between two files on a share away from the
+// library's server-side copy (go-smb2 v1.1.0). That one is refused when the
+// target is open for writing only, and otherwise repeats the first 16 MB of
+// a larger file instead of moving on, which damages the copy.
+type smbFile struct{ *smb2.File }
+
+func (f smbFile) ReadFrom(r io.Reader) (int64, error) {
+	return f.File.ReadFrom(struct{ io.Reader }{r})
+}
+
+func (f smbFile) WriteTo(w io.Writer) (int64, error) {
+	return f.File.WriteTo(struct{ io.Writer }{w})
 }
 
 func (s *smbFs) Mkdir(name string, perm os.FileMode) error {
@@ -152,7 +166,13 @@ func (s *smbFs) RemoveAll(name string) error {
 	return s.do(func(sh *smb2.Share) error { return sh.RemoveAll(smbPath(name)) })
 }
 func (s *smbFs) Rename(o, n string) error {
-	return s.do(func(sh *smb2.Share) error { return sh.Rename(smbPath(o), smbPath(n)) })
+	if err := s.do(func(sh *smb2.Share) error { return sh.Rename(smbPath(o), smbPath(n)) }); err != nil {
+		return err
+	}
+	if changesFolder(o, n) {
+		s.moved(n)
+	}
+	return nil
 }
 func (s *smbFs) Stat(name string) (fi fs.FileInfo, err error) {
 	err = s.do(func(sh *smb2.Share) (err error) {

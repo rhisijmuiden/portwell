@@ -14,6 +14,8 @@ import (
 type localFs struct {
 	root *os.Root
 	dir  string
+	// remote is true when dir is a share on another machine.
+	remote bool
 }
 
 func newLocal(dir string) (*localFs, error) {
