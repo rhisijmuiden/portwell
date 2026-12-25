@@ -3,13 +3,17 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/spf13/afero"
 	"golang.org/x/sys/windows"
+
+	"github.com/rhisijmuiden/portwell/internal/vfs"
 )
 
 const (
@@ -160,4 +164,99 @@ func TestNTFSPermissions(t *testing.T) {
 	// Copies belong to whoever made them.
 	e.jan.do("POST", "/api/v1/files/copy", map[string]any{"from": []string{"/Team/team/a"}, "to": "/Team/own"}, 200)
 	check(filepath.Join(own, `a\b\deep.txt`), user, []string{ownACE, ";;;BU)"}, []string{";;;BG)"})
+}
+
+// TestNTFSPermissionsOnShare checks the same for an SMB share. The account
+// of the connection is an ordinary user.
+func TestNTFSPermissionsOnShare(t *testing.T) {
+	spec, dir := os.Getenv("PORTWELL_TEST_SMB"), os.Getenv("PORTWELL_TEST_SMB_DIR")
+	if spec == "" || dir == "" {
+		t.Skip("PORTWELL_TEST_SMB and PORTWELL_TEST_SMB_DIR are not set")
+	}
+	parts := strings.SplitN(spec, "/", 4)
+	sid, _, _, err := windows.LookupSID("", parts[2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Full control lets the connection change permissions, Modify does not
+	// (except on its own files).
+	const (
+		full   = "FA"
+		modify = "0x1301bf"
+	)
+	folder := func(p, rights, team string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(dir, p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		setACL(t, filepath.Join(dir, p), "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;"+rights+";;;"+sid.String()+")(A;OICI;0x1200a9;;;"+team+")")
+	}
+	b, err := vfs.Open(vfs.TypeSMB, vfs.BackendConfig{Host: "127.0.0.1", Share: parts[1], Username: parts[2], Password: parts[3]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	check := func(p, want string, not ...string) {
+		t.Helper()
+		_, d := acl(t, filepath.Join(dir, p))
+		t.Logf("%s: %s", p, d)
+		if !strings.Contains(d, want) {
+			t.Errorf("%s: %s is missing in %s", p, want, d)
+		}
+		for _, n := range not {
+			if strings.Contains(d, n) {
+				t.Errorf("%s: %s should not be in %s", p, n, d)
+			}
+		}
+	}
+	for _, rights := range []string{full, modify} {
+		t.Run(rights, func(t *testing.T) {
+			r := "/" + rights
+			folder(rights+`\in`, rights, "BU")
+			folder(rights+`\out`, rights, "BG")
+			if err := b.MkdirAll(r+"/in/album", 0o755); err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range []string{"/in/own.txt", "/in/album/track.txt"} {
+				if err := afero.WriteFile(b, r+p, []byte("x"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			check(rights+`\in\own.txt`, ";;;BU)")
+			// Somebody else saved this one straight on the server.
+			if err := os.WriteFile(filepath.Join(dir, rights, "in", "other.txt"), []byte("y"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range []string{"own.txt", "other.txt", "album"} {
+				if err := b.Rename(r+"/in/"+p, r+"/out/"+p); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, p := range []string{"own.txt", "other.txt", "album", `album\track.txt`} {
+				check(rights+`\out\`+p, ";;;BG)", ";;;BU)")
+			}
+			if got, err := os.ReadFile(filepath.Join(dir, rights, "out", "other.txt")); err != nil || string(got) != "y" {
+				t.Fatalf("content: %q %v", got, err)
+			}
+			ents, _ := os.ReadDir(filepath.Join(dir, rights, "out"))
+			if len(ents) != 3 {
+				t.Fatalf("leftovers: %v", ents)
+			}
+
+			// Replacing a file keeps the permissions set on it.
+			own := filepath.Join(dir, rights, "out", "own.txt")
+			setACL(t, own, "D:(A;;FR;;;NS)")
+			if err := errors.Join(b.MkdirAll(r+"/.portwell/versions", 0o755), b.Rename(r+"/out/own.txt", r+"/.portwell/versions/1")); err != nil {
+				t.Fatal(err)
+			}
+			if err := afero.WriteFile(b, r+"/out/own.txt", []byte("new"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := vfs.CopyAccess(b, r+"/.portwell/versions/1", r+"/out/own.txt"); err != nil {
+				t.Fatal(err)
+			}
+			check(rights+`\out\own.txt`, ";;;NS)")
+			check(rights+`\out\own.txt`, ";;;BG)", ";;;BU)")
+		})
+	}
 }
