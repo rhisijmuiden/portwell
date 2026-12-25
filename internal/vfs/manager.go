@@ -116,6 +116,10 @@ func (m *Manager) Backend(ctx context.Context, id string) (Backend, error) {
 	return b, nil
 }
 
+// Storage returns a backend that is looked up again for every call, so work
+// that takes hours survives a reconnect. Nothing is hidden from the caller.
+func (m *Manager) Storage(id string) afero.Fs { return &lazyFs{m: m, id: id} }
+
 // Invalidate closes a cached backend (after it was changed or deleted).
 func (m *Manager) Invalidate(id string) {
 	m.mu.Lock()

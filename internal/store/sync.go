@@ -105,6 +105,12 @@ func (s *Store) SetSyncJobRun(ctx context.Context, id string, last, next *time.T
 	return err
 }
 
+// SetSyncJobConfig replaces the configuration of a job when it is still old.
+func (s *Store) SetSyncJobConfig(ctx context.Context, id, old, config string) error {
+	_, err := s.db.ExecContext(ctx, s.q(`UPDATE sync_jobs SET config = ? WHERE id = ? AND config = ?`), config, id, old)
+	return err
+}
+
 // HoldSyncJob puts a job on hold, or releases it.
 func (s *Store) HoldSyncJob(ctx context.Context, id string, held bool) error {
 	return affected(s.db.ExecContext(ctx, s.q(`UPDATE sync_jobs SET held = ? WHERE id = ?`), held, id))
@@ -345,6 +351,15 @@ func (s *Store) FinishSyncRun(ctx context.Context, r *SyncRun) error {
 // GetSyncRun returns one run.
 func (s *Store) GetSyncRun(ctx context.Context, id string) (*SyncRun, error) {
 	r, err := scanSyncRun(s.db.QueryRowContext(ctx, s.q(`SELECT `+syncRunCols+` FROM sync_runs WHERE id = ?`), id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return r, err
+}
+
+// LastSyncPreview returns the last preview of a job.
+func (s *Store) LastSyncPreview(ctx context.Context, jobID string) (*SyncRun, error) {
+	r, err := scanSyncRun(s.db.QueryRowContext(ctx, s.q(`SELECT `+syncRunCols+` FROM sync_runs WHERE job_id = ? AND kind = 'preview' ORDER BY started_at DESC LIMIT 1`), jobID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

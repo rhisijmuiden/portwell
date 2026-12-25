@@ -7,6 +7,7 @@ import (
 	"path"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -147,6 +148,12 @@ func (s *Server) handleUpdateBackend(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDeleteBackend(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	if s.sync != nil {
+		if name, used := s.sync.Uses(r.Context(), id); used {
+			writeError(w, http.StatusConflict, "in_use", "Remove or change the sync job "+strconv.Quote(name)+" first: it uses this storage.")
+			return
+		}
+	}
 	if err := s.store.DeleteBackend(r.Context(), id); err != nil {
 		if errors.Is(err, store.ErrInUse) {
 			writeError(w, http.StatusConflict, "in_use", "Remove the shares on this storage first.")

@@ -146,6 +146,25 @@ func (r *rootedBackend) Free() (int64, int64, error) {
 	return 0, 0, errors.ErrUnsupported
 }
 
+// Identity names the system behind a backend and the folder of it that is
+// the root. Two backends with the same id reach the same files, and a
+// backend whose id changed reaches other files than before. Passwords are
+// not part of it.
+func Identity(typ string, c BackendConfig) (id, root string) {
+	host := strings.ToLower(strings.TrimSpace(c.Host))
+	root = Clean(c.Root)
+	switch typ {
+	case TypeLocal:
+		return typ, Clean(strings.ReplaceAll(c.Path, `\`, "/"))
+	case TypeSMB:
+		return fmt.Sprintf("%s|%s|%d|%s", typ, host, c.Port, strings.ToLower(strings.Trim(c.Share, `/\`))), root
+	case TypeNFS:
+		return fmt.Sprintf("%s|%s|%d|%s", typ, host, c.Port, c.Export), root
+	}
+	// Every account sees files of its own.
+	return fmt.Sprintf("%s|%s|%d|%s", typ, host, c.Port, c.Username), root
+}
+
 // TestResult describes a connection test.
 type TestResult struct {
 	OK        bool          `json:"ok"`

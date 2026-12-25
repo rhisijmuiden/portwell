@@ -65,6 +65,9 @@ type Location struct {
 type Remote struct {
 	Type   string            `json:"type"`
 	Config vfs.BackendConfig `json:"config"` // password sealed at rest
+	// Guarded refuses internal addresses. It is set for every server a user
+	// entered, and stays when an administrator takes the job over.
+	Guarded bool `json:"guarded,omitempty"`
 }
 
 // remoteTypes are the storage types that may be used as a remote.

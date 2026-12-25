@@ -57,6 +57,11 @@ func (s *subFs) CopyAccess(o, n string) (bool, error) { return CopyAccess(s.fs, 
 func (r *rootedBackend) SetOwner(n, a string) error { return SetOwner(r.Fs, n, a) }
 
 func (r *rootedBackend) CopyAccess(o, n string) (bool, error) { return CopyAccess(r.Fs, o, n) }
+func (l *lazyFs) CopyAccess(o, n string) (own bool, err error) {
+	err = l.call(func(b Backend) error { own, err = CopyAccess(b, o, n); return err })
+	return own, err
+}
+
 func (l *lazyFs) SetOwner(n, a string) error {
 	return l.call(func(b Backend) error { return SetOwner(b, n, a) })
 }
@@ -99,8 +104,12 @@ func owner(u *store.User) (account string, explicit bool) {
 
 // own hands a file or folder that was just created to the user's Windows
 // account. The upload itself succeeded, so problems are only logged.
-func (u *UserFs) own(m *Mount, rest string) {
-	account, explicit := owner(u.user)
+func (u *UserFs) own(m *Mount, rest string) { Own(m, rest, u.user) }
+
+// Own hands a new file or folder at rest in a mount to the Windows account
+// of user, when there is one.
+func Own(m *Mount, rest string, user *store.User) {
+	account, explicit := owner(user)
 	if account == "" {
 		return
 	}

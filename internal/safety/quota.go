@@ -324,6 +324,10 @@ func (q *quotas) tick(ctx context.Context) {
 	q.flush(ctx)
 }
 
+// RecountSoon asks for a recount of every quota, after files changed
+// outside of the views of users.
+func (s *Service) RecountSoon() { s.quota.dirtyBackend("") }
+
 // Recount counts the usage of every scope with a quota now.
 func (s *Service) Recount(ctx context.Context) {
 	_ = s.quota.reloadLimits(ctx)

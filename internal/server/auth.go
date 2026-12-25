@@ -268,6 +268,8 @@ type sessionView struct {
 	Admin         bool        `json:"admin"`
 	Method        string      `json:"method,omitempty"`
 	User          *store.User `json:"user,omitempty"`
+	// Sync shows the sync jobs in the menu.
+	Sync bool `json:"sync"`
 }
 
 func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
@@ -276,7 +278,7 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, sessionView{})
 		return
 	}
-	writeJSON(w, http.StatusOK, sessionView{Authenticated: true, Admin: p.Admin, Method: p.Method, User: p.User})
+	writeJSON(w, http.StatusOK, sessionView{Authenticated: true, Admin: p.Admin, Method: p.Method, User: p.User, Sync: s.sync != nil && (p.Admin || s.sync.Allowed(r.Context(), p.User))})
 }
 
 func (s *Server) handleAuthMethods(w http.ResponseWriter, r *http.Request) {

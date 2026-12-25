@@ -44,10 +44,13 @@ const (
 	TplVirusFound   = "virus_found"
 	TplUploads      = "uploads_received"
 	TplAlert        = "alert"
+	TplSyncReport   = "sync_report"
+	TplSyncDigest   = "sync_digest"
+	TplSyncHeld     = "sync_held"
 )
 
 // Templates lists every template, in the order the UI shows them.
-var Templates = []string{TplInvite, TplInviteEntra, TplPasswordLink, TplShareLink, TplUploads, TplQuotaWarning, TplVirusFound, TplBackupReport, TplAlert, TplTest}
+var Templates = []string{TplInvite, TplInviteEntra, TplPasswordLink, TplShareLink, TplUploads, TplQuotaWarning, TplVirusFound, TplBackupReport, TplSyncReport, TplSyncDigest, TplSyncHeld, TplAlert, TplTest}
 
 // Template data.
 type (
@@ -91,6 +94,37 @@ type (
 		Bytes    int64
 		Error    string
 		URL      string
+	}
+	// SyncData is for TplSyncReport: a sync job that needs attention, or
+	// works again. Event is failed, blocked, recovered, conflicts or done.
+	SyncData struct {
+		Event   string
+		JobName string
+		Started time.Time
+		Tries   int
+		Error   string
+		Reason  string // why it is blocked: empty, deletes, replaces
+		// What the run did, or for a blocked run what it wants to do.
+		Copied, Updated, Deleted, Failed int64
+		Conflicts                        int
+		Bytes                            int64
+		URL                              string
+	}
+	// SyncDigestData is for TplSyncDigest: a periodic overview of jobs.
+	SyncDigestData struct {
+		Name        string
+		All         bool // every job on the server
+		From, Until time.Time
+		Jobs        []SyncDigestJob
+		URL         string
+	}
+	// SyncHeldData is for TplSyncHeld: jobs that stopped because the account
+	// of their owner is disabled, deleted or not_allowed.
+	SyncHeldData struct {
+		Owner string
+		State string
+		Jobs  []string
+		URL   string
 	}
 	// QuotaData is for TplQuotaWarning. Share is empty for a user's
 	// personal storage.
@@ -149,6 +183,21 @@ type AlertData struct {
 	Truncated     bool
 	URL           string
 }
+
+// SyncDigestJob is one job in a status mail.
+type SyncDigestJob struct {
+	Name, Owner              string
+	Held                     bool
+	Runs, Failed             int
+	Status, Error            string // of the last run
+	LastAt                   time.Time
+	Copied, Updated, Deleted int64
+	Bytes                    int64
+	Files                    []string // some of the files that were copied
+}
+
+// Good reports whether a job needs no attention.
+func (j SyncDigestJob) Good() bool { return !j.Held && (j.Status == "ok" || j.Status == "") }
 
 // Rendered is a mail ready to send.
 type Rendered struct {
@@ -380,6 +429,100 @@ func build(b Branding, name string, t translator, data any) (content, error) {
 		if d.URL != "" {
 			c.Button, c.URL = t.T("alert.button"), d.URL
 		}
+	case TplSyncReport:
+		d, _ := data.(SyncData)
+		c.Tone = "danger"
+		if d.Event == "recovered" || d.Event == "done" {
+			c.Tone = "success"
+		}
+		c.Subject = t.T("sync.subject."+d.Event, "job", d.JobName, "org", org)
+		c.Heading = t.T("sync.heading."+d.Event, "job", d.JobName)
+		c.Paragraphs = []string{t.T("sync.body."+d.Event, "tries", fmt.Sprint(d.Tries), "count", fmt.Sprint(d.Conflicts))}
+		if d.Event == "blocked" {
+			c.Paragraphs = append(c.Paragraphs, t.T("sync.reason."+d.Reason), t.T("sync.approve"))
+		}
+		c.Details = []detail{{t.T("sync.started"), t.date(d.Started)}}
+		for _, n := range []struct {
+			key string
+			v   int64
+		}{{"copied", d.Copied}, {"updated", d.Updated}, {"deleted", d.Deleted}, {"failed", d.Failed}} {
+			if n.v > 0 {
+				c.Details = append(c.Details, detail{t.T("sync." + n.key), fmt.Sprint(n.v)})
+			}
+		}
+		if d.Bytes > 0 {
+			c.Details = append(c.Details, detail{t.T("sync.size"), bytesHuman(d.Bytes)})
+		}
+		if d.Error != "" {
+			c.Details = append(c.Details, detail{t.T("sync.error"), d.Error})
+		}
+		if d.URL != "" {
+			c.Button, c.URL = t.T("sync.button"), d.URL
+		}
+	case TplSyncDigest:
+		d, _ := data.(SyncDigestData)
+		bad := 0
+		for _, j := range d.Jobs {
+			if !j.Good() {
+				bad++
+			}
+			v := t.T("sync.digest.runs", "count", fmt.Sprint(j.Runs))
+			switch {
+			case j.Held:
+				v = t.T("sync.digest.held")
+			case j.Runs == 0:
+				v = t.T("sync.digest.none")
+			case !j.Good():
+				v = t.T("sync.status."+j.Status) + " · " + v
+			}
+			if n := j.Copied + j.Updated; n > 0 {
+				v += " · " + t.T("sync.digest.files", "count", fmt.Sprint(n), "size", bytesHuman(j.Bytes))
+			}
+			if j.Deleted > 0 {
+				v += " · " + t.T("sync.digest.deleted", "count", fmt.Sprint(j.Deleted))
+			}
+			if j.Error != "" && !j.Good() {
+				v += " · " + j.Error
+			}
+			if len(j.Files) > 0 {
+				v += " (" + strings.Join(j.Files, ", ")
+				if more := j.Copied + j.Updated - int64(len(j.Files)); more > 0 {
+					v += ", +" + fmt.Sprint(more)
+				}
+				v += ")"
+			}
+			label := j.Name
+			if j.Owner != "" {
+				label += " · " + j.Owner
+			}
+			c.Details = append(c.Details, detail{label, v})
+		}
+		st := "ok"
+		c.Tone = "success"
+		if bad > 0 {
+			st, c.Tone = "bad", "danger"
+		}
+		c.Subject = t.T("sync.digest.subject."+st, "count", fmt.Sprint(bad), "org", org)
+		c.Heading = t.T("sync.digest.heading." + st)
+		scope := "own"
+		if d.All {
+			scope = "all"
+		}
+		c.Paragraphs = []string{t.T("sync.digest.body."+scope, "name", d.Name, "org", org, "from", t.date(d.From), "until", t.date(d.Until))}
+		c.Note = t.T("sync.digest.note")
+		if d.URL != "" {
+			c.Button, c.URL = t.T("sync.digest.button"), d.URL
+		}
+	case TplSyncHeld:
+		d, _ := data.(SyncHeldData)
+		c.Tone = "danger"
+		c.Subject = t.T("sync.held.subject", "owner", d.Owner, "org", org)
+		c.Heading = t.T("sync.held.heading", "owner", d.Owner)
+		c.Paragraphs = []string{t.T("sync.held." + d.State), t.T("sync.held.body")}
+		c.Quote = strings.Join(d.Jobs, "\n")
+		if d.URL != "" {
+			c.Button, c.URL = t.T("sync.digest.button"), d.URL
+		}
 	case TplQuotaWarning:
 		d, _ := data.(QuotaData)
 		c.Tone = "danger"
@@ -553,6 +696,15 @@ func Sample(name, lang string) any {
 		return VirusData{FileName: "invoice.pdf.exe", Path: "/Projects/Incoming/invoice.pdf.exe", Signature: "Win.Trojan.Agent-123", Username: "alex", Quarantined: true, At: now, URL: "https://files.example.com/protection"}
 	case TplUploads:
 		return UploadsData{Name: "Sam Jansen", Title: "Photos for the annual report", Folder: "/Marketing/Annual report", From: "Chris Bakker", Email: "chris@example.org", Files: []string{"IMG_2041.jpg", "IMG_2042.jpg", "notes.docx"}, Bytes: 14 << 20, URL: "https://files.example.com/files?path=…"}
+	case TplSyncReport:
+		return SyncData{Event: "failed", JobName: "Music library to NAS", Started: now.Add(-2 * time.Minute), Tries: 4, Copied: 18, Failed: 1, Bytes: 640 << 20, Error: "/New/Track 07.wav: connection reset by peer", URL: "https://files.example.com/sync"}
+	case TplSyncDigest:
+		return SyncDigestData{Name: "Alex de Vries", From: now.Add(-24 * time.Hour), Until: now, URL: "https://files.example.com/sync", Jobs: []SyncDigestJob{
+			{Name: "Promo pool", Runs: 24, Status: "ok", LastAt: now, Copied: 12, Updated: 1, Bytes: 480 << 20, Files: []string{"Friday/Intro.wav", "Friday/Jingle.mp3"}},
+			{Name: "Show archive", Runs: 1, Status: "ok", LastAt: now},
+		}}
+	case TplSyncHeld:
+		return SyncHeldData{Owner: "alex", State: "disabled", Jobs: []string{"Promo pool", "Show archive"}, URL: "https://files.example.com/sync"}
 	case TplBackupReport:
 		return BackupData{JobName: "Nightly offsite", OK: false, Kind: "incremental", Started: now.Add(-3 * time.Minute), Duration: 3 * time.Minute, Error: "connect ftp.example.com:21: connection refused", URL: "https://files.example.com/backups"}
 	}
