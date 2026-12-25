@@ -625,6 +625,7 @@
       "connection_closed": "Verbinding verbroken",
       "password_changed": "Wachtwoord gewijzigd",
       "app_password_created": "App-wachtwoord gemaakt",
+      "sftp_code_created": "Inlogcode voor SFTP gemaakt",
       "app_password_deleted": "App-wachtwoord ingetrokken",
       "ssh_key_added": "SSH-sleutel toegevoegd",
       "ssh_key_deleted": "SSH-sleutel verwijderd",

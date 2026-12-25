@@ -625,6 +625,7 @@
       "connection_closed": "Disconnected",
       "password_changed": "Changed password",
       "app_password_created": "Created app password",
+      "sftp_code_created": "Created SFTP sign-in code",
       "app_password_deleted": "Revoked app password",
       "ssh_key_added": "Added SSH key",
       "ssh_key_deleted": "Removed SSH key",

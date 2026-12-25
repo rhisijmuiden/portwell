@@ -41,9 +41,11 @@ type davSession struct {
 }
 
 type credEntry struct {
-	userID  string
-	method  string
-	expires time.Time
+	userID string
+	method string
+	// microsoft: the credentials depend on the Microsoft 365 sign-in.
+	microsoft bool
+	expires   time.Time
 }
 
 // davIdle ends a WebDAV presence after this period without requests.
@@ -134,16 +136,25 @@ func (w *WebDAV) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 				http.Error(rw, err.Error(), http.StatusTooManyRequests)
 				return
 			}
+			if errors.Is(err, auth.ErrReauth) {
+				// Not 401: Windows would throw the stored password away and
+				// ask for another one, while this one is still right.
+				http.Error(rw, w.deps.reauthMessage(), http.StatusForbidden)
+				return
+			}
 			challenge(rw)
 			return
 		}
-		ce = credEntry{userID: res.User.ID, method: res.Method, expires: time.Now().Add(2 * time.Minute)}
+		ce = credEntry{userID: res.User.ID, method: res.Method, microsoft: res.Microsoft, expires: time.Now().Add(2 * time.Minute)}
 		w.mu.Lock()
 		w.creds[credKey] = ce
 		w.mu.Unlock()
 	}
 
 	sessKey := ce.userID + "|" + ip + "|" + r.UserAgent()
+	if ce.microsoft {
+		sessKey += "|microsoft"
+	}
 	w.mu.Lock()
 	ds := w.sessions[sessKey]
 	w.mu.Unlock()
@@ -154,7 +165,7 @@ func (w *WebDAV) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			return
 		}
 		sess, err := OpenSession(context.WithoutCancel(ctx), w.deps, u, SessionOptions{
-			Protocol: "webdav", RemoteAddr: ip, Client: r.UserAgent(), Method: ce.method,
+			Protocol: "webdav", RemoteAddr: ip, Client: r.UserAgent(), Method: ce.method, Microsoft: ce.microsoft,
 		})
 		if err != nil {
 			http.Error(rw, err.Error(), http.StatusInternalServerError)

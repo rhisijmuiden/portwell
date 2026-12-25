@@ -239,9 +239,25 @@ func run(ctx context.Context, cfgPath string, underService bool, ready chan<- er
 		OnFailure: func(proto, user, ip, reason string) {
 			activity.Add(store.AuditEvent{Username: user, Protocol: proto, Action: "login", RemoteAddr: ip, OK: false, Detail: reason})
 		},
+		CheckMicrosoft: entraSvc.Check,
+		MicrosoftStrict: func(ctx context.Context) bool {
+			// When the settings can't be read, ask for the check: it fails too.
+			_, strict, err := entraSvc.FileAccess(ctx)
+			return strict || err != nil
+		},
+		Codes: auth.NewSignInCodes(),
 	}
 	trusted := server.ParseCIDRs(cfg.HTTP.TrustedProxies)
-	deps := &protocols.Deps{Auth: authn, VFS: vfsMgr, Presence: reg, Audit: activity, Store: st, Log: log, DataDir: cfg.DataDir, TrustedProxies: trusted, Guard: guard, Bandwidth: bw}
+	deps := &protocols.Deps{Auth: authn, VFS: vfsMgr, Presence: reg, Audit: activity, Store: st, Log: log, DataDir: cfg.DataDir, TrustedProxies: trusted, Guard: guard, Bandwidth: bw,
+		MicrosoftSignIn: func() (bool, string) {
+			on, _, err := entraSvc.FileAccess(ctx)
+			base := srv.BaseURL()
+			if err != nil || !on || base == "" {
+				return on && err == nil, ""
+			}
+			return true, base + "/connect"
+		}}
+	go entraSvc.WatchConnections(ctx, reg.MicrosoftUsers, reg.KickMicrosoft)
 	protoMgr = protocols.NewManager(deps, func(r *http.Request) string { return srv.ClientIP(r) })
 	backupSvc := backup.New(backup.Options{
 		Store: st, Box: box, VFS: vfsMgr, Mail: mailSvc, Log: log, DataDir: cfg.DataDir, ConfigPath: cfg.Path(),

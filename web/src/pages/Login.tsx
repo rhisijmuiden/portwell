@@ -51,7 +51,16 @@ export function AuthFrame({ children }: { children: ReactNode }) {
   )
 }
 
-function signInError(t: (k: string) => string): string | null {
+/** The current path and query, without the parameters of a failed sign-in. */
+function returnPath(): string {
+  const q = new URLSearchParams(window.location.search)
+  q.delete('signin_error')
+  q.delete('message')
+  const s = q.toString()
+  return window.location.pathname + (s ? `?${s}` : '')
+}
+
+export function signInError(t: (k: string) => string): string | null {
   const q = new URLSearchParams(window.location.search)
   const code = q.get('signin_error')
   if (!code) return null
@@ -70,7 +79,7 @@ export function Login() {
   const [showToken, setShowToken] = useState(false)
   const [entraError] = useState(() => signInError(t))
   const done = () => {
-    if (window.location.search) window.history.replaceState(null, '', window.location.pathname)
+    if (window.location.search) window.history.replaceState(null, '', returnPath())
     qc.invalidateQueries({ queryKey: ['session'] })
   }
   const [step, setStep] = useState<LoginStep | null>(null)
@@ -119,7 +128,7 @@ export function Login() {
         {m?.entra && (
           <>
             <a
-              href={`/api/v1/auth/entra/login?return=${encodeURIComponent(window.location.pathname === '/' ? '/' : window.location.pathname)}`}
+              href={`/api/v1/auth/entra/login?return=${encodeURIComponent(returnPath())}`}
               className="mt-6 flex h-10 w-full items-center justify-center gap-2.5 rounded-md border border-border bg-surface text-[14px] font-medium shadow-sm transition-colors hover:border-border-strong hover:bg-surface-2"
             >
               <MicrosoftLogo className="size-[18px]" />

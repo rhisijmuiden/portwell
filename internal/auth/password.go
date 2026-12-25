@@ -115,5 +115,9 @@ func equalHash(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), 
 // ErrInvalid is returned for any failed sign-in.
 var ErrInvalid = errors.New("invalid user name or password")
 
+// ErrReauth is returned when the credentials are right but Microsoft 365 no
+// longer vouches for the user: they must sign in on the website again.
+var ErrReauth = errors.New("sign in with Microsoft again on the Portwell website")
+
 // ErrLocked is returned while an address is blocked after failures.
 var ErrLocked = errors.New("too many failed attempts, try again later")

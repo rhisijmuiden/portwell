@@ -198,7 +198,7 @@ func TestPresenceScopeHidesHomeFolders(t *testing.T) {
 
 func TestDriveScript(t *testing.T) {
 	u, _ := url.Parse("https://files.example.com/dav")
-	s := driveScript(u, "P", "piet@example.com", "Portwell")
+	s := driveScript(u, "P", "piet@example.com", "Portwell", true)
 	for _, want := range []string{
 		`net use P: "https://files.example.com/dav" /user:"piet@example.com" * /persistent:yes`,
 		`MountPoints2\##files.example.com@SSL#DavWWWRoot#dav`,
@@ -209,11 +209,14 @@ func TestDriveScript(t *testing.T) {
 			t.Errorf("script misses %q", want)
 		}
 	}
+	if !strings.Contains(s, "Microsoft 365 linked password") {
+		t.Error("script does not mention the linked password")
+	}
 	if strings.Contains(s, "BasicAuthLevel") {
 		t.Error("HTTPS script should not lower the Basic auth level")
 	}
 	u, _ = url.Parse("http://10.0.0.2:8080/dav")
-	if s := driveScript(u, "Q", "kees", "Files"); !strings.Contains(s, "BasicAuthLevel") || !strings.Contains(s, "##10.0.0.2@8080#DavWWWRoot#dav") {
+	if s := driveScript(u, "Q", "kees", "Files", false); !strings.Contains(s, "BasicAuthLevel") || !strings.Contains(s, "##10.0.0.2@8080#DavWWWRoot#dav") {
 		t.Errorf("http script: %s", s)
 	}
 }
