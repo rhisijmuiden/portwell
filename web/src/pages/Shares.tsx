@@ -176,7 +176,7 @@ function ShareModal({ share, onClose }: { share: Share | null; onClose: () => vo
             value={adding}
             onChange={(e) => {
               const [type, id] = e.target.value.split(':')
-              if (id) setGrants([...grants, { subjectType: type as 'user' | 'group', subjectId: id, permissions: type === 'group' ? null : ['read'] }])
+              if (id) setGrants([...grants, { subjectType: type as 'user' | 'group', subjectId: id, permissions: type === 'group' ? null : ['list', 'download'] }])
               setAdding('')
             }}
             className="w-56"
@@ -207,7 +207,7 @@ function ShareModal({ share, onClose }: { share: Share | null; onClose: () => vo
               {g.permissions === null ? (
                 <PermBadges perms={groupDefault(g.subjectId)} />
               ) : (
-                <PermPicker value={g.permissions} onChange={(p) => setGrants(grants.map((x, j) => (j === i ? { ...x, permissions: p } : x)))} />
+                <PermPicker compact value={g.permissions} onChange={(p) => setGrants(grants.map((x, j) => (j === i ? { ...x, permissions: p } : x)))} />
               )}
               <button type="button" className="rounded p-1 text-muted hover:bg-surface-2 hover:text-danger" aria-label={t('common.remove')} onClick={() => setGrants(grants.filter((_, j) => j !== i))}>
                 <X className="size-4" />

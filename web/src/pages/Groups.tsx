@@ -58,7 +58,7 @@ function GroupModal({ group, onClose }: { group: Group | null; onClose: () => vo
   const [v, setV] = useState<GroupInput>(() =>
     group
       ? { name: group.name, description: group.description, entraGroupId: group.entraGroupId ?? '', isAdmin: group.isAdmin, defaultPerms: group.defaultPermissions }
-      : { name: '', description: '', entraGroupId: '', isAdmin: false, defaultPerms: ['read'] },
+      : { name: '', description: '', entraGroupId: '', isAdmin: false, defaultPerms: ['list', 'download'] },
   )
   const set = (p: Partial<GroupInput>) => setV((o) => ({ ...o, ...p }))
   const detail = useQuery({ queryKey: ['group', group?.id], queryFn: () => api.group(group!.id), enabled: !!group })

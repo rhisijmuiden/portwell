@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { FolderLock, FolderPlus, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Field, Input, PermPicker, Select } from '../components/form'
+import { Field, Input, PermPicker, permPresets, Select } from '../components/form'
 import { Button } from '../components/ui'
 import { api, type UserFolderInput } from '../lib/api'
 import { FolderBrowser } from './Shares'
@@ -29,7 +29,7 @@ export function UserFoldersEditor({ username, value, onChange }: { username: str
     const names = new Set(value.map((f) => f.name.toLowerCase()))
     let name = t('users.folders.defaultName')
     for (let n = 2; names.has(name.toLowerCase()); n++) name = `${t('users.folders.defaultName')} ${n}`
-    onChange([...value, { name, backendId: firstBackend, path: suggestedPath(username), permissions: ['read', 'write', 'delete'] }])
+    onChange([...value, { name, backendId: firstBackend, path: suggestedPath(username), permissions: [...permPresets.full] }])
   }
 
   return (
@@ -84,10 +84,10 @@ export function UserFoldersEditor({ username, value, onChange }: { username: str
                   <FolderBrowser backendId={f.backendId} start="/" onPick={(p) => { update(i, { path: p }); setBrowsing(null) }} />
                 </div>
               )}
-              <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
-                <span className="text-[13px] font-medium">{t('users.folders.permissions')}</span>
-                <PermPicker value={f.permissions} onChange={(permissions) => update(i, { permissions })} />
-                {!f.permissions.includes('read') && <span className="text-[12.5px] text-danger">{t('users.folders.needRead')}</span>}
+              <div className="sm:col-span-3">
+                <div className="mb-1.5 text-[13px] font-medium">{t('users.folders.permissions')}</div>
+                <PermPicker compact value={f.permissions} onChange={(permissions) => update(i, { permissions })} label={t('users.folders.permissions')} />
+                {!f.permissions.includes('list') && <p className="mt-1.5 text-[12.5px] text-danger">{t('users.folders.needRead')}</p>}
               </div>
             </div>
           </div>

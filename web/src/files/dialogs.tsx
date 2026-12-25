@@ -78,7 +78,7 @@ export function FolderPicker({ open, title, start, exclude, onClose, onPick, pic
   const list = useQuery({ queryKey: ['files', dir], queryFn: () => api.files(dir), enabled: open })
   const folders = (list.data?.entries ?? []).filter((e) => e.isDir)
   const blocked = (p: string) => exclude.some((x) => p === x || p.startsWith(x + '/'))
-  const canWrite = dir !== '/' && list.data?.permissions.includes('write')
+  const canWrite = dir !== '/' && list.data?.permissions.includes('upload')
   return (
     <Modal
       open={open}

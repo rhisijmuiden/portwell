@@ -310,3 +310,32 @@ func (s *Store) PruneAudit(ctx context.Context, t time.Time) error {
 	_, err := s.db.ExecContext(ctx, s.q(`DELETE FROM audit_log WHERE at < ?`), t.UTC())
 	return err
 }
+
+// UserGrants lists the share grants set directly for a user.
+func (s *Store) UserGrants(ctx context.Context, userID string) ([]Grant, error) {
+	return s.grants(ctx, `WHERE subject_type = 'user' AND subject_id = ?`, userID)
+}
+
+// SetUserGrants replaces the share grants set directly for a user. A grant
+// with an empty permission list means "no access" (it overrides groups).
+func (s *Store) SetUserGrants(ctx context.Context, userID string, grants []Grant) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, s.q(`DELETE FROM share_grants WHERE subject_type = 'user' AND subject_id = ?`), userID); err != nil {
+		return err
+	}
+	for _, g := range grants {
+		p := ""
+		if g.Perms != nil {
+			p = *g.Perms
+		}
+		if _, err := tx.ExecContext(ctx, s.q(`INSERT INTO share_grants (share_id, subject_type, subject_id, perms) VALUES (?, 'user', ?, ?) ON CONFLICT (share_id, subject_type, subject_id) DO UPDATE SET perms = excluded.perms`),
+			g.ShareID, userID, p); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}

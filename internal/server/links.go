@@ -218,9 +218,11 @@ func (s *Server) handleCreateLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind := store.LinkShare
-	need := vfs.PermRead
+	need := vfs.PermDownload
 	if in.Kind == store.LinkRequest {
-		kind, need = store.LinkRequest, vfs.PermWrite
+		kind, need = store.LinkRequest, vfs.PermUpload
+	} else if fi.IsDir() {
+		need |= vfs.PermList
 	}
 	if !view.PermAt(p).Has(need) {
 		fileError(w, fs.ErrPermission)
@@ -344,9 +346,9 @@ func (s *Server) openLink(w http.ResponseWriter, r *http.Request, needUnlock boo
 		}
 		s.audit.Add(ev)
 	}})
-	need := vfs.PermRead
+	need := vfs.PermDownload
 	if l.IsRequest() {
-		need = vfs.PermWrite
+		need = vfs.PermUpload
 	}
 	if _, err := view.Stat(l.Path); err != nil || !view.PermAt(l.Path).Has(need) {
 		gone()
@@ -388,7 +390,7 @@ func (s *Server) handlePublicLink(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{
 		"name": path.Base(o.link.Path), "isDir": o.link.IsDir, "owner": name,
 		"hasPassword": o.link.HasPassword(), "unlocked": !o.link.HasPassword() || s.linkUnlocked(r, o.link),
-		"allowUpload": o.link.AllowUpload && o.view.PermAt(o.link.Path).Has(vfs.PermWrite),
+		"allowUpload": o.link.AllowUpload && o.view.PermAt(o.link.Path).Has(vfs.PermUpload),
 		"expiresAt":   o.link.ExpiresAt,
 		"kind":        o.link.Kind,
 	}

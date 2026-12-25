@@ -231,7 +231,7 @@ type Group struct {
 	Description  string    `json:"description"`
 	EntraGroupID string    `json:"entraGroupId,omitempty"`
 	IsAdmin      bool      `json:"isAdmin"`
-	DefaultPerms string    `json:"defaultPerms"` // comma separated: read,write,delete
+	DefaultPerms string    `json:"defaultPerms"` // comma separated permission names (see vfs.ParsePerm)
 	MemberCount  int       `json:"memberCount"`
 	CreatedAt    time.Time `json:"createdAt"`
 }

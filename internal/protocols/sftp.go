@@ -355,6 +355,16 @@ func (h *sftpHandler) StatVFS(r *sftp.Request) (*sftp.StatVFS, error) {
 func (h *sftpHandler) setstat(r *sftp.Request) error {
 	flags, attrs := r.AttrFlags(), r.Attributes()
 	if flags.Size {
+		// Cutting a file changes its content: that needs the overwrite
+		// right. Growing or "truncating" an empty file (some clients do
+		// this right after creating it) only needs upload.
+		perm := h.fs.PermAt(r.Filepath)
+		if !perm.Has(vfs.PermOverwrite) {
+			fi, err := h.fs.Stat(r.Filepath)
+			if err != nil || fi.Size() > 0 || !perm.Has(vfs.PermUpload) {
+				return os.ErrPermission
+			}
+		}
 		f, err := h.fs.OpenFile(r.Filepath, os.O_WRONLY, 0)
 		if err != nil {
 			return err

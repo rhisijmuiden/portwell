@@ -50,15 +50,32 @@ binary runs on Windows (as a service), Linux (systemd) and in Docker.
   Local users may also use their account password when the admin allows it.
   Failed attempts are limited per IP and user (8 per user, 24 per IP, then
   15 minutes blocked).
-- **Permissions:** a share grants users or groups `read`, `write` and/or
-  `delete`. A group grant without its own permissions uses the group's
-  default permissions. Precedence, most specific first:
+- **Permissions:** eight separate rights, enforced the same way for every
+  protocol:
+
+  | right | allows |
+  |---|---|
+  | `list` | see folder contents |
+  | `download` | read files (download, preview, zip, copy from) |
+  | `upload` | create new files (or fill an empty one) |
+  | `append` | add to an existing file, resume an upload |
+  | `overwrite` | replace or shorten a file that has content |
+  | `rename` | rename or move inside a share (a move to another share also needs `download` and `delete` here and `upload` there) |
+  | `delete` | delete files and folders |
+  | `mkdir` | create folders |
+
+  The names of the first version still work: `read` = list + download,
+  `write` = upload + mkdir, and `write` + `delete` together also give
+  rename, overwrite and append. A group grant without its own permissions
+  uses the group's default permissions. Precedence, most specific first:
   1. **Personal folders** (Users → edit user → Personal folders): a path on
      a storage backend assigned directly to one user, with exactly the
      permissions set there. No share or group needed; the folder is created
      on the storage when the admin saves.
   2. **User grant on a share** replaces what the user gets through groups,
-     so an admin can widen or narrow one person's access.
+     so an admin can widen or narrow one person's access (an empty set
+     takes the share away). Edit them per share or per user
+     (`/api/v1/users/{id}/grants`).
   3. **Group grants** on a share are combined (union).
 
 ## Users' view of storage

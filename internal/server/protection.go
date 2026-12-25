@@ -232,7 +232,7 @@ func (s *Server) handleVersions(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"path": p, "versions": list, "current": cur,
-		"canRestore": view.PermAt(p).Has(vfs.PermWrite | vfs.PermDelete),
+		"canRestore": view.PermAt(p).Has(vfs.PermOverwrite),
 		"enabled":    s.safety.Settings().Versions.Enabled,
 		"keep":       s.safety.Settings().Versions.Keep, "days": s.safety.Settings().Versions.Days,
 	})

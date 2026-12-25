@@ -214,6 +214,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/users/{id}/access", admin(s.handleUserAccess))
 	mux.HandleFunc("GET /api/v1/users/{id}/folders", admin(s.handleUserFolders))
 	mux.HandleFunc("PUT /api/v1/users/{id}/folders", admin(s.handleSetUserFolders))
+	mux.HandleFunc("GET /api/v1/users/{id}/grants", admin(s.handleUserGrants))
+	mux.HandleFunc("PUT /api/v1/users/{id}/grants", admin(s.handleSetUserGrants))
 	mux.HandleFunc("DELETE /api/v1/users/{id}/mfa", admin(s.handleAdminResetMFA))
 	mux.HandleFunc("GET /api/v1/users/{id}/bandwidth", admin(s.handleGetUserBandwidth))
 	mux.HandleFunc("PUT /api/v1/users/{id}/bandwidth", admin(s.handlePutUserBandwidth))

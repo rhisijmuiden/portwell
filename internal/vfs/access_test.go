@@ -22,7 +22,7 @@ func (o *ownFs) SetOwner(n, a string) error { o.got = append(o.got, Clean(n)+"="
 func TestNewFilesGetTheUsersAccount(t *testing.T) {
 	fsys := &ownFs{Fs: afero.NewMemMapFs()}
 	afero.WriteFile(fsys, "/s/old.txt", []byte("x"), 0o644)
-	u := NewUserFs([]*Mount{{Name: "S", Fs: &ensureDirFs{Fs: Sub(hideReserved(fsys), "/s")}, Perm: PermRead | PermWrite | PermDelete}})
+	u := NewUserFs([]*Mount{{Name: "S", Fs: &ensureDirFs{Fs: Sub(hideReserved(fsys), "/s")}, Perm: PermAll}})
 	write := func(p string) {
 		t.Helper()
 		f, err := u.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)

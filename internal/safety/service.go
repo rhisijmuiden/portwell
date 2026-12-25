@@ -252,7 +252,7 @@ func (s *Service) binView(it *store.BinItem) BinView {
 func (s *Service) UserBin(ctx context.Context, view *vfs.UserFs) ([]BinView, error) {
 	ids := map[string]bool{}
 	for _, m := range view.Mounts() {
-		if m.Perm.Has(vfs.PermWrite) {
+		if m.Perm.Has(vfs.PermUpload) {
 			ids[m.BackendID] = true
 		}
 	}
@@ -267,7 +267,7 @@ func (s *Service) UserBin(ctx context.Context, view *vfs.UserFs) ([]BinView, err
 	out := []BinView{}
 	for _, it := range items {
 		m, rel := mountFor(view, it.BackendID, it.Path)
-		if m == nil || !m.Perm.Has(vfs.PermWrite) || rel == "/" {
+		if m == nil || !m.Perm.Has(vfs.PermUpload) || rel == "/" {
 			continue
 		}
 		v := s.binView(it)
@@ -302,7 +302,7 @@ func (s *Service) CheckAccess(view *vfs.UserFs, it *store.BinItem, purge bool) e
 		return ErrNoAccess
 	}
 	m, rel := mountFor(view, it.BackendID, it.Path)
-	if m == nil || rel == "/" || !m.Perm.Has(vfs.PermWrite) || (purge && !m.Perm.Has(vfs.PermDelete)) {
+	if m == nil || rel == "/" || !m.Perm.Has(vfs.PermUpload) || (purge && !m.Perm.Has(vfs.PermDelete)) {
 		return ErrNoAccess
 	}
 	return nil
@@ -465,7 +465,7 @@ func (s *Service) removeVersion(ctx context.Context, v *store.FileVersion) error
 // Versions lists the earlier versions of a file in the user's view.
 func (s *Service) Versions(ctx context.Context, view *vfs.UserFs, p string) ([]*store.FileVersion, error) {
 	t, ok := view.Target(p)
-	if !ok || t.Path == "/" || !t.Mount.Perm.Has(vfs.PermRead) {
+	if !ok || t.Path == "/" || !t.Mount.Perm.Has(vfs.PermDownload) {
 		return nil, fs.ErrNotExist
 	}
 	return s.o.Store.ListVersions(ctx, t.Mount.BackendID, t.BackendPath())
@@ -474,7 +474,7 @@ func (s *Service) Versions(ctx context.Context, view *vfs.UserFs, p string) ([]*
 // version loads a version of the file at p in the view.
 func (s *Service) version(ctx context.Context, view *vfs.UserFs, p, id string) (*store.FileVersion, vfs.Target, error) {
 	t, ok := view.Target(p)
-	if !ok || t.Path == "/" || !t.Mount.Perm.Has(vfs.PermRead) {
+	if !ok || t.Path == "/" || !t.Mount.Perm.Has(vfs.PermDownload) {
 		return nil, t, fs.ErrNotExist
 	}
 	v, err := s.o.Store.GetVersion(ctx, id)
@@ -505,7 +505,7 @@ func (s *Service) RestoreVersion(ctx context.Context, view *vfs.UserFs, p, id st
 	if err != nil {
 		return err
 	}
-	if !t.Mount.Perm.Has(vfs.PermWrite | vfs.PermDelete) {
+	if !t.Mount.Perm.Has(vfs.PermOverwrite) {
 		return fs.ErrPermission
 	}
 	b, err := s.backend(ctx, v.BackendID)

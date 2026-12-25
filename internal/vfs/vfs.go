@@ -20,46 +20,84 @@ import (
 )
 
 // Perm is a set of share permissions.
-type Perm uint8
+type Perm uint16
 
 // Permission bits.
 const (
-	PermRead   Perm = 1 << iota // list folders and download
-	PermWrite                   // upload, create folders, change files
-	PermDelete                  // delete, rename away, overwrite
+	PermList      Perm = 1 << iota // see folder contents
+	PermDownload                   // read files (download, copy from, preview, zip)
+	PermUpload                     // create new files
+	PermAppend                     // add to an existing file / resume an upload
+	PermOverwrite                  // replace the content of an existing non-empty file
+	PermRename                     // rename or move within a share
+	PermDelete                     // delete files and folders
+	PermMkdir                      // create folders
 )
 
 // PermAll grants everything.
-const PermAll = PermRead | PermWrite | PermDelete
+const PermAll = PermList | PermDownload | PermUpload | PermAppend | PermOverwrite | PermRename | PermDelete | PermMkdir
+
+// Common combinations.
+const (
+	PermReadOnly  = PermList | PermDownload
+	PermReadWrite = PermAll &^ PermDelete
+)
 
 var permNames = []struct {
 	p    Perm
 	name string
-}{{PermRead, "read"}, {PermWrite, "write"}, {PermDelete, "delete"}}
+}{
+	{PermList, "list"}, {PermDownload, "download"}, {PermUpload, "upload"}, {PermAppend, "append"},
+	{PermOverwrite, "overwrite"}, {PermRename, "rename"}, {PermDelete, "delete"}, {PermMkdir, "mkdir"},
+}
 
-// ParsePerm parses "read,write,delete".
+// ParsePerm parses a comma separated list such as "list,download,upload".
+//
+// The names of the first version (read, write, delete) are still accepted
+// so existing databases and API clients keep their meaning:
+//   - read = list + download
+//   - write = upload + mkdir
+//   - write together with delete also gives rename, overwrite and append
+//   - delete without write (old style) also gives rename ("rename away")
 func ParsePerm(s string) Perm {
 	var p Perm
+	var legacy, read, write, del bool
 	for _, part := range strings.Split(s, ",") {
+		part = strings.ToLower(strings.TrimSpace(part))
+		switch part {
+		case "read":
+			legacy, read = true, true
+			continue
+		case "write":
+			legacy, write = true, true
+			continue
+		case "delete":
+			del = true
+		}
 		for _, n := range permNames {
-			if strings.EqualFold(strings.TrimSpace(part), n.name) {
+			if part == n.name {
 				p |= n.p
 			}
+		}
+	}
+	if legacy {
+		if read {
+			p |= PermReadOnly
+		}
+		if write {
+			p |= PermUpload | PermMkdir
+		}
+		if del && write {
+			p |= PermRename | PermOverwrite | PermAppend
+		} else if del {
+			p |= PermRename
 		}
 	}
 	return p
 }
 
-// String formats p as "read,write,delete".
-func (p Perm) String() string {
-	var out []string
-	for _, n := range permNames {
-		if p&n.p != 0 {
-			out = append(out, n.name)
-		}
-	}
-	return strings.Join(out, ",")
-}
+// String formats p as "list,download,...".
+func (p Perm) String() string { return strings.Join(p.Strings(), ",") }
 
 // Strings returns the permission names.
 func (p Perm) Strings() []string {
@@ -71,6 +109,9 @@ func (p Perm) Strings() []string {
 	}
 	return out
 }
+
+// Any reports whether p has at least one bit of q.
+func (p Perm) Any(q Perm) bool { return p&q != 0 }
 
 // Has reports whether all bits of q are in p.
 func (p Perm) Has(q Perm) bool { return p&q == q }

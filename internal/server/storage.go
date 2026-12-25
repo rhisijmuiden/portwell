@@ -296,7 +296,7 @@ func (s *Server) shareViews(r *http.Request, shares []*store.Share) ([]shareView
 			if g.SubjectType == "user" {
 				gv.SubjectName = uName[g.SubjectID]
 				if g.Perms == nil {
-					gv.Effective = []string{"read"}
+					gv.Effective = vfs.PermReadOnly.Strings()
 				}
 			} else if grp := gByID[g.SubjectID]; grp != nil {
 				gv.SubjectName = grp.Name
@@ -398,7 +398,7 @@ func toGrants(shareID string, in []grantInput) ([]store.Grant, error) {
 			p := vfs.ParsePerm(strings.Join(*g.Permissions, ",")).String()
 			gr.Perms = &p
 		} else if g.SubjectType == "user" {
-			p := "read"
+			p := vfs.PermReadOnly.String()
 			gr.Perms = &p
 		}
 		out = append(out, gr)

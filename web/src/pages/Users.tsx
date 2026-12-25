@@ -10,6 +10,7 @@ import { MicrosoftLogo } from './Login'
 import { Badge, Button, Card, PageHeader } from '../components/ui'
 import { api, mailApi, type Group, type ShareAccess, type UserFolderInput, type UserInput, type UserView } from '../lib/api'
 import { UserFoldersEditor } from './UserFolders'
+import { UserGrantsEditor, type UserGrantInput } from './UserGrants'
 import { formatDate, relativeTime } from '../lib/format'
 
 const empty: UserInput = { username: '', email: '', displayName: '', source: 'local', isAdmin: false, disabled: false, password: '', groupIds: [] }
@@ -142,7 +143,16 @@ function UserModal({ user, groups, onClose }: { user: UserView | null; groups: G
     }
   }, [folders, savedFolders.data])
   const folderList = folders ?? []
-  const foldersValid = folderList.every((f) => f.name.trim() && f.path.trim() && f.backendId && f.permissions.includes('read'))
+  // Rights per share set for this user; null until loaded or unchanged.
+  const savedGrants = useQuery({ queryKey: ['user-grants', user?.id], queryFn: () => api.userGrants(user!.id), enabled: !!user })
+  const [grants, setGrants] = useState<UserGrantInput[] | null>(null)
+  const [grantsDirty, setGrantsDirty] = useState(false)
+  useEffect(() => {
+    if (grants === null && savedGrants.data) setGrants(savedGrants.data.map((g) => ({ shareId: g.shareId, permissions: g.permissions })))
+  }, [grants, savedGrants.data])
+  const grantList = grants ?? []
+  const memberOf = [...new Set([...(user?.groups.map((g) => g.id) ?? []), ...v.groupIds])]
+  const foldersValid = folderList.every((f) => f.name.trim() && f.path.trim() && f.backendId && f.permissions.includes('list'))
   // When a new user was created but saving the folders failed, the next
   // save updates that user instead of creating it again.
   const [createdId, setCreatedId] = useState<string | null>(null)
@@ -151,6 +161,8 @@ function UserModal({ user, groups, onClose }: { user: UserView | null; groups: G
     qc.invalidateQueries({ queryKey: ['groups'] })
     qc.invalidateQueries({ queryKey: ['user-access'] })
     qc.invalidateQueries({ queryKey: ['user-folders'] })
+    qc.invalidateQueries({ queryKey: ['user-grants'] })
+    qc.invalidateQueries({ queryKey: ['shares'] })
     qc.invalidateQueries({ queryKey: ['user-bandwidth'] })
     onClose()
   }
@@ -168,6 +180,7 @@ function UserModal({ user, groups, onClose }: { user: UserView | null; groups: G
         if (newPassword) await api.setUserPassword(id, newPassword)
       }
       if (folders !== null) await api.setUserFolders(id, folderList)
+      if (grantsDirty) await api.setUserGrants(id, grantList)
       if (bw !== null) await secApi.setUserBandwidth(id, bw)
       return r
     },
@@ -273,6 +286,9 @@ function UserModal({ user, groups, onClose }: { user: UserView | null; groups: G
         </div>
         <div className="border-t border-border pt-4 sm:col-span-2">
           <UserFoldersEditor username={v.username} value={folderList} onChange={setFolders} />
+        </div>
+        <div className="border-t border-border pt-4 sm:col-span-2">
+          <UserGrantsEditor groupIds={memberOf} value={grantList} onChange={(g) => { setGrants(g); setGrantsDirty(true) }} />
         </div>
         {user && access.data && (
           <div className="sm:col-span-2">

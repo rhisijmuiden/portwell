@@ -86,10 +86,10 @@ func TestUserFoldersAndPrecedence(t *testing.T) {
 		m := a.(map[string]any)
 		got[m["name"].(string)] = m
 	}
-	if got["Home"]["source"] != "folder" || len(got["Home"]["permissions"].([]any)) != 2 {
+	if got["Home"]["source"] != "folder" || len(got["Home"]["permissions"].([]any)) != 4 { // read,write = list,download,upload,mkdir
 		t.Fatalf("home access: %v", got["Home"])
 	}
-	if got["Team"]["source"] != "user" || len(got["Team"]["permissions"].([]any)) != 1 {
+	if got["Team"]["source"] != "user" || len(got["Team"]["permissions"].([]any)) != 2 { // read = list,download
 		t.Fatalf("team access: %v", got["Team"])
 	}
 
@@ -121,4 +121,57 @@ func TestUserFoldersAndPrecedence(t *testing.T) {
 	admin.do("DELETE", "/api/v1/storage/backends/"+backendID, nil, 409)
 	admin.putList("/api/v1/users/"+userID+"/folders", []map[string]any{}, 200)
 	admin.do("DELETE", "/api/v1/storage/backends/"+backendID, nil, 200)
+}
+
+func TestUserGrantsOverride(t *testing.T) {
+	ts, token := setup(t)
+	admin := newClient(t, ts.URL)
+	admin.do("POST", "/api/v1/auth/login", map[string]string{"token": token}, 200)
+	root := filepath.Join(t.TempDir(), "data")
+	b := admin.do("POST", "/api/v1/storage/backends", map[string]any{"name": "Disk", "type": "local", "config": map[string]any{"path": root}}, 201)
+	g := admin.do("POST", "/api/v1/groups", map[string]any{"name": "Staff", "defaultPerms": []string{"list", "download", "upload"}}, 201)
+	sh := admin.do("POST", "/api/v1/shares", map[string]any{"name": "Team", "backendId": b["id"], "path": "/team",
+		"grants": []map[string]any{{"subjectType": "group", "subjectId": g["id"], "permissions": nil}}}, 201)
+	shareID := sh["id"].(string)
+	u := admin.do("POST", "/api/v1/users", map[string]any{"username": "kim", "password": "Sterk-wachtwoord-1", "groupIds": []string{g["id"].(string)}}, 201)
+	userID := u["id"].(string)
+
+	if gs := admin.list("/api/v1/users/" + userID + "/grants"); len(gs) != 0 {
+		t.Fatalf("grants: %v", gs)
+	}
+	admin.putList("/api/v1/users/"+userID+"/grants", []map[string]any{{"shareId": "nope", "permissions": []string{"list"}}}, 400)
+	admin.putList("/api/v1/users/"+userID+"/grants", []map[string]any{{"shareId": shareID, "permissions": []string{"list"}}, {"shareId": shareID, "permissions": []string{"list"}}}, 400)
+
+	// Give Kim delete and append on top of what the group offers.
+	gs := admin.putList("/api/v1/users/"+userID+"/grants", []map[string]any{{"shareId": shareID, "permissions": []string{"list", "download", "upload", "append", "delete"}}}, 200)
+	if len(gs) != 1 || gs[0].(map[string]any)["shareName"] != "Team" || len(gs[0].(map[string]any)["permissions"].([]any)) != 5 {
+		t.Fatalf("grants: %v", gs)
+	}
+	acc := admin.list("/api/v1/users/" + userID + "/access")
+	if len(acc) != 1 || acc[0].(map[string]any)["source"] != "user" {
+		t.Fatalf("access: %v", acc)
+	}
+	// The share's own grant list shows the user grant too.
+	sv := admin.do("GET", "/api/v1/shares/"+shareID, nil, 200)
+	if n := len(sv["grants"].([]any)); n != 2 {
+		t.Fatalf("share grants: %v", sv["grants"])
+	}
+
+	// An empty list takes the share away, even though the group grants it.
+	admin.putList("/api/v1/users/"+userID+"/grants", []map[string]any{{"shareId": shareID, "permissions": []string{}}}, 200)
+	if acc := admin.list("/api/v1/users/" + userID + "/access"); len(acc) != 0 {
+		t.Fatalf("access after override: %v", acc)
+	}
+	kim := newClient(t, ts.URL)
+	kim.do("POST", "/api/v1/auth/login/password", map[string]string{"username": "kim", "password": "Sterk-wachtwoord-1"}, 200)
+	if shares := kim.list("/api/v1/me/shares"); len(shares) != 0 {
+		t.Fatalf("kim still sees: %v", shares)
+	}
+
+	// Removing the override gives the group's rights back.
+	admin.putList("/api/v1/users/"+userID+"/grants", []map[string]any{}, 200)
+	acc = admin.list("/api/v1/users/" + userID + "/access")
+	if len(acc) != 1 || acc[0].(map[string]any)["source"] != "group" {
+		t.Fatalf("access back via group: %v", acc)
+	}
 }
