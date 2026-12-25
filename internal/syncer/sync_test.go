@@ -556,6 +556,12 @@ func TestNothingGetsLost(t *testing.T) {
 			faults.mu.Lock()
 			faults.rate = 0
 			faults.mu.Unlock()
+			// When everything on one side was deleted, the run asks first.
+			if res := b.runner().Run(context.Background()); res.Status == StatusBlocked {
+				r := b.runner()
+				r.Approval = &Approval{Deletes: res.Planned.Deletes, Replaces: res.Planned.Updates}
+				r.Run(context.Background())
+			}
 			b.must()
 			b.must()
 			if b.tree(A) != b.tree(B) {

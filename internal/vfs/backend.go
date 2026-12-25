@@ -19,10 +19,18 @@ const (
 	TypeSMB   = "smb"
 	TypeNFS   = "nfs"
 	TypeFTP   = "ftp"
+	TypeSFTP  = "sftp"
+
+	TypeOneDrive = "onedrive" // OneDrive for Business and SharePoint
+	TypeS3       = "s3"       // Amazon S3 and compatible services
+	TypeAzure    = "azure"    // Azure Blob Storage
+	TypeGDrive   = "gdrive"
+	TypeDropbox  = "dropbox"
+	TypeWebDAV   = "webdav" // Nextcloud, ownCloud and others
 )
 
 // Types lists the supported backend types.
-var Types = []string{TypeLocal, TypeSMB, TypeNFS, TypeFTP}
+var Types = []string{TypeLocal, TypeSMB, TypeNFS, TypeFTP, TypeSFTP, TypeOneDrive, TypeS3, TypeAzure, TypeGDrive, TypeDropbox, TypeWebDAV}
 
 // BackendConfig holds the settings of every backend type; each type uses
 // the fields it needs.
@@ -50,17 +58,74 @@ type BackendConfig struct {
 	SkipTLSVerify  bool   `json:"skipTlsVerify,omitempty"`
 	MaxConnections int    `json:"maxConnections,omitempty"`
 
-	// smb, nfs, ftp: folder on the server used as the root.
+	// sftp: private key instead of (or next to) a password, and the pinned
+	// fingerprint of the server's host key.
+	PrivateKey    string `json:"privateKey,omitempty"`    // sealed at rest
+	KeyPassphrase string `json:"keyPassphrase,omitempty"` // sealed at rest
+	HostKey       string `json:"hostKey,omitempty"`
+
+	CloudConfig
+
+	// everything but local: folder on the server used as the root.
 	Root string `json:"root,omitempty"`
 
 	// DialControl can refuse a connection before it is made (see
 	// net.Dialer.Control). It is set for servers that ordinary users enter
 	// themselves, and is never stored.
 	DialControl func(network, address string, c syscall.RawConn) error `json:"-"`
+
+	// id is the id of the storage backend (empty for a connection test).
+	id string
 }
 
-// SecretFields are sealed in the database and masked in the API.
-var SecretFields = []string{"password"}
+// CloudConfig holds the settings of the cloud types.
+type CloudConfig struct {
+	// onedrive: the drive of a user (driveUser) or a document library of a
+	// SharePoint site, reached with an Entra ID app registration.
+	DriveKind string `json:"driveKind,omitempty"` // user, site
+	DriveUser string `json:"driveUser,omitempty"`
+	SiteURL   string `json:"siteUrl,omitempty"`
+	Library   string `json:"library,omitempty"`
+	// UseSSO takes the app registration from the sign-in settings.
+	UseSSO       bool   `json:"useSso,omitempty"`
+	TenantID     string `json:"tenantId,omitempty"`
+	ClientID     string `json:"clientId,omitempty"`
+	ClientSecret string `json:"clientSecret,omitempty"` // sealed at rest
+
+	// s3 (secretKey is also the account key for azure).
+	Provider  string `json:"provider,omitempty"`
+	Endpoint  string `json:"endpoint,omitempty"`
+	Region    string `json:"region,omitempty"`
+	Bucket    string `json:"bucket,omitempty"`
+	AccessKey string `json:"accessKey,omitempty"`
+	SecretKey string `json:"secretKey,omitempty"` // sealed at rest
+
+	// azure
+	Account   string `json:"account,omitempty"`
+	Container string `json:"container,omitempty"`
+
+	// gdrive: service account key (JSON) and what it opens.
+	ServiceAccount string `json:"serviceAccount,omitempty"` // sealed at rest
+	SharedDrive    string `json:"sharedDrive,omitempty"`
+	Impersonate    string `json:"impersonate,omitempty"`
+	FolderID       string `json:"folderId,omitempty"`
+
+	// dropbox
+	AppKey    string `json:"appKey,omitempty"`
+	AppSecret string `json:"appSecret,omitempty"` // sealed at rest
+	Token     string `json:"token,omitempty"`     // sealed at rest
+	TeamSpace bool   `json:"teamSpace,omitempty"`
+
+	// webdav
+	URL    string `json:"url,omitempty"`
+	Vendor string `json:"vendor,omitempty"`
+}
+
+// Secrets returns the fields that are sealed in the database and masked in
+// the API.
+func (c *BackendConfig) Secrets() []*string {
+	return []*string{&c.Password, &c.PrivateKey, &c.KeyPassphrase, &c.ClientSecret, &c.SecretKey, &c.ServiceAccount, &c.AppSecret, &c.Token}
+}
 
 // Backend is an opened storage backend.
 type Backend interface {
@@ -97,7 +162,17 @@ func (c BackendConfig) Validate(typ string) error {
 		default:
 			return errors.New("tls must be none, explicit or implicit")
 		}
+	case TypeSFTP:
+		if c.Host == "" || c.Username == "" {
+			return errors.New("host and user name are required")
+		}
+		if c.Password == "" && c.PrivateKey == "" {
+			return errors.New("enter a password or a private key")
+		}
 	default:
+		if IsCloud(typ) {
+			return c.validateCloud(typ)
+		}
 		return fmt.Errorf("unknown storage type %q", typ)
 	}
 	return nil
@@ -121,6 +196,10 @@ func Open(typ string, c BackendConfig) (Backend, error) {
 		b, err = newNFS(c)
 	case TypeFTP:
 		b, err = newFTP(c)
+	case TypeSFTP:
+		b, err = newSFTP(c)
+	default:
+		return newCloud(typ, c) // applies the root itself
 	}
 	if err != nil {
 		return nil, err
@@ -160,6 +239,18 @@ func Identity(typ string, c BackendConfig) (id, root string) {
 		return fmt.Sprintf("%s|%s|%d|%s", typ, host, c.Port, strings.ToLower(strings.Trim(c.Share, `/\`))), root
 	case TypeNFS:
 		return fmt.Sprintf("%s|%s|%d|%s", typ, host, c.Port, c.Export), root
+	case TypeSFTP:
+		// Accounts of one server see the same files, unless they are locked
+		// into a folder of their own; the probe file settles that.
+		port := c.Port
+		if port == 0 {
+			port = 22
+		}
+		return fmt.Sprintf("%s|%s|%d|%s", typ, host, port, c.Username), root
+	}
+	if IsCloud(typ) {
+		c.Root = ""
+		return cloudPlace(typ, c), root
 	}
 	// Every account sees files of its own.
 	return fmt.Sprintf("%s|%s|%d|%s", typ, host, c.Port, c.Username), root
@@ -174,6 +265,11 @@ type TestResult struct {
 	Total     int64         `json:"totalBytes,omitempty"`
 	Latency   time.Duration `json:"latencyMs"`
 	Error     string        `json:"error,omitempty"`
+	// WriteError tells why a cloud provider refused a test file.
+	WriteError string `json:"writeError,omitempty"`
+	// HostKeyUnknown and HostKey ask to trust an SSH server.
+	HostKeyUnknown bool   `json:"hostKeyUnknown,omitempty"`
+	HostKey        string `json:"hostKey,omitempty"`
 }
 
 // Test connects, lists the root and checks write access with a temp file.
@@ -182,9 +278,17 @@ func Test(ctx context.Context, typ string, c BackendConfig) TestResult {
 	done := make(chan TestResult, 1)
 	go func() {
 		var r TestResult
+		if IsCloud(typ) {
+			done <- testCloud(ctx, typ, c)
+			return
+		}
 		b, err := Open(typ, c)
 		if err != nil {
 			r.Error = err.Error()
+			var hk *HostKeyError
+			if errors.As(err, &hk) {
+				r.HostKeyUnknown, r.HostKey = true, hk.Got
+			}
 			done <- r
 			return
 		}

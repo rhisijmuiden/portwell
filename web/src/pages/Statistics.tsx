@@ -177,7 +177,7 @@ export function Statistics() {
                 <li key={b.id} className="px-5 py-3.5">
                   <div className="mb-1.5 flex items-center gap-2">
                     <span className="font-medium">{b.name}</span>
-                    <Badge>{b.type.toUpperCase()}</Badge>
+                    <Badge>{t(`storage.types.${b.type}`)}</Badge>
                     <span className="ml-auto text-[12.5px] text-muted tabular-nums">
                       {!b.enabled ? t('stats.disabled') : b.error ? <span className="text-danger">{b.error}</span> : b.supported && b.total > 0 ? t('stats.freeOf', { free: formatBytes(b.free), total: formatBytes(b.total) }) : t('stats.unknownSize')}
                     </span>

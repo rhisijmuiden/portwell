@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"encoding/csv"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -78,30 +77,10 @@ func (s *Server) syncJob(w http.ResponseWriter, r *http.Request, id string) *sto
 
 // maskRemote hides the secrets of a server entered in a job.
 func maskRemote(c *vfs.BackendConfig) {
-	if fields := backendFields(*c); fields != nil {
-		for _, f := range vfs.SecretFields {
-			if v, _ := fields[f].(string); v != "" {
-				fields[f] = secretMask
-			}
+	for _, f := range c.Secrets() {
+		if *f != "" {
+			*f = secretMask
 		}
-		setBackendFields(c, fields)
-	}
-}
-
-func backendFields(c vfs.BackendConfig) map[string]any {
-	b, _ := json.Marshal(c)
-	m := map[string]any{}
-	if json.Unmarshal(b, &m) != nil {
-		return nil
-	}
-	return m
-}
-
-func setBackendFields(c *vfs.BackendConfig, m map[string]any) {
-	var out vfs.BackendConfig
-	b, _ := json.Marshal(m)
-	if json.Unmarshal(b, &out) == nil {
-		*c = out
 	}
 }
 
@@ -113,17 +92,9 @@ func unmaskRemote(in *syncer.Remote, old *syncer.Remote) error {
 	if in == nil {
 		return nil
 	}
-	fields := backendFields(in.Config)
-	var was map[string]any
 	masked := false
-	for _, f := range vfs.SecretFields {
-		if v, _ := fields[f].(string); v == secretMask {
-			masked = true
-			if was == nil && old != nil {
-				was = backendFields(old.Config)
-			}
-			fields[f] = was[f]
-		}
+	for _, f := range in.Config.Secrets() {
+		masked = masked || *f == secretMask
 	}
 	if !masked {
 		return nil
@@ -133,7 +104,12 @@ func unmaskRemote(in *syncer.Remote, old *syncer.Remote) error {
 		old.Config.TLS != in.Config.TLS || old.Config.SkipTLSVerify != in.Config.SkipTLSVerify {
 		return errPasswordAgain
 	}
-	setBackendFields(&in.Config, fields)
+	kept := old.Config.Secrets()
+	for i, f := range in.Config.Secrets() {
+		if *f == secretMask {
+			*f = *kept[i]
+		}
+	}
 	return nil
 }
 
@@ -718,6 +694,12 @@ func (s *Server) handleBrowseRemote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dirs, err := s.sync.Browse(r.Context(), in.Remote, in.Path, guarded)
+	var key *vfs.HostKeyError
+	if errors.As(err, &key) {
+		// The person has to compare the fingerprint before anything is sent.
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "host_key", "message": key.Error(), "hostKey": key.Got, "changed": key.Want != ""})
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "remote_failed", err.Error())
 		return

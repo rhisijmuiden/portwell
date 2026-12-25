@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"path"
 	"slices"
@@ -22,6 +23,10 @@ type backendView struct {
 	Config     vfs.BackendConfig `json:"config"`
 	Status     string            `json:"status"`
 	ShareCount int               `json:"shareCount"`
+	// Files that are on their way to a cloud provider.
+	PendingUploads int   `json:"pendingUploads"`
+	PendingBytes   int64 `json:"pendingBytes"`
+	FailingUploads int   `json:"failingUploads"`
 }
 
 func (s *Server) viewBackend(b *store.Backend, shares []*store.Share, status map[string]string) backendView {
@@ -30,9 +35,13 @@ func (s *Server) viewBackend(b *store.Backend, shares []*store.Share, status map
 	if err != nil {
 		v.Status = err.Error()
 	}
-	if v.Config.Password != "" {
-		v.Config.Password = secretMask
+	for _, f := range v.Config.Secrets() {
+		if *f != "" {
+			*f = secretMask
+		}
 	}
+	up := s.vfs.Uploads(b.ID)
+	v.PendingUploads, v.PendingBytes, v.FailingUploads = up.Pending, up.Bytes, up.Failing
 	if v.Status == "" {
 		v.Status = "idle"
 	}
@@ -86,10 +95,54 @@ func (in *backendInput) validate() error {
 		return errors.New("name is required (max 80 characters)")
 	}
 	if !slices.Contains(vfs.Types, in.Type) {
-		return errors.New("type must be local, smb, nfs or ftp")
+		return errors.New("type must be one of " + strings.Join(vfs.Types, ", "))
 	}
-	in.Config.Host = strings.TrimSpace(in.Config.Host)
+	c := &in.Config
+	for _, f := range []*string{&c.Host, &c.HostKey, &c.DriveUser, &c.SiteURL, &c.Library, &c.TenantID, &c.ClientID,
+		&c.Endpoint, &c.Region, &c.Bucket, &c.AccessKey, &c.Account, &c.Container, &c.SharedDrive, &c.Impersonate, &c.FolderID, &c.AppKey, &c.URL} {
+		*f = strings.TrimSpace(*f)
+	}
 	return in.Config.Validate(in.Type)
+}
+
+// secretsFrom replaces masked secrets by the stored ones of old (nil for a
+// new backend) and opens a sealed Dropbox token.
+func (s *Server) secretsFrom(c *vfs.BackendConfig, old *store.Backend) error {
+	var kept vfs.BackendConfig
+	if old != nil {
+		var err error
+		if kept, err = s.vfs.DecodeConfig(old); err != nil {
+			return err
+		}
+	}
+	from := kept.Secrets()
+	for i, f := range c.Secrets() {
+		if *f == secretMask {
+			*f = *from[i]
+		}
+	}
+	return s.vfs.Unseal(c)
+}
+
+// needsHostKey refuses to save an SSH server nobody verified.
+func (in *backendInput) needsHostKey() error {
+	if in.Type == vfs.TypeSFTP && !strings.HasPrefix(in.Config.HostKey, "SHA256:") {
+		return errors.New("test the connection and trust the host key of the server first")
+	}
+	return nil
+}
+
+// uploadsPending answers 409 while files still have to reach the provider,
+// unless the administrator chose to drop them.
+func (s *Server) uploadsPending(w http.ResponseWriter, r *http.Request, id string) bool {
+	if r.URL.Query().Get("force") == "1" {
+		return false
+	}
+	n := s.vfs.Uploads(id).Pending
+	if n > 0 {
+		writeError(w, http.StatusConflict, "uploads_pending", fmt.Sprintf("%d files are still on their way to this storage. Wait until they are uploaded.", n))
+	}
+	return n > 0
 }
 
 func (s *Server) handleCreateBackend(w http.ResponseWriter, r *http.Request) {
@@ -97,7 +150,11 @@ func (s *Server) handleCreateBackend(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	if err := in.validate(); err != nil {
+	if err := s.secretsFrom(&in.Config, nil); err != nil {
+		badRequest(w, err.Error())
+		return
+	}
+	if err := errors.Join(in.validate(), in.needsHostKey()); err != nil {
 		badRequest(w, err.Error())
 		return
 	}
@@ -120,16 +177,17 @@ func (s *Server) handleUpdateBackend(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	if in.Config.Password == secretMask {
-		old, err := s.vfs.DecodeConfig(b)
-		if err != nil {
-			storeError(w, err)
-			return
-		}
-		in.Config.Password = old.Password
+	if err := s.secretsFrom(&in.Config, b); err != nil {
+		storeError(w, err)
+		return
 	}
-	if err := in.validate(); err != nil {
+	if err := errors.Join(in.validate(), in.needsHostKey()); err != nil {
 		badRequest(w, err.Error())
+		return
+	}
+	old, err := s.vfs.DecodeConfig(b)
+	moved := err == nil && !vfs.SamePlace(b.Type, old, in.Type, in.Config)
+	if moved && s.uploadsPending(w, r, b.ID) {
 		return
 	}
 	b.Name, b.Type, b.Config = in.Name, in.Type, s.vfs.EncodeConfig(in.Config)
@@ -140,7 +198,11 @@ func (s *Server) handleUpdateBackend(w http.ResponseWriter, r *http.Request) {
 		storeError(w, err)
 		return
 	}
-	s.vfs.Invalidate(b.ID)
+	if moved && r.URL.Query().Get("force") == "1" {
+		s.vfs.Forget(b.ID) // drops the files that wait for the old place
+	} else {
+		s.vfs.Invalidate(b.ID)
+	}
 	s.auditWeb(r, nil, "storage_updated", true, b.Name)
 	shares, _ := s.store.ListShares(r.Context())
 	writeJSON(w, http.StatusOK, s.viewBackend(b, shares, nil))
@@ -154,6 +216,9 @@ func (s *Server) handleDeleteBackend(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if s.uploadsPending(w, r, id) {
+		return
+	}
 	if err := s.store.DeleteBackend(r.Context(), id); err != nil {
 		if errors.Is(err, store.ErrInUse) {
 			writeError(w, http.StatusConflict, "in_use", "Remove the shares on this storage first.")
@@ -162,7 +227,7 @@ func (s *Server) handleDeleteBackend(w http.ResponseWriter, r *http.Request) {
 		storeError(w, err)
 		return
 	}
-	s.vfs.Invalidate(id)
+	s.vfs.Forget(id)
 	s.auditWeb(r, nil, "storage_deleted", true, id)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -175,12 +240,13 @@ func (s *Server) handleTestBackend(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	if in.Config.Password == secretMask && in.ID != "" {
-		if b, err := s.store.GetBackend(r.Context(), in.ID); err == nil {
-			if old, err := s.vfs.DecodeConfig(b); err == nil {
-				in.Config.Password = old.Password
-			}
-		}
+	var old *store.Backend
+	if in.ID != "" {
+		old, _ = s.store.GetBackend(r.Context(), in.ID)
+	}
+	if err := s.secretsFrom(&in.Config, old); err != nil {
+		badRequest(w, err.Error())
+		return
 	}
 	if in.Name == "" {
 		in.Name = "test"
@@ -189,9 +255,50 @@ func (s *Server) handleTestBackend(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, err.Error())
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	writeJSON(w, http.StatusOK, s.testBackend(r.Context(), in.Type, in.Config))
+}
+
+func (s *Server) testBackend(ctx context.Context, typ string, cfg vfs.BackendConfig) vfs.TestResult {
+	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
-	writeJSON(w, http.StatusOK, vfs.Test(ctx, in.Type, in.Config))
+	cfg, err := s.vfs.Prepare(ctx, typ, cfg)
+	if err != nil {
+		return vfs.TestResult{Error: err.Error()}
+	}
+	return vfs.Test(ctx, typ, cfg)
+}
+
+// handleDropboxToken exchanges the code an administrator got from Dropbox.
+// The token goes back sealed, so the browser never holds a usable one.
+func (s *Server) handleDropboxToken(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		AppKey    string `json:"appKey"`
+		AppSecret string `json:"appSecret"`
+		Code      string `json:"code"`
+		ID        string `json:"id"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	cfg := vfs.BackendConfig{CloudConfig: vfs.CloudConfig{AppSecret: in.AppSecret}}
+	var old *store.Backend
+	if in.ID != "" {
+		old, _ = s.store.GetBackend(r.Context(), in.ID)
+	}
+	if err := s.secretsFrom(&cfg, old); err != nil {
+		badRequest(w, err.Error())
+		return
+	}
+	if strings.TrimSpace(in.AppKey) == "" || cfg.AppSecret == "" || strings.TrimSpace(in.Code) == "" {
+		badRequest(w, "app key, app secret and code are required")
+		return
+	}
+	tok, err := vfs.DropboxToken(r.Context(), strings.TrimSpace(in.AppKey), cfg.AppSecret, in.Code)
+	if err != nil {
+		badRequest(w, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"token": s.vfs.Seal(tok)})
 }
 
 func (s *Server) handleTestSavedBackend(w http.ResponseWriter, r *http.Request) {
@@ -205,11 +312,13 @@ func (s *Server) handleTestSavedBackend(w http.ResponseWriter, r *http.Request) 
 		storeError(w, err)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-	defer cancel()
-	res := vfs.Test(ctx, b.Type, cfg)
+	res := s.testBackend(r.Context(), b.Type, cfg)
 	if res.OK {
-		s.vfs.Invalidate(b.ID) // reconnect with a fresh session
+		if !vfs.IsCloud(b.Type) {
+			s.vfs.Invalidate(b.ID) // reconnect with a fresh session
+		} else if s.vfs.Status()[b.ID] != "connected" {
+			s.vfs.Invalidate(b.ID) // forget the failed attempt
+		}
 	}
 	writeJSON(w, http.StatusOK, res)
 }

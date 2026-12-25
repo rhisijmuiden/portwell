@@ -128,7 +128,7 @@ export function Wizard({ job, options, onClose, onDone }: { job?: SyncJob; optio
             </Field>
           )}
           <Group title={t('sync.rules.safety')}>
-            <Toggle checked={c.recoverable} onChange={(recoverable) => set({ recoverable })} label={t('sync.rules.recoverable')} description={t('sync.rules.recoverableDesc')} />
+            {options.admin && <Toggle checked={c.recoverable} onChange={(recoverable) => set({ recoverable })} label={t('sync.rules.recoverable')} description={t('sync.rules.recoverableDesc')} />}
             <Toggle checked={c.guardPercent < 100} onChange={(on) => set({ guardPercent: on ? 25 : 100 })} label={t('sync.rules.guard')} description={t('sync.rules.guardDesc')} />
             {c.guardPercent < 100 && <Field label={t('sync.rules.guardPercent')} className="max-w-60"><Input type="number" min={1} max={99} value={c.guardPercent || ''} onChange={(e) => set({ guardPercent: Math.min(99, Number(e.target.value) || 0) })} /></Field>}
           </Group>
@@ -171,7 +171,7 @@ export function Wizard({ job, options, onClose, onDone }: { job?: SyncJob; optio
           <Group title={t('sync.when.mail')}>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label={t('sync.when.mailWhen')}><Select value={c.notify.on} onChange={(e) => set({ notify: { ...c.notify, on: e.target.value as SyncConfig['notify']['on'] } })}>{(['failure', 'always', 'never'] as const).map((x) => <option key={x} value={x}>{t(`sync.when.mail_${x}`)}</option>)}</Select></Field>
-              <Field label={t('backups.notify.emails')} hint={t(options.admin ? 'sync.when.emailsHintAdmin' : 'sync.when.emailsHint')} className="sm:col-span-2"><Input value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="studio@example.com" disabled={c.notify.on === 'never'} /></Field>
+              {options.admin ? <Field label={t('backups.notify.emails')} hint={t('sync.when.emailsHintAdmin')} className="sm:col-span-2"><Input value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="studio@example.com" disabled={c.notify.on === 'never'} /></Field> : <p className="self-end pb-2 text-[13px] text-muted sm:col-span-2">{t('sync.when.emailsHint')}</p>}
             </div>
           </Group>
         </div>

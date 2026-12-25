@@ -137,6 +137,7 @@ func (s *Service) seal(c Config) (string, error) {
 	for _, e := range []*Endpoint{&c.A, &c.B} {
 		if e.Remote != nil {
 			r := *e.Remote
+			r.Config = remoteConfig(r.Config)
 			if err := json.Unmarshal([]byte(s.o.VFS.EncodeConfig(r.Config)), &r.Config); err != nil {
 				return "", err
 			}
@@ -343,11 +344,15 @@ func (s *Service) remoteEnd(ctx context.Context, e *Endpoint, c *Config, owner *
 
 // remoteConfig keeps the fields a remote server uses.
 func remoteConfig(c vfs.BackendConfig) vfs.BackendConfig {
-	c.Path, c.Share, c.Export, c.Domain, c.Root = "", "", "", "", ""
-	if c.MaxConnections <= 0 || c.MaxConnections > 8 {
-		c.MaxConnections = 5
+	out := vfs.BackendConfig{
+		Host: strings.TrimSpace(c.Host), Port: c.Port, Username: c.Username, Password: c.Password,
+		TLS: c.TLS, SkipTLSVerify: c.SkipTLSVerify, MaxConnections: c.MaxConnections,
+		PrivateKey: c.PrivateKey, KeyPassphrase: c.KeyPassphrase, HostKey: c.HostKey,
 	}
-	return c
+	if out.MaxConnections <= 0 || out.MaxConnections > 8 {
+		out.MaxConnections = 5
+	}
+	return out
 }
 
 // conns returns how many files can be open at the same time.
@@ -457,7 +462,6 @@ func (s *Service) Browse(ctx context.Context, r *Remote, dir string, guarded boo
 		return nil, errors.New("choose the type of server")
 	}
 	cfg := remoteConfig(r.Config)
-	cfg.Host = strings.TrimSpace(cfg.Host)
 	if strings.ContainsFunc(cfg.Host+cfg.Username+cfg.Password+dir, isControl) {
 		return nil, errors.New("the details contain characters that are not allowed")
 	}

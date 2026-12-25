@@ -29,7 +29,7 @@ binary runs on Windows (as a service), Linux (systemd) and in Docker.
 | `internal/store` | `database/sql` on SQLite (pure Go, no CGO) or PostgreSQL (pgx); embedded SQL migrations |
 | `internal/server` | REST API under `/api/v1`, session cookie auth, security headers, SPA serving |
 | `internal/protocols` | FTP/FTPS ([ftpserverlib](https://github.com/fclairamb/ftpserverlib)), SFTP and SCP (x/crypto/ssh, pkg/sftp), WebDAV (x/net/webdav); PROXY protocol support; settings applied live |
-| `internal/vfs` | Storage backends (local, SMB, NFS, FTP) as `afero.Fs`, and each user's virtual root: one folder per share, permissions enforced on every call |
+| `internal/vfs` | Storage backends (local, SMB, NFS, FTP, SFTP, and cloud providers through [rclone](https://rclone.org), see [cloud-storage.md](cloud-storage.md)) as `afero.Fs`, and each user's virtual root: one folder per share, permissions enforced on every call |
 | `internal/auth` | Argon2id passwords, app passwords, SSH keys, brute-force limiter |
 | `internal/entra` | Microsoft 365 / Entra ID sign-in (OIDC + PKCE, MFA check) and Graph group sync |
 | `internal/presence` | Live connections and the folder each one is in (feeds the UI and phase 3's live presence) |

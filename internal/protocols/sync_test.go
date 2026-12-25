@@ -3,6 +3,7 @@ package protocols
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -141,4 +142,25 @@ func TestSyncSMB(t *testing.T) {
 	dir := fmt.Sprintf("/sync-%d", time.Now().UnixNano())
 	defer b.RemoveAll(dir)
 	syncBackend(t, b, dir)
+}
+
+func TestSyncSFTP(t *testing.T) {
+	e := setupEnv(t)
+	host, port, _ := net.SplitHostPort(e.addr("sftp"))
+	p, _ := strconv.Atoi(port)
+	c := vfs.BackendConfig{Host: host, Port: p, Username: "jan@example.com", Password: e.appPw, Root: "/Team"}
+	b, err := vfs.Open(vfs.TypeSFTP, c)
+	if err == nil {
+		// The connection opens at the first call.
+		_, err = b.Stat("/")
+	}
+	var key *vfs.HostKeyError
+	if !errors.As(err, &key) {
+		t.Fatalf("unknown host key accepted: %v", err)
+	}
+	c.HostKey = key.Got
+	b, err = vfs.Open(vfs.TypeSFTP, c)
+	must(t, err)
+	defer b.Close()
+	syncBackend(t, b, "/sync")
 }

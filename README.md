@@ -23,7 +23,9 @@ such as [Zoraxy](https://zoraxy.aroz.org/).
   as a drive in Windows Explorer), all with the same permissions.
 - **Sign-in:** Microsoft 365 / Entra ID with MFA and group sync, local
   accounts, per-user app passwords and SSH keys for FTP and SFTP clients.
-- **Storage:** local folders, SMB shares, NFS exports and other FTP servers,
+- **Storage:** local folders, SMB shares, NFS exports, FTP and SFTP servers,
+  and [cloud storage](docs/cloud-storage.md) (OneDrive, SharePoint, S3, Azure
+  Blob, Google Drive, Dropbox, Nextcloud/WebDAV),
   published as shares to users and groups with default permissions.
 - **Web file manager:** drag & drop, previews, search, sharing links with
   password, expiry, download limit and file drop, live presence of

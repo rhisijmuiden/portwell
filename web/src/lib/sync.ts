@@ -9,11 +9,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(res.status, data.error ?? 'http_error', data.message ?? res.statusText)
+  if (!res.ok) throw Object.assign(new ApiError(res.status, data.error ?? 'http_error', data.message ?? res.statusText), { hostKey: data.hostKey, changed: data.changed })
   return data as T
 }
 
 const enc = encodeURIComponent
+
+/** The error for an SSH server whose key nobody trusted yet, or whose key changed. */
+export const hostKeyOf = (e: unknown): { key: string; changed: boolean } | null =>
+  e instanceof ApiError && e.code === 'host_key' ? { key: (e as unknown as { hostKey: string }).hostKey, changed: !!(e as unknown as { changed: boolean }).changed } : null
 
 export type SyncMode = 'two_way' | 'backup' | 'mirror'
 export type ConflictRule = 'keep_both' | 'newest' | 'a' | 'b' | 'ask'

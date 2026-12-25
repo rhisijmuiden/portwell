@@ -4,9 +4,9 @@ import { CheckCircle2, CornerLeftUp, Folder, FolderTree, Globe, HardDrive, PlugZ
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Mono } from '../components/ui'
-import { Field, Input, Select, Toggle } from '../components/form'
+import { Field, Input, Select, Textarea, Toggle } from '../components/form'
 import { api } from '../lib/api'
-import { syncApi, type RemoteType, type SideKey, type SyncEndpoint, type SyncOptions, type SyncRemote } from '../lib/sync'
+import { hostKeyOf, syncApi, type RemoteType, type SideKey, type SyncEndpoint, type SyncOptions, type SyncRemote } from '../lib/sync'
 import { FolderBrowser } from '../pages/Shares'
 
 const icons = { storage: HardDrive, share: FolderTree, remote: Globe }
@@ -106,19 +106,27 @@ function RemoteSide({ side, e, remote, onChange, options, jobId }: { side: SideK
   const { t } = useTranslation()
   const c = remote.config
   const [at, setAt] = useState(e.path || '/')
-  const list = useMutation({ mutationFn: (path: string) => syncApi.browse({ jobId, side, remote, path }), onMutate: (path) => setAt(path) })
+  const list = useMutation({ mutationFn: ({ path, hostKey }: { path: string; hostKey?: string }) => syncApi.browse({ jobId, side, remote: hostKey ? { ...remote, config: { ...c, hostKey } } : remote, path }), onMutate: ({ path }) => setAt(path) })
+  const trust = hostKeyOf(list.error)
   const set = (p: Partial<typeof c>) => { list.reset(); onChange({ ...e, remote: { ...remote, config: { ...c, ...p } } }) }
   return (
     <>
       {options.remoteTypes.length > 1 && <Field label={t('sync.remote.type')}><Select value={remote.type} onChange={(x) => { list.reset(); onChange({ ...e, remote: { ...emptyRemote(x.target.value as RemoteType), config: { ...emptyRemote(x.target.value as RemoteType).config, host: c.host, username: c.username } } }) }}>{options.remoteTypes.map((x) => <option key={x} value={x}>{t(`sync.remote.${x}`)}</option>)}</Select></Field>}
       <div className="grid grid-cols-[1fr_84px] gap-3">
-        <Field label={t('storage.field.host')}><Input value={c.host ?? ''} onChange={(x) => set({ host: x.target.value })} placeholder="ftp.example.com" autoComplete="off" spellCheck={false} /></Field>
-        <Field label={t('storage.field.port')}><Input inputMode="numeric" value={c.port || ''} onChange={(x) => set({ port: Number(x.target.value) || 0 })} /></Field>
+        <Field label={t('storage.field.host')}><Input value={c.host ?? ''} onChange={(x) => set({ host: x.target.value, hostKey: undefined })} placeholder="ftp.example.com" autoComplete="off" spellCheck={false} /></Field>
+        <Field label={t('storage.field.port')}><Input inputMode="numeric" value={c.port || ''} onChange={(x) => set({ port: Number(x.target.value) || 0, hostKey: undefined })} /></Field>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t('storage.field.username')}><Input value={c.username ?? ''} onChange={(x) => set({ username: x.target.value })} autoComplete="off" /></Field>
         <Field label={t('storage.field.password')} hint={c.password === '********' ? t('mail.secretKept') : undefined}><Input type="password" value={c.password ?? ''} onChange={(x) => set({ password: x.target.value })} autoComplete="new-password" /></Field>
       </div>
+      {remote.type === 'sftp' && (
+        <>
+          <Field label={t('backups.target.privateKey')} hint={c.privateKey === '********' ? t('mail.secretKept') : t('sync.remote.keyHint')}><Textarea value={c.privateKey ?? ''} onChange={(x) => set({ privateKey: x.target.value })} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" className="min-h-16 font-mono text-[12px]" spellCheck={false} autoComplete="off" /></Field>
+          {c.privateKey && <Field label={t('backups.target.keyPassphrase')} hint={t('storage.field.optional')}><Input type="password" value={c.keyPassphrase ?? ''} onChange={(x) => set({ keyPassphrase: x.target.value })} autoComplete="new-password" /></Field>}
+          {c.hostKey && <p className="text-[12.5px] text-muted">{t('sync.remote.trusted')} <Mono className="break-all">{c.hostKey}</Mono></p>}
+        </>
+      )}
       {remote.type === 'ftp' && (
         <>
           <Field label={t('storage.field.tls')} error={!c.tls || c.tls === 'none' ? t('sync.remote.plain') : undefined}>
@@ -129,15 +137,22 @@ function RemoteSide({ side, e, remote, onChange, options, jobId }: { side: SideK
           {c.tls && c.tls !== 'none' && <Toggle checked={!!c.skipTlsVerify} onChange={(skipTlsVerify) => set({ skipTlsVerify })} label={t('storage.field.skipVerify')} />}
         </>
       )}
-      {!list.isIdle
-        ? <List path={at} names={list.data?.map((x) => x.name)} loading={list.isPending} error={list.error} onOpen={(n) => list.mutate(join(at, n))} onUp={() => list.mutate(up(at))} onPick={() => { onChange({ ...e, path: at }); list.reset() }} />
+      {trust && (
+        <div className={clsx('rounded-md px-3 py-2.5 text-[13px]', trust.changed ? 'bg-danger-soft' : 'bg-warning-soft')} role="alert">
+          <p className="font-medium">{t(trust.changed ? 'sync.remote.keyChanged' : 'sync.remote.keyNew')}</p>
+          <Mono className="mt-1 block break-all">{trust.key}</Mono>
+          <Button size="sm" className="mt-2" onClick={() => { onChange({ ...e, remote: { ...remote, config: { ...c, hostKey: trust.key } } }); list.mutate({ path: at, hostKey: trust.key }) }}>{t('sync.remote.trust')}</Button>
+        </div>
+      )}
+      {trust ? null : !list.isIdle
+        ? <List path={at} names={list.data?.map((x) => x.name)} loading={list.isPending} error={list.error} onOpen={(n) => list.mutate({ path: join(at, n) })} onUp={() => list.mutate({ path: up(at) })} onPick={() => { onChange({ ...e, path: at }); list.reset() }} />
         : (
           <>
             <Field label={t('sync.remote.folder')}><Input value={e.path} onChange={(x) => onChange({ ...e, path: x.target.value })} className="font-mono text-[13px]" spellCheck={false} /></Field>
-            <Button icon={<PlugZap className="size-4" />} disabled={!c.host} onClick={() => list.mutate(e.path || '/')}>{t('sync.remote.connect')}</Button>
+            <Button icon={<PlugZap className="size-4" />} disabled={!c.host} onClick={() => list.mutate({ path: e.path || '/' })}>{t('sync.remote.connect')}</Button>
           </>
         )}
-      {list.isError && <Button size="sm" onClick={() => list.mutate(at)}>{t('common.retry')}</Button>}
+      {list.isError && !trust && <Button size="sm" onClick={() => list.mutate({ path: at })}>{t('common.retry')}</Button>}
       {options.admin ? null : <p className="text-[12.5px] text-muted">{t('sync.remote.private')}</p>}
     </>
   )

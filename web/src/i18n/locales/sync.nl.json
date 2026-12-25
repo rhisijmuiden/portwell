@@ -186,7 +186,12 @@
       "plain": "Je wachtwoord en bestanden gaan onversleuteld over de lijn. Gebruik dit alleen als de server niet beter kan.",
       "folder": "Map op de server",
       "connect": "Verbinden en map kiezen",
-      "private": "Het wachtwoord wordt versleuteld bewaard en alleen voor deze job gebruikt."
+      "private": "Het wachtwoord wordt versleuteld bewaard en alleen voor deze job gebruikt.",
+      "keyHint": "In plaats van een wachtwoord, als de server om een sleutel vraagt.",
+      "trusted": "Vertrouwde hostsleutel:",
+      "keyNew": "Is dit echt de goede server? Vergelijk deze vingerafdruk met die van de beheerder.",
+      "keyChanged": "De hostsleutel van deze server is veranderd. Er kan iemand tussen zitten. Ga alleen door als je weet waarom.",
+      "trust": "Vertrouwen en doorgaan"
     },
     "wizard": {
       "title": "Nieuwe synchronisatie",
@@ -258,7 +263,7 @@
       "mail_failure": "Als het blijft mislukken",
       "mail_always": "Na elke uitvoering",
       "mail_never": "Nooit",
-      "emailsHint": "Scheid met komma's. Leeg: je eigen adres.",
+      "emailsHint": "Gaat naar je eigen adres.",
       "emailsHintAdmin": "Scheid met komma's. Leeg: alle beheerders."
     },
     "report": {
@@ -422,7 +427,7 @@
       "maxJobsHint": "Gepauzeerde jobs tellen mee.",
       "rights": "Een job kan alleen wat de eigenaar zelf in de map mag. Als het account uit gaat of dit recht kwijtraakt, gaan de jobs meteen op hold en krijgen beheerders een mail.",
       "remotes": "Eigen servers",
-      "remotesDesc": "FTP-servers die gebruikers in hun eigen synchronisatie invullen.",
+      "remotesDesc": "FTP- en SFTP-servers die gebruikers in hun eigen synchronisatie invullen.",
       "allowRemotes": "Gebruikers mogen een eigen server invullen",
       "allowRemotesDesc": "Alleen adressen op internet. Je interne netwerk blijft dicht.",
       "networks": "Interne adressen die wel mogen",

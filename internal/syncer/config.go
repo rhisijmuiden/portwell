@@ -71,7 +71,7 @@ type Remote struct {
 }
 
 // remoteTypes are the storage types that may be used as a remote.
-var remoteTypes = []string{vfs.TypeFTP, "sftp"}
+var remoteTypes = []string{vfs.TypeFTP, vfs.TypeSFTP}
 
 // RemoteTypes lists the types a remote can have in this build.
 func RemoteTypes() []string {
@@ -252,6 +252,9 @@ func (c *Config) Validate() error {
 			e.Remote.Config.Root = ""
 			if err := e.Remote.Config.Validate(e.Remote.Type); err != nil {
 				return err
+			}
+			if e.Remote.Type == vfs.TypeSFTP && !strings.HasPrefix(e.Remote.Config.HostKey, "SHA256:") {
+				return errors.New("connect to the server and trust its host key first")
 			}
 			if strings.ContainsAny(e.Remote.Config.Username+e.Remote.Config.Password, "\r\n\x00") {
 				return errors.New("the user name or password contains characters that are not allowed")

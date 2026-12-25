@@ -247,6 +247,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/storage/backends", admin(s.handleListBackends))
 	mux.HandleFunc("POST /api/v1/storage/backends", admin(s.handleCreateBackend))
 	mux.HandleFunc("POST /api/v1/storage/test", admin(s.handleTestBackend))
+	mux.HandleFunc("POST /api/v1/storage/dropbox/token", admin(s.handleDropboxToken))
 	mux.HandleFunc("GET /api/v1/storage/backends/{id}", admin(s.handleGetBackend))
 	mux.HandleFunc("PUT /api/v1/storage/backends/{id}", admin(s.handleUpdateBackend))
 	mux.HandleFunc("DELETE /api/v1/storage/backends/{id}", admin(s.handleDeleteBackend))

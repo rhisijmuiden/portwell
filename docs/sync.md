@@ -11,9 +11,9 @@ copied or deleted.
 
 | Side | Who | Notes |
 | --- | --- | --- |
-| Storage | Administrators | Any connection under **Storage**: SMB shares (UniFi UNAS, Synology, Windows), NFS, local disks, FTP. |
+| Storage | Administrators | Any connection under **Storage**: SMB shares (UniFi UNAS, Synology, Windows), NFS, local disks, FTP, SFTP and [cloud storage](cloud-storage.md) such as OneDrive and S3. |
 | My folders | Users | Only folders they have rights on. |
-| Other server | Both | An FTP or FTPS server that only exists in this job. The password is stored encrypted and never shown again. |
+| Other server | Both | An FTP, FTPS or SFTP (SSH) server that only exists in this job. The password is stored encrypted and never shown again. For SFTP you confirm the fingerprint of the server once. |
 
 ## Directions
 
@@ -31,7 +31,7 @@ newest or one of the sides win, or be asked every time.
 ## Safety net
 
 - **Recoverable**: deleted files go to the recycle bin and replaced files become
-  an earlier version (see [file protection](file-protection.md)). On an FTP
+  an earlier version (see [file protection](file-protection.md)). On a
   server entered in the job they move to `.portwell/trash` in the synced folder
   for 30 days.
 - **Brake**: a run that would delete or replace more than 25% of the files on a
@@ -79,7 +79,7 @@ the shortest time between runs and the number of jobs per user.
   again, the jobs that were not taken over continue by themselves.
 - Jobs created by administrators belong to the server and do not depend on an
   account.
-- Users may enter an FTP server of their own, unless you switch that off. These
+- Users may enter an FTP or SFTP server of their own, unless you switch that off. These
   servers can only have an address on the internet: your internal network
   cannot be reached this way. Add addresses under **Internal addresses that are
   allowed** if a job needs one. This rule stays in force after a job is taken over.
@@ -92,5 +92,7 @@ the shortest time between runs and the number of jobs per user.
 - Plain FTP servers often store times without seconds or cannot set them.
   Portwell remembers what it saw after every run, so this does not cause
   needless copying.
+- Cloud storage uploads in the background. A run waits until the provider has
+  everything before it counts a file as synced.
 - For the lowest load, sync during the night and use the speed limit under
   **Rules**.

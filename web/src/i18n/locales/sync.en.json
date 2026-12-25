@@ -186,7 +186,12 @@
       "plain": "Your password and files travel unencrypted. Only use this if the server cannot do better.",
       "folder": "Folder on the server",
       "connect": "Connect and choose a folder",
-      "private": "The password is stored encrypted and only used for this job."
+      "private": "The password is stored encrypted and only used for this job.",
+      "keyHint": "Instead of a password, if the server asks for a key.",
+      "trusted": "Trusted host key:",
+      "keyNew": "Is this really the right server? Compare this fingerprint with the one its administrator gave you.",
+      "keyChanged": "The host key of this server changed. That can mean someone is in between. Only continue if you know why.",
+      "trust": "Trust and continue"
     },
     "wizard": {
       "title": "New sync job",
@@ -258,7 +263,7 @@
       "mail_failure": "When it keeps failing",
       "mail_always": "After every run",
       "mail_never": "Never",
-      "emailsHint": "Separate with commas. Empty: your own address.",
+      "emailsHint": "Goes to your own address.",
       "emailsHintAdmin": "Separate with commas. Empty: all administrators."
     },
     "report": {
@@ -422,7 +427,7 @@
       "maxJobsHint": "Paused jobs count too.",
       "rights": "A job can only do what its owner may do in the folder. When the account is disabled or loses this right, the jobs go on hold right away and administrators get a mail.",
       "remotes": "Servers of their own",
-      "remotesDesc": "FTP servers that users enter in their own sync job.",
+      "remotesDesc": "FTP and SFTP servers that users enter in their own sync job.",
       "allowRemotes": "Users may enter their own server",
       "allowRemotesDesc": "Only addresses on the internet. Your internal network stays closed.",
       "networks": "Internal addresses that are allowed",
