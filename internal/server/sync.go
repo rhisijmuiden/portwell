@@ -183,13 +183,16 @@ func (s *Server) backendNames(ctx context.Context) map[string]string {
 }
 
 func (s *Server) writeSyncJob(w http.ResponseWriter, r *http.Request, code int, id string) {
+	// Before the job: then a run that ends in between shows as running, not
+	// as finished with figures from before it.
+	active := s.sync.Active()
 	j, err := s.store.GetSyncJob(r.Context(), id)
 	if err != nil {
 		storeError(w, err)
 		return
 	}
 	n, _ := s.store.CountSyncConflicts(r.Context())
-	v, err := s.viewSyncJob(r, j, s.sync.Active(), n, s.backendNames(r.Context()))
+	v, err := s.viewSyncJob(r, j, active, n, s.backendNames(r.Context()))
 	if err != nil {
 		storeError(w, err)
 		return
@@ -210,12 +213,13 @@ func (s *Server) handleListSyncJobs(w http.ResponseWriter, r *http.Request) {
 	if p.Admin {
 		owner = store.SyncAll
 	}
+	active := s.sync.Active() // before the jobs, see writeSyncJob
 	jobs, err := s.store.ListSyncJobs(r.Context(), owner)
 	if err != nil {
 		storeError(w, err)
 		return
 	}
-	active, backends := s.sync.Active(), s.backendNames(r.Context())
+	backends := s.backendNames(r.Context())
 	conflicts, err := s.store.CountSyncConflicts(r.Context())
 	if err != nil {
 		storeError(w, err)
