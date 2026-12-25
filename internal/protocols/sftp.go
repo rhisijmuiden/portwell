@@ -45,7 +45,14 @@ func startSSH(d *Deps, set SFTPSettings) (*sshServer, error) {
 			return s.authPassword(c, string(pw))
 		},
 		KeyboardInteractiveCallback: func(c ssh.ConnMetadata, ask ssh.KeyboardInteractiveChallenge) (*ssh.Permissions, error) {
-			ans, err := ask("", "", []string{"Password (app password): "}, []bool{false})
+			// "Password" must be in the prompt: clients use it to fill in a
+			// stored password.
+			prompt := "Password (app password): "
+			on, page := d.microsoftSignIn()
+			if on {
+				prompt = "Password or sign-in code: "
+			}
+			ans, err := ask("", signInInstruction(on, page), []string{prompt}, []bool{false})
 			if err != nil || len(ans) != 1 {
 				return nil, errors.New("no answer")
 			}
@@ -59,6 +66,17 @@ func startSSH(d *Deps, set SFTPSettings) (*sshServer, error) {
 				return nil, err
 			}
 			return perms(res), nil
+		},
+		VerifiedPublicKeyCallback: func(c ssh.ConnMetadata, _ ssh.PublicKey, p *ssh.Permissions, _ string) (*ssh.Permissions, error) {
+			if p.Extensions[extMicrosoft] == "" {
+				return p, nil
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			if err := d.Auth.ConfirmMicrosoft(ctx, auth.ProtoSFTP, p.Extensions["user-id"], hostOnly(c.RemoteAddr().String())); err != nil {
+				return nil, s.authError(err)
+			}
+			return p, nil
 		},
 		BannerCallback: func(ssh.ConnMetadata) string { return "Portwell: sign in with an app password or SSH key.\n" },
 	}
@@ -74,8 +92,36 @@ func startSSH(d *Deps, set SFTPSettings) (*sshServer, error) {
 	return s, nil
 }
 
+// extMicrosoft marks a connection that depends on a Microsoft 365 sign-in.
+const extMicrosoft = "microsoft"
+
 func perms(res *auth.Result) *ssh.Permissions {
-	return &ssh.Permissions{Extensions: map[string]string{"user-id": res.User.ID, "method": res.Method}}
+	ext := map[string]string{"user-id": res.User.ID, "method": res.Method}
+	if res.Microsoft {
+		ext[extMicrosoft] = "1"
+	}
+	return &ssh.Permissions{Extensions: ext}
+}
+
+// signInInstruction explains the Microsoft 365 sign-in in the client. It is
+// the same for every user name, so it does not show which accounts exist.
+func signInInstruction(on bool, page string) string {
+	switch {
+	case !on:
+		return ""
+	case page == "":
+		return "Microsoft 365: sign in on the Portwell website, get a code under My account and type it here."
+	}
+	return "Microsoft 365: open " + page + " , sign in and type the code you get here."
+}
+
+// authError adds a message the client shows when the user has to sign in
+// with Microsoft again.
+func (s *sshServer) authError(err error) error {
+	if errors.Is(err, auth.ErrReauth) {
+		return &ssh.BannerError{Err: err, Message: s.deps.reauthMessage() + "\n"}
+	}
+	return err
 }
 
 func (s *sshServer) authPassword(c ssh.ConnMetadata, pw string) (*ssh.Permissions, error) {
@@ -83,7 +129,7 @@ func (s *sshServer) authPassword(c ssh.ConnMetadata, pw string) (*ssh.Permission
 	defer cancel()
 	res, err := s.deps.Auth.Password(ctx, auth.ProtoSFTP, c.User(), pw, hostOnly(c.RemoteAddr().String()))
 	if err != nil {
-		return nil, err
+		return nil, s.authError(err)
 	}
 	return perms(res), nil
 }
@@ -235,9 +281,18 @@ func (s *sshServer) open(ctx context.Context, conn *ssh.ServerConn, userID, prot
 	if err != nil || u.Disabled {
 		return nil, errors.New("account not available")
 	}
+	// Between channels the connection is not registered, so the background
+	// check does not see it. Ask again for each channel.
+	if conn.Permissions.Extensions[extMicrosoft] != "" {
+		cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		if err := s.deps.Auth.ConfirmMicrosoft(cctx, auth.ProtoSFTP, u.ID, hostOnly(conn.RemoteAddr().String())); err != nil {
+			return nil, err
+		}
+	}
 	return OpenSession(ctx, s.deps, u, SessionOptions{
 		Protocol: proto, RemoteAddr: conn.RemoteAddr().String(), Client: string(conn.ClientVersion()),
-		Method: conn.Permissions.Extensions["method"], CloseFn: func() { conn.Close() },
+		Method: conn.Permissions.Extensions["method"], Microsoft: conn.Permissions.Extensions[extMicrosoft] != "", CloseFn: func() { conn.Close() },
 	})
 }
 

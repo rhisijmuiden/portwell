@@ -19,6 +19,7 @@ After *N* failed sign-ins for one user name from one address within the window, 
 Local accounts can turn on two-factor sign-in under **My account**. They get 10 one-time recovery codes. The policy can be *optional*, *required for administrators* or *required for everyone*. When it is required, users set it up at their next sign-in, and invited users set it up right after choosing a password.
 
 - Microsoft 365 accounts use Microsoft's MFA and are not affected.
+- They can use that sign-in for WebDAV, FTP and SFTP too, see [Microsoft 365](microsoft-365.md#webdisk-ftp-and-sftp).
 - With two-factor sign-in on, FTP, SFTP and WebDAV no longer accept the account password, only app passwords and SSH keys.
 - If a user loses their phone, an administrator resets it in the user dialog. The admin token (`portwell reset-token`) is the break-glass sign-in.
 

@@ -39,6 +39,8 @@ type Conn struct {
 	pathFn   func() string
 	closeFn  func()
 	lastSeen atomic.Int64
+	// microsoft: see Info.Microsoft.
+	microsoft bool
 }
 
 // Event is published when a connection opens, moves or closes.
@@ -102,6 +104,9 @@ type Info struct {
 	PathFn func() string
 	// CloseFn disconnects the client (admin "kick").
 	CloseFn func()
+	// Microsoft marks a connection that depends on the user's Microsoft
+	// 365 sign-in.
+	Microsoft bool
 }
 
 func newID() string {
@@ -119,7 +124,7 @@ func (r *Registry) Add(i Info) *Conn {
 			Protocol: i.Protocol, RemoteAddr: i.RemoteAddr, Client: i.Client,
 			StartedAt: now, LastActive: now, Path: "/",
 		},
-		r: r, pathFn: i.PathFn, closeFn: i.CloseFn,
+		r: r, pathFn: i.PathFn, closeFn: i.CloseFn, microsoft: i.Microsoft,
 	}
 	c.lastSeen.Store(now.UnixNano())
 	r.mu.Lock()
@@ -248,6 +253,38 @@ func (r *Registry) KickUser(userID string) {
 		if c.UserID == userID {
 			r.Kick(c.ID)
 		}
+	}
+}
+
+// MicrosoftUsers returns the ids of users with connections that depend on
+// their Microsoft 365 sign-in.
+func (r *Registry) MicrosoftUsers() []string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	seen := map[string]bool{}
+	ids := []string{}
+	for _, c := range r.conns {
+		if c.microsoft && !seen[c.UserID] {
+			seen[c.UserID] = true
+			ids = append(ids, c.UserID)
+		}
+	}
+	return ids
+}
+
+// KickMicrosoft closes the connections of a user that depend on their
+// Microsoft 365 sign-in.
+func (r *Registry) KickMicrosoft(userID string) {
+	r.mu.RLock()
+	var ids []string
+	for id, c := range r.conns {
+		if c.microsoft && c.UserID == userID {
+			ids = append(ids, id)
+		}
+	}
+	r.mu.RUnlock()
+	for _, id := range ids {
+		r.Kick(id)
 	}
 }
 

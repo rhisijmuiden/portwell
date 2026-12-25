@@ -410,11 +410,13 @@ type AppPassword struct {
 	CreatedAt  time.Time  `json:"createdAt"`
 	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
 	ExpiresAt  *time.Time `json:"expiresAt,omitempty"`
+	// Linked passwords only work while Entra ID accepts the user's sign-in.
+	Linked bool `json:"linked"`
 }
 
 // ListAppPasswords returns a user's app passwords.
 func (s *Store) ListAppPasswords(ctx context.Context, userID string) ([]*AppPassword, error) {
-	rows, err := s.db.QueryContext(ctx, s.q(`SELECT id, user_id, name, hash, protocols, created_at, last_used_at, expires_at FROM app_passwords WHERE user_id = ? ORDER BY created_at`), userID)
+	rows, err := s.db.QueryContext(ctx, s.q(`SELECT id, user_id, name, hash, protocols, created_at, last_used_at, expires_at, linked FROM app_passwords WHERE user_id = ? ORDER BY created_at`), userID)
 	if err != nil {
 		return nil, err
 	}
@@ -424,7 +426,7 @@ func (s *Store) ListAppPasswords(ctx context.Context, userID string) ([]*AppPass
 		var p AppPassword
 		var protos string
 		var used, exp sql.NullTime
-		if err := rows.Scan(&p.ID, &p.UserID, &p.Name, &p.Hash, &protos, &p.CreatedAt, &used, &exp); err != nil {
+		if err := rows.Scan(&p.ID, &p.UserID, &p.Name, &p.Hash, &protos, &p.CreatedAt, &used, &exp, &p.Linked); err != nil {
 			return nil, err
 		}
 		p.Protocols = splitCSV(protos)
@@ -444,8 +446,8 @@ func (s *Store) CreateAppPassword(ctx context.Context, p *AppPassword) error {
 	if p.ExpiresAt != nil {
 		exp = p.ExpiresAt.UTC()
 	}
-	_, err := s.db.ExecContext(ctx, s.q(`INSERT INTO app_passwords (id, user_id, name, hash, protocols, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)`),
-		p.ID, p.UserID, p.Name, p.Hash, strings.Join(p.Protocols, ","), p.CreatedAt, exp)
+	_, err := s.db.ExecContext(ctx, s.q(`INSERT INTO app_passwords (id, user_id, name, hash, protocols, created_at, expires_at, linked) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
+		p.ID, p.UserID, p.Name, p.Hash, strings.Join(p.Protocols, ","), p.CreatedAt, exp, p.Linked)
 	return err
 }
 

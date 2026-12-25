@@ -9,6 +9,7 @@ import { ActivityPage } from './pages/Activity'
 import { Alerts } from './pages/Alerts'
 import { Backups } from './pages/Backups'
 import { Mail } from './pages/Mail'
+import { Connect } from './pages/Connect'
 import { Connections } from './pages/Connections'
 import { Dashboard } from './pages/Dashboard'
 import { Files } from './pages/Files'
@@ -52,6 +53,7 @@ function adminRouter() {
         { path: 'alerts', element: <Alerts /> },
         { path: 'statistics', element: <Statistics /> },
         { path: 'account', element: <Account /> },
+        { path: 'connect', element: <Connect /> },
         { path: 'info', element: <InfoPage /> },
         { path: 'mail', element: <Mail /> },
         { path: 'backups', element: <Backups /> },
@@ -75,6 +77,7 @@ function userRouter() {
         { path: 'links', element: <Links /> },
         { path: 'trash', element: <Trash /> },
         { path: 'account', element: <Account /> },
+        { path: 'connect', element: <Connect /> },
         { path: 'info', element: <InfoPage /> },
         { path: '*', element: <Navigate to="/files" replace /> },
       ],

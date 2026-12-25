@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, KeyRound, RefreshCw, Save, ShieldCheck, XCircle } from 'lucide-react'
+import { CheckCircle2, KeyRound, RefreshCw, Save, ShieldCheck, TriangleAlert, XCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CopyField, ErrorNote, Field, Input, Select, Toggle } from '../components/form'
@@ -84,6 +84,31 @@ export function SignIn() {
                   <Field label={t('signIn.interval')} className="mt-3 max-w-48">
                     <Input inputMode="numeric" value={v.syncIntervalMinutes} onChange={(e) => set({ syncIntervalMinutes: Math.max(0, Number(e.target.value) || 0) })} />
                   </Field>
+                )}
+              </div>
+              <div className="space-y-4 border-t border-border pt-4">
+                <Toggle checked={!!v.fileAccess} onChange={(fileAccess) => set({ fileAccess })} label={t('m365.admin.fileAccess')} description={t('m365.admin.fileAccessDesc')} />
+                {v.fileAccess && (
+                  <div className="space-y-4 border-l-2 border-border pl-4">
+                    <p className="text-[12.5px] text-muted">{t('m365.admin.consent')}</p>
+                    <Field label={t('m365.admin.interval')} hint={t('m365.admin.intervalHint')} className="max-w-md">
+                      <Input
+                        type="number"
+                        min={5}
+                        max={1440}
+                        className="max-w-32"
+                        value={v.fileAccessCheckMinutes || ''}
+                        onChange={(e) => set({ fileAccessCheckMinutes: Number(e.target.value) || 0 })}
+                        onBlur={() => set({ fileAccessCheckMinutes: Math.min(1440, Math.max(5, Math.round(v.fileAccessCheckMinutes) || 60)) })}
+                      />
+                    </Field>
+                    <Toggle checked={!!v.fileAccessStrict} onChange={(fileAccessStrict) => set({ fileAccessStrict })} label={t('m365.admin.strict')} description={t('m365.admin.strictDesc')} />
+                    {v.fileAccessStrict && (
+                      <p className="flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2 text-[13px] text-warning" role="status">
+                        <TriangleAlert className="mt-0.5 size-4 shrink-0" />{t('m365.admin.strictWarn')}
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
               {test.data && (

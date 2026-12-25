@@ -116,6 +116,7 @@ func (s *Server) handleCreateAppPassword(w http.ResponseWriter, r *http.Request)
 		Name      string     `json:"name"`
 		Protocols []string   `json:"protocols"`
 		ExpiresAt *time.Time `json:"expiresAt"`
+		Linked    bool       `json:"linked"`
 	}
 	if !decodeJSON(w, r, &body) {
 		return
@@ -138,13 +139,20 @@ func (s *Server) handleCreateAppPassword(w http.ResponseWriter, r *http.Request)
 		badRequest(w, "You have reached the limit of 50 app passwords.")
 		return
 	}
+	if body.Linked && !s.requireMicrosoft(w, r, u) {
+		return
+	}
 	plain, hash := auth.NewAppPassword()
-	ap := &store.AppPassword{UserID: u.ID, Name: body.Name, Hash: hash, Protocols: body.Protocols, ExpiresAt: body.ExpiresAt}
+	ap := &store.AppPassword{UserID: u.ID, Name: body.Name, Hash: hash, Protocols: body.Protocols, ExpiresAt: body.ExpiresAt, Linked: body.Linked}
 	if err := s.store.CreateAppPassword(r.Context(), ap); err != nil {
 		storeError(w, err)
 		return
 	}
-	s.auditWeb(r, u, "app_password_created", true, body.Name)
+	detail := body.Name
+	if body.Linked {
+		detail += " (Microsoft 365)"
+	}
+	s.auditWeb(r, u, "app_password_created", true, detail)
 	writeJSON(w, http.StatusCreated, map[string]any{"appPassword": ap, "password": plain, "username": u.Username})
 }
 
